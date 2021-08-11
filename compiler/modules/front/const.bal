@@ -1,7 +1,7 @@
 import wso2/nballerina.err;
 import wso2/nballerina.types as t;
 
-type SimpleConst string|int|boolean|();
+type SimpleConst string|int|float|boolean|();
 
 type FoldError err:Semantic|err:Unimplemented;
 
@@ -95,6 +95,9 @@ function foldExpr(FoldContext cx, t:SemType? expectedType, Expr expr) returns Ex
     else if expr is IntLiteralExpr {
         return foldIntLiteralExpr(cx, expectedType, expr);
     }
+    else if expr is FpLiteralExpr {
+        return foldFloatLiteralExpr(cx, expectedType, expr);
+    }
     else {
         return expr;
     } 
@@ -129,11 +132,20 @@ function foldBinaryArithmeticExpr(FoldContext cx, t:SemType? expectedType, Binar
                 return foldedBinaryConstExpr(result, t:INT, leftExpr, rightExpr);
             }
             else {
-                return cx.semanticErr(`evaluation of constant ${expr.arithmeticOp} expression failed`, pos=expr.pos, cause=result);
+                return cx.semanticErr(`evaluation of int constant ${expr.arithmeticOp} expression failed`, pos=expr.pos, cause=result);
             }
         }
         else if left is string && right is string && expr.arithmeticOp == "+" {
             return foldedBinaryConstExpr(left + right, t:STRING, leftExpr, rightExpr);
+        }
+        else if left is float && right is float {
+            float|error result = trap floatArithmeticEval(expr.arithmeticOp, left, right);
+            if result is float {
+                return foldedBinaryConstExpr(result, t:FLOAT, leftExpr, rightExpr);
+            }
+            else {
+                return cx.semanticErr(`evaluation of float constant ${expr.arithmeticOp} expression failed`, pos=expr.pos, cause=result);
+            }
         }
         else {
             return cx.semanticErr(`invalid operand types for ${expr.arithmeticOp}`);
@@ -282,6 +294,9 @@ function foldUnaryExpr(FoldContext cx, t:SemType? expectedType, UnaryExpr expr) 
                     }
                     return foldedUnaryConstExpr(-operand, t:INT, subExpr);
                 }
+                else if operand is float {
+                    return foldedUnaryConstExpr(-operand, t:FLOAT, subExpr);
+                }
             }
         }
         _ => {
@@ -336,7 +351,19 @@ function foldVarRefExpr(FoldContext cx, t:SemType? expectedType, VarRefExpr expr
     }
 }
 
+function foldFloatLiteralExpr(FoldContext cx, t:SemType? expectedType, FpLiteralExpr expr) returns ConstValueExpr|FoldError {
+    // XXX check cx
+    float|error result = float:fromString(expr.untypedLiteral);
+    if result is float {
+        return { value: result };
+    }
+    else {
+        return cx.semanticErr(`invalid float literal ${expr.untypedLiteral}${expr.typeSuffix ?: ""}`, cause=result, pos=expr.pos);
+    }
+}
+
 function foldIntLiteralExpr(FoldContext cx, t:SemType? expectedType, IntLiteralExpr expr) returns ConstValueExpr|FoldError {
+    // XXX check cx
     int|error result = intFromIntLiteral(expr.base, expr.digits);
     if result is int {
         return { value: result };
@@ -351,6 +378,28 @@ function intFromIntLiteral(IntLiteralBase base, string digits) returns int|error
 }
 
 function intArithmeticEval(BinaryArithmeticOp op, int left, int right) returns int  {
+    match op {
+        "+" => {
+            return left + right;
+        }
+        "-" => {
+            return left - right;
+        }
+        "*" => {
+            return left * right;
+        }
+        "/" => {
+            return left / right;
+        }
+        "%" => {
+            return left % right;
+        }
+    }
+    panic err:impossible();
+}
+
+// XXX should this be refactored do both int and float using (int|float) as the type?
+function floatArithmeticEval(BinaryArithmeticOp op, float left, float right) returns float  {
     match op {
         "+" => {
             return left + right;

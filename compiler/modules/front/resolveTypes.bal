@@ -92,6 +92,7 @@ function resolveInlineTypeDesc(InlineTypeDesc td) returns t:UniformTypeBitSet {
         "any" => { return t:ANY; }
         "boolean" => { return t:BOOLEAN; }
         "int" => { return t:INT; }
+        "float" => { return t:FLOAT; }
         "string" => { return t:STRING; }
     }
     if td is InlineArrayTypeDesc {
@@ -200,7 +201,7 @@ function resolveTypeDesc(t:Env env, ModuleTable mod, int depth, TypeDesc td) ret
             return t:intConst(value);
         }
         else {
-            return err:unimplemented("floating point singleton types not yet implemented");
+            return t:floatConst(value);
         }
     }
     if td is ErrorTypeDesc {

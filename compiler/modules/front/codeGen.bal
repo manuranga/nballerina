@@ -1206,6 +1206,9 @@ function typedOperand(bir:Operand operand) returns TypedOperand? {
     else if operand is int {
         return ["int", operand];
     }
+    else if operand is float {
+        panic error("un impl float");
+    }
     else if operand is boolean {
         return ["boolean", operand];
     }

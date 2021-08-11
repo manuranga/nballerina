@@ -39,7 +39,7 @@ type ConstDefn record {|
 
 type Stmt VarDeclStmt|AssignStmt|CallStmt|ReturnStmt|IfElseStmt|MatchStmt|WhileStmt|ForeachStmt|BreakStmt|ContinueStmt;
 type CallStmt FunctionCallExpr|MethodCallExpr;
-type Expr IntLiteralExpr|ConstValueExpr|BinaryExpr|UnaryExpr|FunctionCallExpr|MethodCallExpr|VarRefExpr|TypeCastExpr|TypeTestExpr|ConstructorExpr|MemberAccessExpr;
+type Expr IntLiteralExpr|FpLiteralExpr|ConstValueExpr|BinaryExpr|UnaryExpr|FunctionCallExpr|MethodCallExpr|VarRefExpr|TypeCastExpr|TypeTestExpr|ConstructorExpr|MemberAccessExpr;
 type ConstructorExpr ListConstructorExpr|MappingConstructorExpr;
 type SimpleConstExpr ConstValueExpr|VarRefExpr|IntLiteralExpr|SimpleConstNegateExpr;
 
@@ -227,7 +227,7 @@ type TypeTestExpr record {|
 |};
 
 type ConstValueExpr record {|
-    ()|boolean|int|string value;
+    ()|boolean|int|float|string value;
     // This is non-nil when the static type of the expression
     // contains more than one shape.
     // When it contains exactly one shape, then the shape is
@@ -263,7 +263,7 @@ type FpLiteralExpr record {|
 // within expressions and statements.
 type InlineTypeDesc InlineLeafTypeDesc|InlineArrayTypeDesc|InlineMapTypeDesc;
 
-type InlineLeafTypeDesc "boolean"|"int"|"string"|"any";
+type InlineLeafTypeDesc "boolean"|"int"|"float"|"string"|"any";
 
 type InlineArrayTypeDesc record {|
     *ListTypeDesc;

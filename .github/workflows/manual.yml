@@ -10,13 +10,11 @@ jobs:
     - name: Checkout third party branch
       uses: actions/checkout@v2
       with:
-        path: third-party
+        path: main
         submodules: recursive
     - name: Commit
       run: |
-        echo "$GITHUB_WORKSPACE"
-        ls "$GITHUB_WORKSPACE"
-        cd "$GITHUB_WORKSPACE"
+        cd "$GITHUB_WORKSPACE/main"
         date > generated.txt
         git config user.name github-actions
         git config user.email github-actions@github.com

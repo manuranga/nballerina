@@ -27,7 +27,7 @@ jobs:
         git checkout -B third-party-update-auto
         git reset --soft $(git log --author=github-actions -1 --pretty=format:"%H")
         echo **
-        git log --author=github-actions -1
+        git log --author="github-actions" -1
         echo **
         git add runtime/third-party
         git commit -m "[Auto] Update third party files"

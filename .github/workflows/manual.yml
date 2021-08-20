@@ -13,6 +13,7 @@ jobs:
         path: third-party
         submodules: recursive
     - run: |
+        cd "$GITHUB_WORKSPACE"
         date > generated.txt
         git config user.name github-actions
         git config user.email github-actions@github.com

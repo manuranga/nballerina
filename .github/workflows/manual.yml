@@ -1,0 +1,23 @@
+name: Update third party
+
+on:
+  workflow_dispatch:
+
+jobs:
+  greet:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout third party branch
+      uses: actions/checkout@v2
+      with:
+        path: third-party
+        submodules: recursive
+    - run: |
+        date > generated.txt
+        git config user.name github-actions
+        git config user.email github-actions@github.com
+        git add .
+        git commit -m "generated"
+        git push
+        
+    

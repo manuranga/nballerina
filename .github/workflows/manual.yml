@@ -7,19 +7,25 @@ jobs:
   greet:
     runs-on: ubuntu-latest
     steps:
-    - name: Checkout third party branch
+    - name: Checkout main branch
       uses: actions/checkout@v2
       with:
         path: main
+    - name: Checkout third party branch
+      uses: actions/checkout@v2
+      with:
+        path: third-party
         submodules: recursive
+        ref: third-party
     - name: Commit
       run: |
-        cd "$GITHUB_WORKSPACE/main"
-        date > generated.txt
+        cd $GITHUB_WORKSPACE
+        for f in third-party/*/mapping.txt; do cat $f | xargs -n2  sh -c 'mkdir -p "main/runtime/$1/$3" && cp $1/$2 "main/runtime/$1/$3"' sh `dirname $f`; done
+        cd main
         git config user.name github-actions
         git config user.email github-actions@github.com
+        git checkout -B third-party-update-auto
         git add .
-        git commit -m "generated"
+        git commit -m "[auto] update third party files"
         git push
         
-    

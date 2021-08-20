@@ -1,6 +1,7 @@
 /* emyg_dtoa.c 
 ** Copyright (C) 2015 Doug Currie
 ** based on dtoa_milo.h
+ * manu
 ** Copyright (C) 2014 Milo Yip
 ** 
 ** Permission is hereby granted, free of charge, to any person obtaining a copy

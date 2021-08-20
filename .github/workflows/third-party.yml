@@ -28,7 +28,6 @@ jobs:
         git add .
         git commit -m "[Auto] Update third party files"
         git push --set-upstream origin third-party-update-auto --force
-        gh auth login
         gh pr create --repo $OWNER/nballerina --head third-party-update-auto --fill
       env:
         OWNER: ${{ github.repository_owner }}

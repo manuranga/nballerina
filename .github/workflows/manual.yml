@@ -27,5 +27,5 @@ jobs:
         git checkout -B third-party-update-auto
         git add .
         git commit -m "[auto] update third party files"
-        git push
+        git push --set-upstream origin third-party-update-auto
         

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  greet:
+  update:
     runs-on: ubuntu-latest
     steps:
     - name: Checkout main branch
@@ -27,7 +27,7 @@ jobs:
         git checkout -B third-party-update-auto
         git add .
         git commit -m "[Auto] Update third party files"
-        git push --set-upstream origin third-party-update-auto
+        git push --set-upstream origin third-party-update-auto --force
         gh pr create --repo manuranga/$OWNER --head third-party-update-auto --fill
       env:
         OWNER: ${{ github.repository_owner }}

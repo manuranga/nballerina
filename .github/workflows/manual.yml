@@ -12,7 +12,10 @@ jobs:
       with:
         path: third-party
         submodules: recursive
-    - run: |
+    - name: Commit
+      run: |
+        echo "$GITHUB_WORKSPACE"
+        ls "$GITHUB_WORKSPACE"
         cd "$GITHUB_WORKSPACE"
         date > generated.txt
         git config user.name github-actions

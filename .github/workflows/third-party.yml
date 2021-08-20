@@ -25,7 +25,8 @@ jobs:
         git config user.name github-actions
         git config user.email github-actions@github.com
         git checkout -B third-party-update-auto
-        git add .
+        git reset --soft `git log --author=github-actions -1 --pretty=format:"%H"`
+        git add runtime/third-party
         git commit -m "[Auto] Update third party files"
         git push --set-upstream origin third-party-update-auto --force
         gh pr create --repo $OWNER/nballerina --head third-party-update-auto --fill

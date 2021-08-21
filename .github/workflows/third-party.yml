@@ -1,10 +1,10 @@
-name: Update third party
+name: Sync third party
 
 on:
   workflow_dispatch:
 
 jobs:
-  update:
+  sync:
     runs-on: ubuntu-latest
     steps:
     - name: Checkout main branch
@@ -36,4 +36,4 @@ jobs:
       env:
         OWNER: ${{ github.repository_owner }}
         GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
-        
+

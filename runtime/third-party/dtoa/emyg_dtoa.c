@@ -3,6 +3,7 @@
 ** based on dtoa_milo.h
  * manu
 ** Copyright (C) 2014 Milo Yip
+** change form upstream
 ** 
 ** Permission is hereby granted, free of charge, to any person obtaining a copy
 ** of this software and associated documentation files (the "Software"), to deal

@@ -22,13 +22,16 @@ jobs:
         cd $GITHUB_WORKSPACE
         for f in third-party/*/mapping.txt; do cat $f | xargs -n2  sh -c 'mkdir -p "main/runtime/$1/$3" && cp $1/$2 "main/runtime/$1/$3"' sh `dirname $f`; done
         cd main
+        echo "-x--"
+        git log
+        echo "-x--"
         git config user.name github-actions
         git config user.email github-actions@github.com
         git checkout -B third-party-update-auto
         git reset --soft $(git log --author=ggithub-actions@github.com -1 --pretty=format:"%H")
-        echo **
-        git log --author="github-actions@github.com" -1
-        echo **
+        echo "---"
+        git log
+        echo "---"
         git add runtime/third-party
         git commit -m "[Auto] Update third party files"
         git push --set-upstream origin third-party-update-auto --force

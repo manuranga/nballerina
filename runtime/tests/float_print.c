@@ -23,6 +23,17 @@ void testFloatRoundTrip() {
 
 int main() {
     srand(1);
+    double d = (double)9223372036854775807;
+    printf("%f\n", d);
+    char buf[EMYG_DTOA_BUFFER_LEN];
+    emyg_dtoa_non_special(d, buf);
+    double roundTripD = strtod(buf, NULL);
+    printf("%f\n", roundTripD);
+
+    printf("%f\n", nextafter(d, -1.0/0.0));
+    printf("%s\n", buf);
+    printf("%f\n", nextafter(d, 1.0/0.0));
+    // printf("%s", buf);
     testFloatRoundTrip();
     return 0;
 }

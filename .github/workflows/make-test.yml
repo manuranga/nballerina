@@ -66,6 +66,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v2
+      - name: Cache jBallerina
+        id: cache-jbal
+        uses: actions/cache@v2
+        with:
+          path: |
+            ~/ballerina-*-swan-lake-beta2
+          key: jbal-slbeta2-${{ runner.os }}
       - name: Download jBallerina
         if: steps.cache-jbal.outputs.cache-hit != 'true'
         run: |

@@ -1,0 +1,20 @@
+
+name: longbottom workflow
+
+on:
+  workflow_dispatch:
+    inputs:
+      success:
+        default: 'False'
+jobs:
+  otherdays:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Send greeting
+      run: |
+        [[ "${{ github.event.inputs.success }}" = "true" ]]
+  lastsand:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Last stand
+      run: echo "working"

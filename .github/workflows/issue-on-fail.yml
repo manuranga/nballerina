@@ -15,9 +15,12 @@ jobs:
     steps:
     - name: Echo
       run: echo "${{ github.event.workflow_run }}"
+    - name: Checkout
+      uses: actions/checkout@v2
     - uses: hmarr/debug-action@v2
     - name: Create issue
       run: |
+        cd "$GITHUB_WORKSPACE/nballerina"
         curl ${{ github.event.workflow_run.jobs_url }} > run.json
         runstatus=$(cat run.json | jq -j ".jobs[].conclusion")
         if [ "$runstatus" = "failuresuccess" ]; then

@@ -20,7 +20,7 @@ jobs:
     - uses: hmarr/debug-action@v2
     - name: Create issue
       run: |
-        cd "$GITHUB_WORKSPACE/nballerina"
+        cd "$GITHUB_WORKSPACE"
         curl ${{ github.event.workflow_run.jobs_url }} > run.json
         runstatus=$(cat run.json | jq -j ".jobs[].conclusion")
         if [ "$runstatus" = "failuresuccess" ]; then

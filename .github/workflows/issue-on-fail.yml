@@ -15,3 +15,4 @@ jobs:
     steps:
     - name: Echo
       run: echo "${{ github.event.workflow_run }}"
+    - uses: hmarr/debug-action@v2

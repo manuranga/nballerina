@@ -22,7 +22,7 @@ jobs:
       run: |
         cd "$GITHUB_WORKSPACE"
         curl ${{ github.event.workflow_run.jobs_url }} > run.json
-        runstatus=$(ccat run.json | jq '.jobs[] | .name + ":" +.conclusion' | sort | tr '\n' ',')
+        runstatus=$(cat run.json | jq '.jobs[] | .name + ":" +.conclusion' | sort | tr '\n' ',')
         if [ "$runstatus" = "lastsand:success","otherdays:failure", ]; then
           issueno=$(gh issue list --search "longbottem is failing in:title" | awk '{print $1}')
             if [ -z "$issueno" ]; then

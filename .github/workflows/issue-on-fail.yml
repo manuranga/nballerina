@@ -1,0 +1,17 @@
+name: Issue on fail
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["longbottom workflow "]
+    types: 
+      - completed
+
+
+jobs:
+  on-failure:
+    runs-on: ubuntu-latest
+    if: ${{ github.event.workflow_run.conclusion == 'failure' }}
+    steps:
+    - name: Echo
+      run: echo "${{ github.event.workflow_run }}"

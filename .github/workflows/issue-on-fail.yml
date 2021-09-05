@@ -24,12 +24,14 @@ jobs:
         curl ${{ github.event.workflow_run.jobs_url }} > run.json
         runstatus=$(cat run.json | jq -j ".jobs[].conclusion")
         if [ "$runstatus" = "failuresuccess" ]; then
-                issueno=$(gh issue list --search "longbottem is failing in:title" | awk '{print $1}')
-                if [ -z "$issueno" ]; then
-                        gh issue create --title "longbottem is failing" --body "longbottem is [failing](${{ github.event.workflow_run.html_url }})" --assignee "manuranga"
-                else
-                        gh issue comment "$issueno" --body "[failed again](${{ github.event.workflow_run.html_url }})"
-                fi
+          issueno=$(gh issue list --search "longbottem is failing in:title" | awk '{print $1}')
+            if [ -z "$issueno" ]; then
+              gh issue create --title "longbottem is failing" --body "longbottem is [failing](${{ github.event.workflow_run.html_url }})" --assignee "manuranga"
+            else
+              gh issue comment "$issueno" --body "[failed again](${{ github.event.workflow_run.html_url }})"
+            fi
+        else
+          echo "issue not created for status: $runstatus"
         fi
       env:
         GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}

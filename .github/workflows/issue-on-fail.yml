@@ -3,7 +3,7 @@ name: Issue on fail
 on:
   workflow_dispatch:
   workflow_run:
-    workflows: ["longbottom workflow "]
+    workflows: ["longbottom workflow"]
     types: 
       - completed
 

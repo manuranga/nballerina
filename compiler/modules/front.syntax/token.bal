@@ -1,6 +1,7 @@
 import wso2/nballerina.err;
 
-type Token FixedToken|readonly & VariableLengthToken;
+// JBUG #33694 can't use VariableLengthToken instead inlining
+type Token FixedToken|readonly & [IDENTIFIER, string]|readonly & [DECIMAL_NUMBER, string]|readonly & [STRING_LITERAL, string]|readonly & [HEX_INT_LITERAL, string]|readonly & [DECIMAL_FP_NUMBER, string, FpTypeSuffix?];
 type FixedToken SingleCharDelim|MultiCharDelim|Keyword;
 
 const IDENTIFIER = 0;
@@ -413,7 +414,7 @@ class Tokenizer {
     }
 
     function save() returns TokenizerState {
-        return {
+        TokenizerState s = {
             file: self.file,
             lineIndex: self.lineIndex,
             fragCodeIndex: self.fragCodeIndex,
@@ -425,6 +426,7 @@ class Tokenizer {
             mode: self.mode,
             curTok: self.curTok
         };
+        return s;
     }
 
     function restore(TokenizerState s) {

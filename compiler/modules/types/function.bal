@@ -12,7 +12,6 @@ public class FunctionDefinition {
     private SemType semType;
    
     public function init(Env env) {
-        FunctionAtomicType dummy = [NEVER, NEVER];
         self.atom = env.recFunctionAtom();
         self.semType = uniformSubtype(UT_FUNCTION, bddAtom(self.atom));
     }

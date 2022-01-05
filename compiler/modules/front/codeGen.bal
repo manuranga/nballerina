@@ -165,10 +165,6 @@ class CodeGenContext {
         return (<LoopContext>self.loopContext).onBreak;
     }
 
-    function loopStartRegister() returns int {
-        return (<LoopContext>self.loopContext).startRegister;
-    }
-
     function popLoopContext() {
         self.loopContext = (<LoopContext>self.loopContext).enclosing;
     }
@@ -395,6 +391,7 @@ function environmentCopy(Environment env) returns Environment {
 }
 
 function codeGenForeachStmt(CodeGenContext cx, bir:BasicBlock startBlock, Environment env, s:ForeachStmt stmt) returns CodeGenError|StmtEffect {
+    Binding? startBindings = env.bindings;
     string varName = stmt.name;
     if lookup(varName, env) !== () {
         return cx.semanticErr(`duplicate declaration of ${varName}`, stmt.namePos);
@@ -424,9 +421,9 @@ function codeGenForeachStmt(CodeGenContext cx, bir:BasicBlock startBlock, Enviro
         loopStep = loopStep ?: cx.createBasicBlock();
         bir:BranchInsn branchToLoopStep = { dest: (<bir:BasicBlock>loopStep).label, pos: stmt.kwPos };
         loopEnd.insns.push(branchToLoopStep);
-        check validLoopAssignments(cx, assignments);
+        check validLoopAssignments(cx, startBindings, assignments);
     }
-    check validLoopAssignments(cx, cx.onContinueAssignments());
+    check validLoopAssignments(cx, startBindings, cx.onContinueAssignments());
     assignments.push(...cx.onContinueAssignments());
     assignments.push(...cx.onBreakAssignments());
     if loopStep != () {
@@ -440,6 +437,7 @@ function codeGenForeachStmt(CodeGenContext cx, bir:BasicBlock startBlock, Enviro
 }
 
 function codeGenWhileStmt(CodeGenContext cx, bir:BasicBlock startBlock, Environment env, s:WhileStmt stmt) returns CodeGenError|StmtEffect {
+    Binding? startBindings = env.bindings;
     bir:BasicBlock loopHead = cx.createBasicBlock(); // where we go to on continue
     bir:BranchInsn branchToLoopHead = { dest: loopHead.label, pos: stmt.body.startPos };
     startBlock.insns.push(branchToLoopHead);
@@ -475,9 +473,9 @@ function codeGenWhileStmt(CodeGenContext cx, bir:BasicBlock startBlock, Environm
     var { block: loopEnd, assignments } = check codeGenStmts(cx, loopBody, env, stmt.body);
     if loopEnd != () {
         loopEnd.insns.push(branchToLoopHead);
-        check validLoopAssignments(cx, assignments);
+        check validLoopAssignments(cx, startBindings, assignments);
     }
-    check validLoopAssignments(cx, cx.onContinueAssignments());
+    check validLoopAssignments(cx, startBindings, cx.onContinueAssignments());
     // We won't used these if the exit isn't reachable
     assignments.push(...cx.onContinueAssignments());
     assignments.push(...cx.onBreakAssignments());
@@ -495,12 +493,19 @@ function codeGenWhileStmt(CodeGenContext cx, bir:BasicBlock startBlock, Environm
     }
 }
 
-function validLoopAssignments(CodeGenContext cx, int[] assignments) returns CodeGenError? {
+function validLoopAssignments(CodeGenContext cx, Binding? binding, int[] assignments) returns CodeGenError? {
+    // pr-todo: I think swapping the loop order will be more efficient
     foreach int r in assignments {
-        if r < cx.loopStartRegister() {
-            return cx.semanticErr(`assignment to narrowed variable ${<string>cx.registerVarName(r)} in loop`, <Position>cx.registerPosition(r));
+        Binding? tem = binding;
+        while tem != () {
+            Binding? unnarrowed = tem.unnarrowed;
+            if unnarrowed != () && unnarrowed.reg.number == r {
+                return cx.semanticErr(`assignment to narrowed variable ${<string>cx.registerVarName(r)} in loop`, <Position>cx.registerPosition(r));
+            }
+            tem = tem.prev;
         }
     }
+    return ();
 }
 
 function codeGenBreakContinueStmt(CodeGenContext cx, bir:BasicBlock startBlock, Environment env, s:BreakContinueStmt stmt) returns CodeGenError|StmtEffect {

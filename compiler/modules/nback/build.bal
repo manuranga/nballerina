@@ -160,6 +160,21 @@ function buildErrorForPackedPanic(llvm:Builder builder, Scaffold scaffold, llvm:
     return err;
 }
 
+function buildStoreRepr(llvm:Builder builder, Scaffold scaffold, llvm:Value value, bir:Register reg, Repr sourceRepr) {
+    if sourceRepr is IntRepr {
+        buildStoreInt(builder, scaffold, value, reg);
+    }
+    else if sourceRepr is FloatRepr {
+        buildStoreInt(builder, scaffold, value, reg);
+    }
+    else if sourceRepr is BooleanRepr {
+        buildStoreBoolean(builder, scaffold, value, reg);
+    }
+    else {
+        buildStoreTagged(builder, scaffold, value, reg);
+    }
+}
+
 function buildStoreInt(llvm:Builder builder, Scaffold scaffold, llvm:Value value, bir:Register reg) {
     builder.store(scaffold.getRepr(reg).base == BASE_REPR_TAGGED ? buildTaggedInt(builder, scaffold, value) : value,
                   scaffold.address(reg));

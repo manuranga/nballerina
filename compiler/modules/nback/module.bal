@@ -1,4 +1,5 @@
 import wso2/nballerina.bir;
+import wso2/nballerina.comm.err;
 import wso2/nballerina.print.llvm;
 import wso2/nballerina.types as t;
 
@@ -56,10 +57,39 @@ public function buildModule(bir:Module birMod, *Options options) returns [llvm:M
         DISubprogram? diFunc = di == () ? () : diFuncs[i];
         Scaffold scaffold = new(mod, llFuncs[i], diFunc, builder, defn, code);
         buildPrologue(builder, scaffold, defn.position);
-        check buildFunctionBody(builder, scaffold, code);
+        bir:Label[] sorted = [];
+        topoSort(code.blocks, 0, sorted);
+        if sorted.length() != code.blocks.length() {
+            panic err:impossible("orphan basic block(s)");
+        }
+        check buildFunctionBody(builder, scaffold, code.blocks, sorted);
     }
     check birMod.finish();
     return [llMod, createTypeUsage(mod.usedSemTypes)];
+}
+
+function topoSort(bir:BasicBlock[] bbs, bir:Label l, bir:Label[] result) {
+    if result.indexOf(l) != () {
+        return;
+    }
+    bir:BasicBlock bb = bbs[l];
+    bir:Label? onPanic = bb.onPanic;
+    if onPanic != () {
+        topoSort(bbs, onPanic, result);
+    }
+    var insns = bb.insns;
+    var insnsLen = insns.length();
+    if insnsLen > 0 {
+        var term = insns[insnsLen - 1];
+        if term is bir:BranchInsn && !term.backward {
+            topoSort(bbs, term.dest, result);
+        }
+        else if term is bir:CondBranchInsn {
+            topoSort(bbs, term.ifTrue, result);
+            topoSort(bbs, term.ifFalse, result);
+        }
+    }
+    result.push(bb.label);
 }
 
 function createTypeUsage(table<UsedSemType> usedSemTypes) returns TypeUsage {
@@ -107,8 +137,10 @@ function createFunctionDI(ModuleDI mod, bir:File[] files, bir:FunctionDefn birFu
     });
 }
 
-function buildFunctionBody(llvm:Builder builder, Scaffold scaffold, bir:FunctionCode code) returns BuildError? {
-    foreach var b in code.blocks {
-        check buildBasicBlock(builder, scaffold, b);
+function buildFunctionBody(llvm:Builder builder, Scaffold scaffold, bir:BasicBlock[] blocks, bir:Label[] orderedLabels) returns BuildError? {
+    int i = orderedLabels.length() - 1;
+    while i >= 0 {
+        check buildBasicBlock(builder, scaffold, blocks[orderedLabels[i]]);
+        i -= 1;
     }
 }

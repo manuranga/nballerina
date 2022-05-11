@@ -1350,7 +1350,7 @@ function sufficientArguments(ExprContext cx, bir:FunctionRef func, s:MethodCallE
     }
 }
 
-function codeGenTypeMergeFromMerger(ExprContext cx, TypeMerger merger, Position pos) returns StmtEffect2 {
+function codeGenTypeMergeFromMerger(ExprContext cx, TypeMerger merger, Position pos) returns StmtEffect {
     BindingChain? trueBindings = codeGenTypeMerge(cx, merger.dest, cx.bindings, merger.origins, pos);
     return { block: merger.dest, bindings: trueBindings };
 }

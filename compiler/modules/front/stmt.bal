@@ -8,21 +8,30 @@ type Position d:Position;
 
 type Range d:Range;
 
-type BindingChain record {|
+const EMPTY_CHAIN = false;
+
+type NonEmptyBindingChain record {|
     Binding head;
-    BindingChain? prev;
+    BindingChain prev;
 |};
+
+type BindingChain NonEmptyBindingChain|EMPTY_CHAIN;
 
 type StmtEffect record {|
     bir:BasicBlock block;
     BindingChain? bindings = ();
 |};
 
+type Env record {|
+    bir:BasicBlock block;
+    BindingChain bindings;
+|};
+
 // Linked list of incoming branches to a TypeMerger
 type TypeMergeOrigin record {|
     TypeMergeOrigin? prev;
     bir:Label label;
-    BindingChain? bindings;
+    BindingChain bindings;
 |};
 
 // A partially constructed potential TypeMergeInsn
@@ -52,8 +61,8 @@ type LoopContext record {|
     bir:BasicBlock? onBreak;
     bir:BasicBlock? onContinue;
     LoopContext? enclosing;
-    BindingChain?[] onBreakBindings = [];
-    BindingChain?[] onContinueBindings = [];
+    BindingChain[] onBreakBindings = [];
+    BindingChain[] onContinueBindings = [];
     boolean continueIsBackward;
 |};
 
@@ -186,41 +195,41 @@ class StmtContext {
         }
     }
 
-    function addOnBreakBindings(BindingChain? bindings) {
+    function addOnBreakBindings(BindingChain bindings) {
         LoopContext c = <LoopContext>self.loopContext;
         c.onBreakBindings.push(bindings);
     }
 
-    function addOnContinueBindings(BindingChain? bindings) {
+    function addOnContinueBindings(BindingChain bindings) {
         LoopContext c = <LoopContext>self.loopContext;
         c.onContinueBindings.push(bindings);
     }
 
-    function onContinueBindings() returns BindingChain?[] {
+    function onContinueBindings() returns BindingChain[] {
         return  (<LoopContext>self.loopContext).onContinueBindings;
     }
 
-    function onBreakBindings() returns BindingChain?[] {
+    function onBreakBindings() returns BindingChain[] {
         return  (<LoopContext>self.loopContext).onBreakBindings;
     }
 
-    function exprContext(BindingChain? bindings) returns ExprContext {
+    function exprContext(BindingChain bindings) returns ExprContext {
         return new ExprContext(self.mod, self.functionDefn, self.code, bindings, self);
     }
 
-    function codeGenExpr(bir:BasicBlock block, BindingChain? bindings, t:SemType? expectedType, s:Expr expr) returns CodeGenError|ExprEffect {
+    function codeGenExpr(bir:BasicBlock block, BindingChain bindings, t:SemType? expectedType, s:Expr expr) returns CodeGenError|ExprEffect {
         return codeGenExpr(self.exprContext(bindings), block, expectedType, expr);
     }
 
-    function codeGenExprForInt(bir:BasicBlock block, BindingChain? bindings, s:Expr expr) returns CodeGenError|IntExprEffect {
+    function codeGenExprForInt(bir:BasicBlock block, BindingChain bindings, s:Expr expr) returns CodeGenError|IntExprEffect {
         return codeGenExprForInt(self.exprContext(bindings), block, expr);
     }
 
-    function codeGenExprForString(bir:BasicBlock block, BindingChain? bindings, s:Expr expr) returns CodeGenError|StringExprEffect {
+    function codeGenExprForString(bir:BasicBlock block, BindingChain bindings, s:Expr expr) returns CodeGenError|StringExprEffect {
         return codeGenExprForString(self.exprContext(bindings), block, expr);
     }
 
-    function codeGenExprForBoolean(bir:BasicBlock block, BindingChain? bindings, s:Expr expr) returns CodeGenError|BooleanExprEffect {
+    function codeGenExprForBoolean(bir:BasicBlock block, BindingChain bindings, s:Expr expr) returns CodeGenError|BooleanExprEffect {
         return codeGenExprForBoolean(self.exprContext(bindings), block, expr);
     }
 
@@ -233,7 +242,7 @@ class StmtContext {
 function codeGenFunction(ModuleSymbols mod, s:FunctionDefn defn, bir:FunctionSignature signature) returns bir:FunctionCode|CodeGenError {
     StmtContext cx = new(mod, defn, signature.returnType);
     bir:BasicBlock startBlock = cx.createBasicBlock();
-    BindingChain? bindings = ();
+    BindingChain bindings = EMPTY_CHAIN;
     foreach int i in 0 ..< defn.params.length() {
         var param = defn.params[i];
         bir:ParamRegister reg = cx.createParamRegister(signature.paramTypes[i], param.namePos, param.name);
@@ -274,9 +283,13 @@ function codeGenOnPanic(StmtContext cx, Position pos) {
 
 type Scope s:StmtBlock|s:IfElseStmt;
 
+function codeGenScope2(StmtContext cx, Env env, Scope scope) returns CodeGenError|Env? {
+    return codeGenScope(cx, env.block, env.bindings, scope);
+}
+
 // If the scope doesn't complete normally, will return bindings.
-function codeGenScope(StmtContext cx, bir:BasicBlock bb, BindingChain? initBindings, Scope scope) returns CodeGenError|StmtEffect? {
-    BindingChain? bindings = initBindings;
+function codeGenScope(StmtContext cx, bir:BasicBlock bb, BindingChain initBindings, Scope scope) returns CodeGenError|Env? {
+    BindingChain bindings = initBindings;
     final int startRegister = cx.nextRegisterNumber();
     bir:BasicBlock? curBlock = bb;
     if scope is s:IfElseStmt {
@@ -311,16 +324,16 @@ function codeGenScope(StmtContext cx, bir:BasicBlock bb, BindingChain? initBindi
 }
 
 // Add `Bindings` from `bodyBindings`, up to `bindingLimit`, that narrows outside registers, on top `bindingLimit`.
-function addBindings(BindingChain? bindingLimit, BindingChain? bodyBindings, int startRegister) returns BindingChain? {
+function addBindings(BindingChain bindingLimit, BindingChain bodyBindings, int startRegister) returns BindingChain {
     Binding[] extras = [];
-    BindingChain? bindings = bodyBindings;
+    BindingChain bindings = bodyBindings;
     while bindings !== bindingLimit {
         // Since `bindingLimit` is a sub-chain of `bodyBindings`, we never reach nil on `bindings`.
-        var { head, prev } = <BindingChain>bindings;
+        var { head, prev } = <NonEmptyBindingChain>bindings;
         extras.unshift(head);
         bindings = prev;
     }
-    BindingChain? newBindings = bindingLimit;
+    BindingChain newBindings = bindingLimit;
     foreach var extra in extras {
         Binding? unnarrowed = extra.unnarrowed;
         if unnarrowed != () && unnarrowed.reg.number < startRegister {
@@ -331,16 +344,16 @@ function addBindings(BindingChain? bindingLimit, BindingChain? bodyBindings, int
 }
 
 // Add `Bindings` from `bodyBindings`, up to `bindingLimit`, that assigns to outside registers, on top `bindingLimit`.
-function addAssignments(BindingChain? bindingLimit, BindingChain? bodyBindings, BindingChain? rootBindings, int startRegister) returns BindingChain? {
+function addAssignments(BindingChain bindingLimit, BindingChain bodyBindings, BindingChain rootBindings, int startRegister) returns BindingChain {
     Binding[] extras = [];
-    BindingChain? bindings = bodyBindings;
+    BindingChain bindings = bodyBindings;
     while bindings !== bindingLimit {
         // Since `bindingLimit` is a sub-chain of `bodyBindings`, we never reach nil on `bindings`.
-        var { head, prev } = <BindingChain>bindings;
+        var { head, prev } = <NonEmptyBindingChain>bindings;
         extras.unshift(head);
         bindings = prev;
     }
-    BindingChain? newBindings = rootBindings;
+    BindingChain newBindings = rootBindings;
     foreach var extra in extras {
         Binding? unnarrowed = extra.unnarrowed;
         if unnarrowed != () && extra.reg is bir:DeclRegister && unnarrowed.reg.number < startRegister {
@@ -351,12 +364,12 @@ function addAssignments(BindingChain? bindingLimit, BindingChain? bodyBindings, 
 }
 
 // pr-todo: rename loopBodyBindings
-function validLoopAssignments(StmtContext cx, BindingChain? loopBodyBindings, BindingChain? bindingLimit) returns CodeGenError? {
+function validLoopAssignments(StmtContext cx, BindingChain loopBodyBindings, BindingChain bindingLimit) returns CodeGenError? {
     Binding[] extras = [];
-    BindingChain? bindings = loopBodyBindings;
+    BindingChain bindings = loopBodyBindings;
     while bindings !== bindingLimit {
         // Since `bindingLimit` is a sub-chain of `bodyBindings`, we never reach nil on `bindings`.
-        var { head, prev } = <BindingChain>bindings;
+        var { head, prev } = <NonEmptyBindingChain>bindings;
         extras.unshift(head);
         bindings = prev;
     }
@@ -368,7 +381,7 @@ function validLoopAssignments(StmtContext cx, BindingChain? loopBodyBindings, Bi
     }
 }
 
-function codeGenStmt(StmtContext cx, bir:BasicBlock? curBlock, BindingChain? bindings, s:Stmt stmt) returns CodeGenError|StmtEffect? {
+function codeGenStmt(StmtContext cx, bir:BasicBlock? curBlock, BindingChain bindings, s:Stmt stmt) returns CodeGenError|StmtEffect? {
     if curBlock == () {
         return cx.semanticErr("unreachable code", s:range(stmt));
     }
@@ -407,18 +420,18 @@ function codeGenStmt(StmtContext cx, bir:BasicBlock? curBlock, BindingChain? bin
     }
 }
 
-function unusedLocalVariables(StmtContext cx, BindingChain? scopeEndBindings, BindingChain? bindingLimit) returns CodeGenError? {
-    BindingChain? bindings = scopeEndBindings;
+function unusedLocalVariables(StmtContext cx, BindingChain scopeEndBindings, BindingChain bindingLimit) returns CodeGenError? {
+    BindingChain bindings = scopeEndBindings;
     while bindings !== bindingLimit {
         // Since `bindingLimit` is a sub-chain of `bindings.binding`, we never reach nil on `bindings`.
-        var { head, prev } = <BindingChain>bindings;
+        var { head, prev } = <NonEmptyBindingChain>bindings;
         if head.unnarrowed == () && !head.used {
             return cx.semanticErr(`unused local variable ${head.name}`, <Position>head.reg.pos);}
         bindings = prev;
     }
 }
 
-function codeGenForeachStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain? bindings, s:ForeachStmt stmt) returns CodeGenError|StmtEffect? {
+function codeGenForeachStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain bindings, s:ForeachStmt stmt) returns CodeGenError|StmtEffect? {
     string varName = stmt.name;
     if envDefines(varName, bindings) {
         return cx.semanticErr(`duplicate declaration of ${varName}`, stmt.namePos);
@@ -453,7 +466,7 @@ function codeGenForeachStmt(StmtContext cx, bir:BasicBlock startBlock, BindingCh
     foreach var b in cx.onContinueBindings() {
         check validLoopAssignments(cx, b, loopBodyBindings);
     }
-    BindingChain? d = bindings;
+    BindingChain d = bindings;
     foreach var b in cx.onBreakBindings() {
         d = addAssignments(loopBodyBindings, b, d, startRegister);
     }
@@ -468,7 +481,7 @@ function codeGenForeachStmt(StmtContext cx, bir:BasicBlock startBlock, BindingCh
     return { block: exit, bindings: d };
 }
 
-function codeGenWhileStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain? bindings, s:WhileStmt stmt) returns CodeGenError|StmtEffect? {
+function codeGenWhileStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain bindings, s:WhileStmt stmt) returns CodeGenError|StmtEffect? {
     ExprContext ec = cx.exprContext(bindings);
     bir:BasicBlock loopHead = cx.createBasicBlock(); // where we go to on continue
     cx.openRegion(loopHead.label, bir:REGION_LOOP);
@@ -497,11 +510,11 @@ function codeGenWhileStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChai
 }
 
 // JBUG #35748 had to be broken into a separate function
-function finishCodeGenWhileStmt(StmtContext cx, BindingChain? bindings, s:WhileStmt stmt, bir:BasicBlock loopHead, TypeMerger loopBodyMerger, int startRegister, bir:BasicBlock? exit = ()) returns CodeGenError|StmtEffect? {
+function finishCodeGenWhileStmt(StmtContext cx, BindingChain bindings, s:WhileStmt stmt, bir:BasicBlock loopHead, TypeMerger loopBodyMerger, int startRegister, bir:BasicBlock? exit = ()) returns CodeGenError|StmtEffect? {
     ExprContext ec = cx.exprContext(bindings);
-    var { block: loopBody, bindings: loopBodyBindings } = codeGenTypeMergeFromMerger(ec, loopBodyMerger, stmt.body.startPos);
+    var loopBody = codeGenTypeMergeFromMerger(ec, loopBodyMerger, stmt.body.startPos);
     cx.pushLoopContext(exit, loopHead, true, startRegister);
-    var loopEnd = check codeGenScope(cx, loopBody, loopBodyBindings, stmt.body);
+    var loopEnd = check codeGenScope2(cx, loopBody, stmt.body);
     if loopEnd != () {
         bir:BranchInsn backwardBranchToLoopHead = { dest: loopHead.label, pos: stmt.body.startPos, backward: true };
         loopEnd.block.insns.push(backwardBranchToLoopHead);
@@ -510,7 +523,7 @@ function finishCodeGenWhileStmt(StmtContext cx, BindingChain? bindings, s:WhileS
     foreach var b in cx.onContinueBindings() {
         check validLoopAssignments(cx, b, loopBodyBindings);
     }
-    BindingChain? d = bindings;
+    BindingChain d = bindings;
     foreach var b in cx.onBreakBindings() {
         d = addAssignments(loopBodyBindings, b, d, startRegister);
     }
@@ -520,7 +533,7 @@ function finishCodeGenWhileStmt(StmtContext cx, BindingChain? bindings, s:WhileS
     return breakBlock != () ? { block: breakBlock, bindings: d } : ();
 }
 
-function codeGenBreakContinueStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain? bindings, s:BreakContinueStmt stmt) returns CodeGenError? {
+function codeGenBreakContinueStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain bindings, s:BreakContinueStmt stmt) returns CodeGenError? {
     bir:Label dest;
     boolean backward;
     if stmt.breakContinue == "break" {
@@ -554,7 +567,7 @@ type UniformTypeMatchTest record {|
     t:UniformTypeBitSet bitSet;
 |};
 
-function codeGenMatchStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain? env, s:MatchStmt stmt) returns CodeGenError|StmtEffect? {
+function codeGenMatchStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain env, s:MatchStmt stmt) returns CodeGenError|StmtEffect? {
     ExprContext ec = cx.exprContext(env);
     final int startRegister = cx.nextRegisterNumber(); // pr-todo: before or after codeGenExpr
     var { result: matched, block: testBlock, binding } = check codeGenExpr(ec, startBlock, (), stmt.expr);
@@ -621,8 +634,7 @@ function codeGenMatchStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChai
             defaultClauseIndex = i;
         }
     }
-    BindingChain?[] clauseBindings = [];
-    clauseBindings[stmt.clauses.length() - 1] = ();
+    BindingChain[] clauseBindings = [];
     if binding != () {
         // Match expression is a variable
         // We get one type narrowing per clause (which combines all the patterns in the clause)
@@ -683,11 +695,11 @@ function codeGenMatchStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChai
     }
     bir:BasicBlock? contBlock = ();
     // pr-todo: this should be nil to begin with
-    BindingChain? bindings =  env;
+    BindingChain bindings =  env;
     foreach int clauseIndex in 0 ..< stmt.clauses.length() {
         s:MatchClause clause = stmt.clauses[clauseIndex];
         bir:BasicBlock stmtBlock = clauseBlocks[clauseIndex];
-        BindingChain? clauseEnv = env;
+        BindingChain clauseEnv = env;
         var blockEnd = check codeGenScope(cx, stmtBlock, clauseBindings[clauseIndex] ?: clauseEnv, clause.block);
         if blockEnd == () {
             continue;
@@ -719,7 +731,7 @@ function codeGenMatchStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChai
     return contBlock != () ? { block: contBlock, bindings } : ();
 }
 
-function resolveConstMatchPattern(StmtContext cx, BindingChain? bindings, s:SimpleConstExpr expr, t:SemType? expectedType) returns t:SingleValue|ResolveTypeError {
+function resolveConstMatchPattern(StmtContext cx, BindingChain bindings, s:SimpleConstExpr expr, t:SemType? expectedType) returns t:SingleValue|ResolveTypeError {
     if expr !is s:VarRefExpr || expr.prefix != () || !envDefines(expr.name, bindings) {
         var [_, value] = check resolveConstExprForType(cx.mod, cx.functionDefn, expr, expectedType, "pattern will not be matched");
         return value;
@@ -736,7 +748,7 @@ function maybeCreateBasicBlock(ExprContext cx, bir:BasicBlock? block) returns bi
     }
 }
 
-function codeGenIfElseStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain? bindings, s:IfElseStmt stmt) returns CodeGenError|StmtEffect? {
+function codeGenIfElseStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain bindings, s:IfElseStmt stmt) returns CodeGenError|StmtEffect? {
     ExprContext ec = cx.exprContext(bindings);
     var { condition, ifTrue, ifFalse } = stmt;
     CondExprEffect condEffect = check codeGenExprForCond(cx.exprContext(bindings), startBlock, condition);
@@ -782,7 +794,7 @@ function codeGenIfElseStmt(StmtContext cx, bir:BasicBlock startBlock, BindingCha
                 ifCont.block.insns.push(branch);
                 elseCont.block.insns.push(branch);
                 TypeMergeOrigin? combinedOrigin = { bindings: ifCont.bindings, label: ifCont.block.label, prev: { bindings: elseCont.bindings, label: elseCont.block.label, prev: () } };
-                BindingChain? mergedBindings = codeGenTypeMerge(ec, contBlock, bindings, combinedOrigin, ifTrue.endPos);
+                BindingChain mergedBindings = codeGenTypeMerge(ec, contBlock, bindings, combinedOrigin, ifTrue.endPos);
                 cx.closeRegion(contBlock.label);
                 return { block: contBlock, bindings: mergedBindings };
             }
@@ -803,7 +815,7 @@ function codeGenIfElseStmt(StmtContext cx, bir:BasicBlock startBlock, BindingCha
 }
 
 // code gen a scope that might start with a TypeMergeInsn, ie might have multiple branches coming in.
-function codeGenScopeWithTypeMerger(StmtContext cx, TypeMerger merger, BindingChain? initialBindings, Scope scope) returns CodeGenError|StmtEffect? {
+function codeGenScopeWithTypeMerger(StmtContext cx, TypeMerger merger, BindingChain initialBindings, Scope scope) returns CodeGenError|StmtEffect? {
     var { bindings } = codeGenTypeMergeFromMerger(cx.exprContext(initialBindings), merger, scope.startPos);
     return codeGenScope(cx, merger.dest, bindings, scope);
 }
@@ -820,7 +832,7 @@ function scopeFirstStmt(Scope? s) returns s:Stmt? {
     return ();
 }
 
-function codeGenReturnStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain? bindings, s:ReturnStmt stmt) returns CodeGenError? {
+function codeGenReturnStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain bindings, s:ReturnStmt stmt) returns CodeGenError? {
     var { returnExpr } = stmt;
     bir:BasicBlock nextBlock;
     bir:Operand operand;
@@ -836,7 +848,7 @@ function codeGenReturnStmt(StmtContext cx, bir:BasicBlock startBlock, BindingCha
     return;
 }
 
-function codeGenPanicStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain? bindings, s:PanicStmt stmt) returns CodeGenError? {
+function codeGenPanicStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain bindings, s:PanicStmt stmt) returns CodeGenError? {
     var { panicExpr } = stmt;
     var { result: operand, block: nextBlock } = check cx.codeGenExpr(startBlock, bindings, t:ERROR, panicExpr);
     if operand is bir:Register && t:isSubtypeSimple(operand.semType, t:ERROR) {
@@ -849,7 +861,7 @@ function codeGenPanicStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChai
     }
 }
 
-function codeGenVarDeclStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain? bindings, s:VarDeclStmt stmt) returns CodeGenError|StmtEffect? {
+function codeGenVarDeclStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain bindings, s:VarDeclStmt stmt) returns CodeGenError|StmtEffect? {
     var { name, namePos, initExpr, td, isFinal } = stmt;
     if name is s:WILDCARD {
         return codeGenWildcardDeclStmt(cx, startBlock, bindings, initExpr, td, stmt.opPos);
@@ -865,7 +877,7 @@ function codeGenVarDeclStmt(StmtContext cx, bir:BasicBlock startBlock, BindingCh
     }
 }
 
-function codeGenWildcardDeclStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain? bindings, s:Expr expr, s:TypeDesc td, Position pos) returns CodeGenError|StmtEffect? {
+function codeGenWildcardDeclStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain bindings, s:Expr expr, s:TypeDesc td, Position pos) returns CodeGenError|StmtEffect? {
     t:SemType semType = check cx.resolveTypeDesc(td);
     if !t:isSubtype(cx.mod.tc, semType, t:ANY) {
         return cx.semanticErr("type descriptor of wildcard should be a subtype of any", pos);
@@ -874,7 +886,7 @@ function codeGenWildcardDeclStmt(StmtContext cx, bir:BasicBlock startBlock, Bind
     return { block: nextBlock };
 }
 
-function codeGenAssignStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain? bindings, s:AssignStmt stmt) returns CodeGenError|StmtEffect? {
+function codeGenAssignStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain bindings, s:AssignStmt stmt) returns CodeGenError|StmtEffect? {
     var { lValue, expr } = stmt;
     if lValue is s:VarRefExpr {
         return codeGenAssignToVar(cx, startBlock, bindings, lValue.name, expr, stmt.opPos);
@@ -888,20 +900,20 @@ function codeGenAssignStmt(StmtContext cx, bir:BasicBlock startBlock, BindingCha
     }
 }
 
-function codeGenAssignToVar(StmtContext cx, bir:BasicBlock startBlock, BindingChain? env, string varName, s:Expr expr, Position pos) returns CodeGenError|StmtEffect? {
+function codeGenAssignToVar(StmtContext cx, bir:BasicBlock startBlock, BindingChain env, string varName, s:Expr expr, Position pos) returns CodeGenError|StmtEffect? {
     var [unnarrowedReg, bindings] = check lookupVarRefForAssign(cx, env, varName, pos);
     bir:BasicBlock nextBlock = check codeGenAssign(cx, env, startBlock, unnarrowedReg, expr, unnarrowedReg.semType, pos);
     return { block: nextBlock, bindings };
 }
 
-function lookupVarRefForAssign(StmtContext cx, BindingChain? env, string varName, Position pos) returns CodeGenError|[bir:VarRegister, BindingChain?] {
+function lookupVarRefForAssign(StmtContext cx, BindingChain env, string varName, Position pos) returns CodeGenError|[bir:VarRegister, BindingChain] {
     Binding binding = check lookupVarRefBinding(cx, varName, env, pos);
     if binding.isFinal {
         return cx.semanticErr(`cannot assign to ${varName}`, pos);
     }
     bir:VarRegister unnarrowedReg;
     Binding? unnarrowedBinding = binding.unnarrowed;
-    BindingChain? bindings;
+    BindingChain bindings;
     if unnarrowedBinding == () {
         // no narrowed binding in effect
         unnarrowedReg = <bir:VarRegister>binding.reg; // assigning to final or param registers are semantic errors and assigning to narrow register is invalid
@@ -916,14 +928,14 @@ function lookupVarRefForAssign(StmtContext cx, BindingChain? env, string varName
     return [unnarrowedReg, bindings];
 }
 
-function codeGenAssign(StmtContext cx, BindingChain? bindings, bir:BasicBlock block, bir:VarRegister|bir:FinalRegister result, s:Expr expr, t:SemType semType, Position pos) returns CodeGenError|bir:BasicBlock {
+function codeGenAssign(StmtContext cx, BindingChain bindings, bir:BasicBlock block, bir:VarRegister|bir:FinalRegister result, s:Expr expr, t:SemType semType, Position pos) returns CodeGenError|bir:BasicBlock {
     var { result: operand, block: nextBlock } = check cx.codeGenExpr(block, bindings, semType, expr);
     bir:AssignInsn insn = { pos, result, operand };
     nextBlock.insns.push(insn);
     return nextBlock;
 }
 
-function codeGenLExpr(StmtContext cx, bir:BasicBlock startBlock, BindingChain? bindings, s:LExpr container) returns CodeGenError|LExprEffect {
+function codeGenLExpr(StmtContext cx, bir:BasicBlock startBlock, BindingChain bindings, s:LExpr container) returns CodeGenError|LExprEffect {
     bir:Register reg;
     bir:BasicBlock block;
     if container is s:VarRefExpr {
@@ -951,7 +963,7 @@ function codeGenLExpr(StmtContext cx, bir:BasicBlock startBlock, BindingChain? b
     return { result: reg, block };
 }
 
-function codeGenAssignToMember(StmtContext cx, bir:BasicBlock startBlock, BindingChain? bindings, s:MemberAccessLExpr|s:FieldAccessLExpr lValue, s:Expr expr) returns CodeGenError|StmtEffect? {
+function codeGenAssignToMember(StmtContext cx, bir:BasicBlock startBlock, BindingChain bindings, s:MemberAccessLExpr|s:FieldAccessLExpr lValue, s:Expr expr) returns CodeGenError|StmtEffect? {
     var { result: reg, block: block1 } = check codeGenLExpr(cx, startBlock, bindings, lValue.container);
     t:UniformTypeBitSet indexType;
     if t:isSubtypeSimple(reg.semType, t:MAPPING) {
@@ -990,7 +1002,7 @@ function codeGenAssignToMember(StmtContext cx, bir:BasicBlock startBlock, Bindin
     }
 }
 
-function codeGenLExprMappingKey(StmtContext cx, bir:BasicBlock block, BindingChain? bindings, s:MemberAccessLExpr|s:FieldAccessLExpr mappingLValue, t:SemType mappingType) returns CodeGenError|StringExprEffect {
+function codeGenLExprMappingKey(StmtContext cx, bir:BasicBlock block, BindingChain bindings, s:MemberAccessLExpr|s:FieldAccessLExpr mappingLValue, t:SemType mappingType) returns CodeGenError|StringExprEffect {
     if mappingLValue is s:FieldAccessLExpr {
         string fieldName = mappingLValue.fieldName;
         if !t:mappingMemberRequired(cx.mod.tc, mappingType, t:stringConst(fieldName)) {
@@ -1003,7 +1015,7 @@ function codeGenLExprMappingKey(StmtContext cx, bir:BasicBlock block, BindingCha
     }
 }
 
-function codeGenCompoundAssignStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain? bindings, s:CompoundAssignStmt stmt) returns CodeGenError|StmtEffect? {
+function codeGenCompoundAssignStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain bindings, s:CompoundAssignStmt stmt) returns CodeGenError|StmtEffect? {
     var { lValue, expr, op, opPos: pos } = stmt;
     if lValue is s:VarRefExpr {
         return codeGenCompoundAssignToVar(cx, startBlock, bindings, lValue, expr, op, pos);
@@ -1029,7 +1041,7 @@ function codeGenCompoundAssignStmt(StmtContext cx, bir:BasicBlock startBlock, Bi
 
 function codeGenCompoundAssignToVar(StmtContext cx,
                                     bir:BasicBlock startBlock,
-                                    BindingChain? bindings,
+                                    BindingChain bindings,
                                     s:VarRefExpr lValue,
                                     s:Expr rexpr,
                                     s:BinaryArithmeticOp|s:BinaryBitwiseOp op,
@@ -1043,7 +1055,7 @@ function codeGenCompoundAssignToVar(StmtContext cx,
 
 function codeGenCompoundAssignToListMember(StmtContext cx,
                                            bir:BasicBlock bb,
-                                           BindingChain? bindings,
+                                           BindingChain bindings,
                                            s:MemberAccessLExpr lValue,
                                            bir:Register list,
                                            s:Expr rexpr,
@@ -1065,7 +1077,7 @@ function codeGenCompoundAssignToListMember(StmtContext cx,
 
 function codeGenCompoundAssignToMappingMember(StmtContext cx,
                                               bir:BasicBlock bb,
-                                              BindingChain? bindings,
+                                              BindingChain bindings,
                                               s:MemberAccessLExpr|s:FieldAccessLExpr lValue,
                                               bir:Register mapping,
                                               s:Expr rexpr,
@@ -1094,7 +1106,7 @@ function codeGenCompoundableBinaryExpr(ExprContext ec, bir:BasicBlock bb, s:Bina
     }
 }
 
-function codeGenCallStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain? bindings, s:CallStmt stmt) returns CodeGenError|StmtEffect? {
+function codeGenCallStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain bindings, s:CallStmt stmt) returns CodeGenError|StmtEffect? {
     bir:Operand result;
     bir:BasicBlock nextBlock;
     ExprContext ec = cx.exprContext(bindings);
@@ -1114,7 +1126,7 @@ function codeGenCallStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain
     return { block: nextBlock };
 }
 
-function codeGenCheckingStmt(StmtContext cx, bir:BasicBlock bb, BindingChain? bindings, s:CheckingKeyword checkingKeyword, s:Expr expr, Position pos) returns CodeGenError|StmtEffect? {
+function codeGenCheckingStmt(StmtContext cx, bir:BasicBlock bb, BindingChain bindings, s:CheckingKeyword checkingKeyword, s:Expr expr, Position pos) returns CodeGenError|StmtEffect? {
     // checking stmt falls into one of : 1) never err 2) always err 3) conditionally err
     var { result: o, block: nextBlock, binding } = check cx.codeGenExpr(bb, bindings, t:ERROR, expr);
     t:SemType semType = operandSemType(cx.mod.tc, o);
@@ -1161,7 +1173,7 @@ function codeGenCheckingCond(ExprContext cx, bir:BasicBlock bb, bir:Register ope
     return { result, block: okBlock };
 }
 
-function lookupVarRefBinding(StmtContext cx, string name, BindingChain? bindings, Position pos) returns Binding|CodeGenError {
+function lookupVarRefBinding(StmtContext cx, string name, BindingChain bindings, Position pos) returns Binding|CodeGenError {
     var b = check lookupLocalVarRef(cx, cx.mod, name, bindings, pos);
     if b is Binding {
         return b;
@@ -1171,7 +1183,7 @@ function lookupVarRefBinding(StmtContext cx, string name, BindingChain? bindings
     }
 }
 
-function lookupLocalVarRef(err:SemanticContext cx, ModuleSymbols mod, string name, BindingChain? bindings, Position pos) returns t:SingleValue|Binding|bir:FunctionRef|CodeGenError {
+function lookupLocalVarRef(err:SemanticContext cx, ModuleSymbols mod, string name, BindingChain bindings, Position pos) returns t:SingleValue|Binding|bir:FunctionRef|CodeGenError {
     Binding? binding = envLookup(name, bindings);
     if binding == () {
         s:ModuleLevelDefn? defn = mod.defns[name];
@@ -1203,7 +1215,7 @@ function lookupLocalVarRef(err:SemanticContext cx, ModuleSymbols mod, string nam
     }
 }
 
-function envLookup(string name, BindingChain? bindings) returns Binding? {
+function envLookup(string name, BindingChain bindings) returns Binding? {
     Binding? binding = bindingsLookup(name, bindings);
     if binding != () {
         Binding? unnarrowed = binding.unnarrowed;
@@ -1222,14 +1234,14 @@ function envLookup(string name, BindingChain? bindings) returns Binding? {
     return binding;
 }
 
-function envDefines(string name, BindingChain? bindings) returns boolean {
+function envDefines(string name, BindingChain bindings) returns boolean {
     return bindingsLookup(name, bindings) != ();
 }
 
-function bindingsLookup(string name, BindingChain? bindings) returns Binding? {
-    BindingChain? tem = bindings;
+function bindingsLookup(string name, BindingChain bindings) returns Binding? {
+    BindingChain tem = bindings;
     while true {
-        if tem == () {
+        if tem == EMPTY_CHAIN {
             break;
         }
         else if tem.head.name == name {

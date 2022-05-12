@@ -65,11 +65,11 @@ class ExprContext {
     final StmtContext? sc;
     final ModuleSymbols mod;
     final s:ModuleLevelDefn defn;
-    final BindingChain? bindings;
+    final BindingChain bindings;
     final s:SourceFile file;
     final bir:FunctionCode code;
 
-    function init(ModuleSymbols mod, s:ModuleLevelDefn defn, bir:FunctionCode code, BindingChain? bindings, StmtContext? sc) {
+    function init(ModuleSymbols mod, s:ModuleLevelDefn defn, bir:FunctionCode code, BindingChain bindings, StmtContext? sc) {
         self.mod = mod;
         self.bindings = bindings;
         self.defn = defn;
@@ -406,7 +406,7 @@ function codeGenExprForCond(ExprContext cx, bir:BasicBlock bb, s:Expr expr, Prev
     else {
         result = <bir:Register>operand;
     }
-    BindingChain? bindings = cx.bindings;
+    BindingChain bindings = cx.bindings;
     var [ifTrue, ifFalse, effect] = createMergers(cx, block.label, bindings, bindings, prevs);
     bir:CondBranchInsn condBranch = { operand: result, ifTrue, ifFalse, pos: expr.startPos };
     block.insns.push(condBranch);
@@ -785,7 +785,7 @@ function codeGenLogicalBinaryExpr(ExprContext cx, bir:BasicBlock bb, s:BinaryLog
         // When compiling a chain of && or chain of ||, keep growing falseMerger or trueMerger respectively
         [TypeMerger?, TypeMerger?, TypeMerger] [trueMerger, falseMerger, rhsMerger] = isOr ? [lhsTrueMerger, (), lhsFalseMerger] : [(), lhsFalseMerger, lhsTrueMerger];
         // When switching from a chain of && to chain of || or vice versa we may need a type merge insn
-        var { bindings: rhsBindings } = codeGenTypeMergeFromMerger(cx, rhsMerger, pos);
+        var rhsBindings = codeGenTypeMergeFromMerger(cx, rhsMerger, pos)?.bindings;
         ExprContext rhsCx = rhsBindings != () ? cx.exprContext(rhsBindings) : cx;
         return codeGenExprForCond(rhsCx, rhsMerger.dest, right, { trueMerger, falseMerger });
     }
@@ -1136,7 +1136,7 @@ function codeGenNumericConvert(ExprContext cx, bir:BasicBlock nextBlock, bir:Ope
 function codeGenTypeTestForCond(ExprContext cx, bir:BasicBlock nextBlock, t:SemType semType, Binding opBinding, boolean negated, Position pos, PrevTypeMergers? prevs) returns CodeGenError|CondExprEffect {
     bir:Register reg = opBinding.reg;
     t:Context tc = cx.mod.tc;
-    BindingChain? bindings = cx.bindings;
+    BindingChain bindings = cx.bindings;
     t:SemType curSemType = reg.semType;
     t:SemType diff = t:roDiff(tc, curSemType, semType);
     if t:isEmpty(tc, diff) {
@@ -1157,8 +1157,8 @@ function codeGenTypeTestForCond(ExprContext cx, bir:BasicBlock nextBlock, t:SemT
     }
     bir:NarrowRegister ifTrueRegister = cx.createNarrowRegister(intersect, reg);
     bir:NarrowRegister ifFalseRegister = cx.createNarrowRegister(diff, reg);
-    BindingChain? trueBinding = narrow(bindings, opBinding, ifTrueRegister);
-    BindingChain? falseBinding = narrow(bindings, opBinding, ifFalseRegister);
+    BindingChain trueBinding = narrow(bindings, opBinding, ifTrueRegister);
+    BindingChain falseBinding = narrow(bindings, opBinding, ifFalseRegister);
     var [ifTrue, ifFalse, effect] = createMergers(cx, nextBlock.label, trueBinding, falseBinding, prevs);
     bir:TypeBranchInsn insn = { operand: reg, semType: intersect, ifTrue, ifFalse, ifTrueRegister, ifFalseRegister, pos };
     nextBlock.insns.push(insn);
@@ -1166,28 +1166,28 @@ function codeGenTypeTestForCond(ExprContext cx, bir:BasicBlock nextBlock, t:SemT
 }
 
 // Narrow `binding` with `reg` and add it to `bindings` chain.
-function narrow(BindingChain? bindings, Binding binding, bir:NarrowRegister reg) returns BindingChain {
+function narrow(BindingChain bindings, Binding binding, bir:NarrowRegister reg) returns BindingChain {
     return { head: { name: binding.name, reg, isFinal: binding.isFinal, unnarrowed: binding.unnarrowed ?: binding }, prev: bindings };
 }
 
-function createMergers(ExprContext cx, bir:Label originLabel, BindingChain? trueBindings, BindingChain? falseBindings, PrevTypeMergers? prevs) returns [bir:Label, bir:Label, CondExprEffect] {
+function createMergers(ExprContext cx, bir:Label originLabel, BindingChain trueBindings, BindingChain falseBindings, PrevTypeMergers? prevs) returns [bir:Label, bir:Label, CondExprEffect] {
     var [ifTrue, trueMerger] = createMerger(cx, originLabel, trueBindings, prevs?.trueMerger);
     var [ifFalse, falseMerger] = createMerger(cx, originLabel, falseBindings, prevs?.falseMerger);
     return [ifTrue, ifFalse, { trueMerger, falseMerger }];
 }
 
-function createMerger(ExprContext cx, bir:Label originLabel, BindingChain? bindings, TypeMerger? shared) returns [bir:Label, TypeMerger] {
+function createMerger(ExprContext cx, bir:Label originLabel, BindingChain bindings, TypeMerger? shared) returns [bir:Label, TypeMerger] {
     bir:BasicBlock nextBlock = maybeCreateBasicBlock(cx, shared?.dest);
     TypeMerger merger = consMerger(nextBlock, originLabel, bindings, shared?.origins);
     return [nextBlock.label, merger];
 }
 
-function consMerger(bir:BasicBlock mergerBlock, bir:Label originLabel, BindingChain? originBindings, TypeMergeOrigin? prevOrigins) returns TypeMerger {
-    TypeMergeOrigin? origins = originBindings != () ? { bindings: originBindings, label: originLabel, prev: prevOrigins } : prevOrigins;
+function consMerger(bir:BasicBlock mergerBlock, bir:Label originLabel, BindingChain originBindings, TypeMergeOrigin? prevOrigins) returns TypeMerger {
+    TypeMergeOrigin? origins = { bindings: originBindings, label: originLabel, prev: prevOrigins };
     return { dest: mergerBlock, origins };
 }
 
-function codeGenConstCond(ExprContext cx, bir:BasicBlock block, BindingChain? bindings, boolean constCond, PrevTypeMergers? prevs, Position pos) returns CondExprEffect {
+function codeGenConstCond(ExprContext cx, bir:BasicBlock block, BindingChain bindings, boolean constCond, PrevTypeMergers? prevs, Position pos) returns CondExprEffect {
     if prevs == () {
         return constCond ? { trueMerger: { dest: block } } : { falseMerger: { dest: block } };
     }
@@ -1350,9 +1350,9 @@ function sufficientArguments(ExprContext cx, bir:FunctionRef func, s:MethodCallE
     }
 }
 
-function codeGenTypeMergeFromMerger(ExprContext cx, TypeMerger merger, Position pos) returns StmtEffect {
-    BindingChain? trueBindings = codeGenTypeMerge(cx, merger.dest, cx.bindings, merger.origins, pos);
-    return { block: merger.dest, bindings: trueBindings };
+function codeGenTypeMergeFromMerger(ExprContext cx, TypeMerger merger, Position pos) returns Env? {
+    BindingChain? mergedBindings = codeGenTypeMerge(cx, merger.dest, cx.bindings, merger.origins, pos);
+    return mergedBindings != () ? { block: merger.dest, bindings: mergedBindings } : ();
 }
 
 // Multiple bindings form multiple TypeMergeOrigins grouped by the underling reg.
@@ -1367,15 +1367,15 @@ type MergeOriginGroup record {|
 
 type OriginGroupTable table<MergeOriginGroup> key(number);
 
-function codeGenTypeMerge(ExprContext cx, bir:BasicBlock block, BindingChain? bindingLimit, TypeMergeOrigin? origins, Position pos) returns BindingChain? {
+function codeGenTypeMerge(ExprContext cx, bir:BasicBlock block, BindingChain bindingLimit, TypeMergeOrigin? origins, Position pos) returns BindingChain? {
     if origins == () {
-        return bindingLimit;
+        return ();
     }
     if origins.prev == () {
         return origins.bindings;
     }
     var [numOrigins, originGroups] = groupOriginsByUnnarrowed(bindingLimit, origins);
-    BindingChain? narrowed = bindingLimit;
+    BindingChain narrowed = bindingLimit;
     foreach var originGroup in originGroups {
         if originGroup.origins.length() < numOrigins {
             continue;
@@ -1394,16 +1394,15 @@ function codeGenTypeMerge(ExprContext cx, bir:BasicBlock block, BindingChain? bi
 }
 
 // Bindings form each origin, up to the limit, grouped by the underling reg.
-function groupOriginsByUnnarrowed(BindingChain? bindingLimit, TypeMergeOrigin? origins) returns [int, OriginGroupTable] {
+function groupOriginsByUnnarrowed(BindingChain bindingLimit, TypeMergeOrigin? origins) returns [int, OriginGroupTable] {
     int numOrigins = 0;
     TypeMergeOrigin? origin = origins;
     final table<MergeOriginGroup> key(number) originGroups = table [];
     while origin != () {
-        BindingChain? bindings = origin.bindings;
+        BindingChain bindings = origin.bindings;
         boolean[] added = [];
-        while bindings != () && bindings !== bindingLimit {
-            // pr-todo: cast?
-            var { reg, unnarrowed } = bindings.head;
+        while bindings !== bindingLimit {
+            var { head: { reg, unnarrowed }, prev } = <NonEmptyBindingChain>bindings;
             if unnarrowed != () {
                 int number = unnarrowed.reg.number;
                 if number >= added.length() || !added[number] {
@@ -1420,7 +1419,6 @@ function groupOriginsByUnnarrowed(BindingChain? bindingLimit, TypeMergeOrigin? o
                     added[number] = true;
                 }
             }
-            bindings = bindings.prev;
         }
         numOrigins += 1;
         origin = origin.prev;

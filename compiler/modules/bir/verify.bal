@@ -6,6 +6,14 @@ import wso2/nballerina.comm.diagnostic as d;
 
 type Range d:Range;
 
+type VerifyGraphContext record {|
+    VerifyContext vc;
+    BasicBlock[] blocks;
+    int[] fwdInDegrees;
+    // predecessors of the currently visiting block. Unlike other fields which only accumulates data, this grows and shrinks.
+    BlockSet preds;
+|};
+
 class VerifyContext {
     private final Module mod;
     private final t:Context tc;
@@ -63,6 +71,13 @@ class VerifyContext {
     function symbolToString(Symbol sym) returns string {
         return self.mod.symbolToString(self.defn.partIndex, sym);
     }
+
+    function newVerifyGraphContext(BasicBlock[] blocks, int[] fwdInDegrees) returns VerifyGraphContext {
+        BlockSet preds = []; // predecessors of the currently visiting block
+        preds.setLength(blocks.length());
+        return { vc: self, blocks, fwdInDegrees, preds };
+    }
+
 }
 
 type RegSet boolean[];
@@ -86,9 +101,7 @@ public function verifyFunctionCode(Module mod, FunctionDefn defn, FunctionCode c
     // Checks are done in two DFS rounds. During first round, forward in degree is calculated for each block.
     int[] fwdInDegrees = [];
     fwdInDegrees.setLength(numBlocks);
-    BlockSet preds = []; // predecessors of the currently visiting block
-    preds.setLength(numBlocks);
-    check verifyGraph(vc, blocks, fwdInDegrees, preds, entry, funcPos);
+    check verifyGraph(vc.newVerifyGraphContext(blocks, fwdInDegrees), entry, funcPos);
     check verifyReachable(vc, fwdInDegrees, blocks, funcPos);
     // In second round, previously calculated forward in degree is used as an input.
     RegSet params = check verifyParamRegs(vc, code.registers);
@@ -104,46 +117,46 @@ public function verifyFunctionCode(Module mod, FunctionDefn defn, FunctionCode c
 // Verify forward edgers form a DAG
 // Verify backward branch points to a predecessor XXX: need to also verify it's a dominator
 // Calculates forward in-degree for each block
-function verifyGraph(VerifyContext vc, BasicBlock[] blocks, int[] fwdInDegree, BlockSet preds, Label current, Position predPos) returns Error? {
-    BasicBlock block = blocks[current];
-    Insn term = check blockTerminator(vc, block, predPos);
+function verifyGraph(VerifyGraphContext cx, Label current, Position predPos) returns Error? {
+    BasicBlock block = cx.blocks[current];
+    Insn term = check blockTerminator(cx.vc, block, predPos);
     Position termPos = term.pos;
     Label? onPanic = block.onPanic;
-    preds[current] = true; // mark self before visiting children
+    cx.preds[current] = true; // mark self before visiting children
     if onPanic != () {
-        check verifyChildGraph(vc, blocks, fwdInDegree, preds, onPanic, termPos);
+        check verifyChildGraph(cx, onPanic, termPos);
     }
     if term is BranchInsn {
-        check verifyChildGraph(vc, blocks, fwdInDegree, preds, term.dest, termPos, term.backward);
+        check verifyChildGraph(cx, term.dest, termPos, term.backward);
     }
     else if term is TypeBranchInsn|CondBranchInsn {
-        check verifyChildGraph(vc, blocks, fwdInDegree, preds, term.ifTrue, termPos);
-        check verifyChildGraph(vc, blocks, fwdInDegree, preds, term.ifFalse, termPos);
+        check verifyChildGraph(cx, term.ifTrue, termPos);
+        check verifyChildGraph(cx, term.ifFalse, termPos);
     }
-    preds[current] = false; // unmark self after visiting children
-    fwdInDegree[current] = 1; // fwdInDegree[current] was 0 until now since above recursions can't cycle back to self.
+    cx.preds[current] = false; // unmark self after visiting children
+    cx.fwdInDegrees[current] = 1; // fwdInDegrees[current] was 0 until now since above recursions can't cycle back to self.
 }
 
-function verifyChildGraph(VerifyContext vc, BasicBlock[] blocks, int[] fwdInDegree, BlockSet preds, Label child, Position pos, boolean backward = false) returns Error? {
-    boolean cycle = preds[child];
+function verifyChildGraph(VerifyGraphContext cx, Label child, Position pos, boolean backward = false) returns Error? {
+    boolean cycle = cx.preds[child];
     if backward != cycle {
-        return vc.invalidErr(backward ? "backward branch to non-predecessor" : "forward branch form a cycle", pos);
+        return cx.vc.invalidErr(backward ? "backward branch to non-predecessor" : "forward branch form a cycle", pos);
     }
     if backward {
         return;
     }
-    int fid = fwdInDegree[child];
+    int fid = cx.fwdInDegrees[child];
     if fid == 0 { // unvisited
-        check verifyGraph(vc, blocks, fwdInDegree, preds, child, pos);
+        check verifyGraph(cx, child, pos);
     }
     else {
-        fwdInDegree[child] = fid + 1;
+        cx.fwdInDegrees[child] = fid + 1;
     }
 }
 
-function verifyReachable(VerifyContext vc, int[] fwdInDegree, BasicBlock[] blocks, Position funcPos) returns Error? {
+function verifyReachable(VerifyContext vc, int[] fwdInDegrees, BasicBlock[] blocks, Position funcPos) returns Error? {
     int i = 0;
-    foreach int fid in fwdInDegree {
+    foreach int fid in fwdInDegrees {
         if fid == 0 {
             Insn[] insns = blocks[i].insns;
             if insns.length() > 0 {

@@ -2,6 +2,7 @@ import wso2/nballerina.types as t;
 import wso2/nballerina.bir;
 import wso2/nballerina.front;
 import wso2/nballerina.nback;
+import wso2/nballerina.tback;
 
 import ballerina/file;
 import ballerina/io;
@@ -58,6 +59,34 @@ class LlvmBackend {
     }
 
     function outputFilename(string[] names) returns string? => outputFilename(self.outputBasename, names, ".ll");
+}
+
+class BirBackend {
+    *Backend;
+    private final string? outputBasename;
+
+    function init(string? outputBasename) {
+        self.outputBasename = outputBasename;
+    }
+
+    function buildModule(bir:Module birMod) returns CompileError? {
+        string birText = check tback:toBirText(birMod);
+        string? outFilename = self.outputFilename(birMod.getId().names.slice(1));
+        if outFilename != () {
+            io:println(outFilename);
+            check io:fileWriteString(outFilename, birText);
+        }
+        else{
+            io:print(birText);
+        }
+
+    }
+
+    function buildInitModule(t:Env env, map<bir:FunctionSignature> potentialEntryFuncs) returns CompileError? {
+        // no-op
+    }
+
+    function outputFilename(string[] names) returns string? => outputFilename(self.outputBasename, names, ".bir");
 }
 
 class CompileContext {

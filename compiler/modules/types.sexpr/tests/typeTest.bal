@@ -1,24 +1,24 @@
 import ballerina/file;
 import ballerina/io;
+import wso2/nballerina.comm.sexpr;
 import ballerina/test;
 import wso2/nballerina.comm.err;
-import wso2/nballerina.comm.sexpr;
 import wso2/nballerina.types as t;
 
 type Relation "assert<"|"assert<>"|"assert=";
 type Assertion [Relation, Type, Type];
 type Binding [string, Atom];
 type BoundAssertion ["let", Binding[], Assertion];
-type Test readonly & Assertion|BoundAssertion;
+type Test Assertion|BoundAssertion;
 
 const TEST_DATA_DIR = "modules/types.sexpr/tests/data";
 
-function listTypeTests() returns error|map<[string, int, sexpr:Any]> {
+function listTypeTests() returns error|map<[string, int, sexpr:Data]> {
     string absTestDataDir = check file:getAbsolutePath(TEST_DATA_DIR);
-    map<[string, int, sexpr:Any]> files = {};
+    map<[string, int, sexpr:Data]> files = {};
     foreach var file in checkpanic file:readDir(absTestDataDir) {
         string input = check io:fileReadString(file.absPath);
-        sexpr:Any[] tests = check sexpr:parse(input);
+        sexpr:Data[] tests = check sexpr:parse(input);
         int i = 0;
         foreach var test in tests {
             string name =  checkpanic file:relativePath(absTestDataDir, file.absPath) + "#" + i.toString();
@@ -32,7 +32,7 @@ function listTypeTests() returns error|map<[string, int, sexpr:Any]> {
 @test:Config {
     dataProvider: listTypeTests
 }
-function typeTests(string filename, int index, sexpr:Any testSexpr) returns error? {
+function typeTests(string filename, int index, sexpr:Data testSexpr) returns error? {
     Test test = check testSexpr.cloneWithType();
     t:Env env = new;
     t:Context tc = t:typeContext(env);
@@ -45,7 +45,8 @@ function typeTests(string filename, int index, sexpr:Any testSexpr) returns erro
         }
     }
     else {
-        assertion = test;
+        // JBUG: if `Test` is made readonly to get rid of following cast runtime error thrown
+        assertion = <Assertion>test;
     }
     var [relation, t1, t2] = assertion;
     t:SemType st1 = semTypeFromSexpr(env, bindings, t1);

@@ -1,5 +1,4 @@
 import wso2/nballerina.comm.err;
-import wso2/nballerina.nback;
 import ballerina/io;
 import ballerina/file;
 
@@ -26,15 +25,16 @@ enum State {
 // http://www.bitdance.com/blog/2011/04/11_01_Email6_Rewriting_Header_Folding/
 const CONTINUATION_WS = " ";
 
-function compileBaltFile(string filename, string basename, string outDir, nback:Options nbackOptions, Options options) returns error? {
+function compileBaltFile(string filename, string basename, Options opts) returns error? {
+    string outDir = opts.outDir ?: check file:parentPath(filename);
     BaltTestCase[] tests = check parseBalt(filename);
     foreach var [i, t] in tests.enumerate() {
         if t.header["Fail-Issue"] != () {
             continue;
         }
-        string outBasename = check chooseBaltCaseOutputFilename(filename, t, i);
         string[] lines = t.content;
-        LlvmBackend back = new(check file:joinPath(outDir, outBasename), nbackOptions, options);
+        string outBasename = check chooseBaltCaseOutputFilename(filename, t, i);
+        Backend back = check backend(check file:joinPath(outDir, outBasename), opts);
         CompileError? err = compileBalFile({ lines }, basename, back);
         if t.header.Test\-Case is "panic" && err != () {
             continue;
@@ -48,7 +48,7 @@ function compileBaltFile(string filename, string basename, string outDir, nback:
             io:println("unexpected error in ", filename, " test: ", i + 1);
             return err;
         }
-        string? expectOutDir = options.expectOutDir;
+        string? expectOutDir = opts.expectOutDir;
         string expectFilename = check file:joinPath(expectOutDir ?: outDir, outBasename) + ".txt";
         check io:fileWriteLines(expectFilename, expect(t.content));
     }

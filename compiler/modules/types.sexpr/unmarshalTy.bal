@@ -1,8 +1,12 @@
 import wso2/nballerina.types as t;
 import wso2/nballerina.comm.err;
 
+// pr-todo: change bindigns to map<SemType> atoms ?
 public function semTypeFromSexpr(t:Env env, map<Atom> bindings, Type tySExpr) returns t:SemType {
     // JBUG #36852 can't use pattens to match
+    if tySExpr is Nil {
+        return t:NIL;
+    }
     if tySExpr is Int {
         return t:INT;
     }
@@ -12,14 +16,35 @@ public function semTypeFromSexpr(t:Env env, map<Atom> bindings, Type tySExpr) re
     else if tySExpr is String {
         return t:STRING;
     }
-    else if tySExpr is IntSubtype {
+    // else if tySExpr is Readonly {
+    //     return t:READONLY;
+    // }
+    else if tySExpr is Error {
+        return t:ERROR;
+    }
+    else if tySExpr is Any {
+        return t:ANY;
+    }
+    else if tySExpr is List {
+        return t:LIST;
+    }
+    else if tySExpr is IntSubtype  {
         t:SemType intSubtype = t:NEVER;
         foreach int i in 1 ..< tySExpr.length() {
-            // JBUG #36911 cast to anydata is needed
-            var [min, max] = <[int, int]>(<anydata[]>tySExpr)[i];
-            intSubtype = t:union(intSubtype, t:intRange(min, max));
+            anydata intMember = (<anydata[]>tySExpr)[i];
+            if intMember is int {
+                intSubtype = t:union(intSubtype, t:intRange(intMember, intMember));
+            }
+            else {
+                // JBUG #36911 cast to anydata is needed
+                var [min, max] =  <[int, int]>intMember;
+                intSubtype = t:union(intSubtype, t:intRange(min, max));
+            }
         }
         return intSubtype;
+    }
+    else if tySExpr is BooleanSubtype  {
+        return t:booleanConst(tySExpr[1]);
     }
     else if tySExpr is Union|Intersection {
         // JBUG `is Union` evaluates to true even if it is an Intersection, therefor let's test tySExpr[0] instead
@@ -87,38 +112,13 @@ public function semTypeFromAtomSexpr(t:Env env, map<Atom> bindings, Atom atomSex
             return d.define(env, rest = semTypeFromSexpr(env, bindings, <Type>members));
         }
     }
-
-    match atomSexpr {
-        // JBUG #37176 can't merge this with above match-stmt
-        // JBUG #37136 cannot use ["cell", var t, var m]
-        // JBUG ["cell"] matches ["cell", var t, var m]
-        ["cell"] => {
-            Type t = <Type>atomSexpr[1];
-            string s = <string>atomSexpr[2];
-            t:CellMutability m;
-            match s {
-                "none" => {
-                    m = t:CELL_MUT_NONE;
-                }
-                "limited" => {
-                    m = t:CELL_MUT_LIMITED;
-                }
-                "unlimited"|_ => {
-                    m = t:CELL_MUT_UNLIMITED;
-                }
-            }
-            t:SemType semType = semTypeFromSexpr(env, bindings, t);
-            return t:cellContaining(env, semType, m);
-        }
-    }
-
     // atomSexpr is an array starting with "mapping"
     Type rest;
     t:Field[] fields;
     int mappingLen = atomSexpr.length();
     // JBUG `atomSexpr is OpenMapping` is always false
     if mappingLen == 3 {
-        fields = from var f in (<OpenMapping>atomSexpr)[1] select [f[0].str, semTypeFromSexpr(env, bindings, f[1])];
+        fields = from var f in (<OpenMapping>atomSexpr)[1] select [f[0].s, semTypeFromSexpr(env, bindings, f[1])];
         rest = <Type>atomSexpr[2];
     }
     else {
@@ -128,3 +128,4 @@ public function semTypeFromAtomSexpr(t:Env env, map<Atom> bindings, Atom atomSex
     t:MappingDefinition d = new;
     return d.define(env, fields, semTypeFromSexpr(env, bindings, rest));
 }
+

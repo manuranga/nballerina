@@ -19,13 +19,16 @@ final [string, Data[]][] & readonly canon = [
     ["()", [[]]],
     [string`("hello" "world")`, [[{ s: "hello" },{ s: "world" }]]],
     [string`("\"\"")`, [[{ s: "\"\"" }]]],
+    [string`("\\")`, [[{ s: "\\" }]]],
+    [string`(";;not a comment;;")`, [[{ s: ";;not a comment;;" }]]],
+    [string`("\n")`, [[{ s: "\n" }]]],
     [string`("some \"quoted\" string")`, [[{ s: "some \"quoted\" string" }]]]
 ];
 
 final [string, Data[]][] & readonly lossy = [
     [" ", []],
     ["\n ( \n )", [[]]],
-    [string`("\hello")`, [[{ s: "hello" }]]]
+    ["(\"\n\")", [[{ s: "\n" }]]]
 ];
 
 function sexprParseTestCanonCases() returns map<[string, Data[]]> {

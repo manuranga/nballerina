@@ -1,5 +1,7 @@
 Grammar for type definitions currently supported for semantic type checking.
 
+This is larger than what the compiler supports: when compiling, types are restricted to the type-defn grammar of the current language subset. The full grammar applies only with `--showTypes`.
+
 Unlike the grammar in the Ballerina language spec, this make precedence explicit.
 
 Undefined symbols as defined in the currently implemented subset.
@@ -7,21 +9,20 @@ Undefined symbols as defined in the currently implemented subset.
 ```
 type-defn := "type" identifier type-desc ";"
 
-type-desc := function-td 
-
-function-td :=
-    union-td
-    | "function" identifier signature
-
-signature := "(" opt-td-list ")" ["returns" function-td]
+type-desc := union-td
 
 union-td :=
     intersection-td
     | union-td "|" intersection-td
 
 intersection-td :=
+    unary-td
+    | intersection-td "&" unary-td
+
+// complement; not part of Ballerina, used only for testing
+unary-td :=
     postfix-td
-    | intersection-td "&" postfix-td
+    | "!" unary-td
 
 postfix-td := 
   primary-td
@@ -33,6 +34,7 @@ array-dimension := "[" [simple-const-expr] "]"
 primary-td :=
   predefined-td
   | int-td
+  | string-td
   | map-td
   | object-td
   | record-td
@@ -46,29 +48,44 @@ primary-td :=
   | td-ref 
   | "(" type-desc ")"
     
-nil-td := "(" ")"
+nil-td := "(" ")" | "null"
 int-td := "int" [ ":" identifier ]
+string-td := "string" [ ":" identifier ]
 map-td := "map" type-param
 error-td := "error" [type-param]
-// XXX handle "..." in tuple-td and record-td
-tuple-td := "[" opt-td-list "]"
 
-opt-td-list := [ td-list ]
+// "returns" takes the longest possible type-desc
+function-td := "function" [ "(" opt-param-list ")" ["returns" type-desc] ]
+opt-param-list := [ param-list ]
+param-list :=
+  [ param ("," param)* "," ] rest-param
+  | param ("," param)*
+param := type-desc [identifier]
+rest-param := type-desc "..." [identifier]
+
+tuple-td :=
+  "[" "]"
+  | "[" td-list ["," type-desc "..."] "]"
+  | "[" type-desc "..." "]"
+
 td-list :=
   type-desc
   | td-list "," type-desc
 
-record-td := "record" "{|" field-desc* "|}"
-field-desc := type-desc identifier ["?"] ";"
+record-td := exclusive-record-td | inclusive-record-td
+exclusive-record-td := "record" "{|" field-desc* [type-desc "..." ";"] "|}"
+inclusive-record-td := "record" "{" field-desc* "}"
+field-desc := ["readonly"] type-desc identifier ["?"] ";"
 
 object-td := "object" "{" member-desc* "}"
 member-desc := object-field-desc | method-decl
 object-field-desc := "public" type-desc identifier ";"
-method-decl := "public" "function" method-name signature
-method-name := identifier | "map" | "join" | "start"
+// parameters must be named
+method-decl := "public" "function" method-name "(" opt-param-list ")" ["returns" type-desc] ";"
+method-name := identifier | "map"
 
 table-td := "table" type-param
-xml-rd := "xml" [type-param]
+xml-td := "xml" [ ":" identifier | type-param ]
 
 type-param := "<" type-desc ">"
 
@@ -76,24 +93,20 @@ td-ref := qualified-identifier | identifier // can also refer to const definitio
 
 qualified-identifier = module-prefix ":" identifier
 
-module-prefix = identifier | predeclared-prefix
-
-predeclared-prefix = "string" | "int" | "xml"
+module-prefix = identifier
 
 predefined-td :=
-    "boolean"
+    "any"
+    | "anydata"
+    | "boolean"
+    | "byte"
     | "decimal"
     | "float"
-    | "string"
-    | "typedesc"
     | "handle"
-    | "any"
-    | "never"
     | "json"
-    | "byte"
+    | "never"
     | "readonly"
-    | "true"
-    | "false"
+    | "typedesc"
 
 singleton-td = simple-const-expr
 ```

@@ -36,12 +36,13 @@ function compileBaltFile(string filename, string basename, string outDir, nback:
         string[] lines = t.content;
         LlvmEmitter emitter = new(check file:joinPath(outDir, outBasename), nbackOptions, options);
         CompileError? err = compileBalFile({ lines }, basename, emitter);
-        if t.header.Test\-Case is "panic" && err != () {
+        TestKind kind = t.header.Test\-Case;
+        if kind == "panic" && err != () {
             continue;
         }
-        if t.header.Test\-Case is "parser-error"|"error" {
-            if err is () {
-                panic error("expected error in " + filename + " test: " + (i + 1).toString());
+        if kind is "parser-error"|"error" {
+            if !(kind == "error" ? err is err:Semantic : err is err:Syntax) {
+                panic error("expected " + kind + " in " + filename + " test: " + (i + 1).toString());
             }
         }
         else if err != () {

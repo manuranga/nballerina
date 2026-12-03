@@ -32,6 +32,8 @@ jobs:
           brew install --overwrite python@3.12 llvm@16
           echo "/usr/local/opt/llvm@16/bin" >> $GITHUB_PATH
           echo "LLVM_SUFFIX=" >> $GITHUB_ENV
+          # ld-prime drops debug info of objects lacking DW_AT_comp_dir, so panic tests lose line numbers
+          echo "CFLAGS=-O2 -Wl,-ld_classic" >> $GITHUB_ENV
       - name: Install LLVM (linux)
         if: runner.os == 'Linux'
         run: |
@@ -68,7 +70,7 @@ jobs:
       - name: Test
         run: |
           echo "useing clang=`which clang` llvm-as=`which llvm-as` bal=`which bal`"
-          make -j2 test
+          make -j2 test ${CFLAGS:+CFLAGS="$CFLAGS"}
       - name: Archive test ouput
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7

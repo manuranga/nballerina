@@ -24,12 +24,12 @@ jobs:
         with:
           path: |
             ~/Library/Caches/Homebrew/
-          key: brew-llvm
+          key: brew-llvm-${{ runner.arch }}
       - name: Install LLVM (macOS)
         if: runner.os == 'macOS'
         run: |
           brew install llvm@16
-          echo "/usr/local/opt/llvm@16/bin" >> $GITHUB_PATH
+          echo "/opt/homebrew/opt/llvm@16/bin" >> $GITHUB_PATH
           echo "LLVM_SUFFIX=" >> $GITHUB_ENV
       - name: Install LLVM (linux)
         if: runner.os == 'Linux'
@@ -42,7 +42,7 @@ jobs:
         with:
           path: |
             ~/ballerina-${{ env.JBAL_VERSION }}-*.*
-          key: jbal-${{ env.JBAL_VERSION }}-${{ runner.os }}
+          key: jbal-${{ env.JBAL_VERSION }}-${{ runner.os }}-${{ runner.arch }}
       - name: Download jBallerina deb
         if: steps.cache-jbal.outputs.cache-hit != 'true' && runner.os == 'Linux'
         run: |
@@ -56,11 +56,11 @@ jobs:
       - name: Download jBallerina pkg
         if: steps.cache-jbal.outputs.cache-hit != 'true' && runner.os == 'macOs'
         run: |
-          curl -L "https://github.com/ballerina-platform/ballerina-distribution/releases/download/v$JBAL_VERSION/ballerina-$JBAL_VERSION-swan-lake-macos-x64.pkg" > $HOME/ballerina-$JBAL_VERSION-swan-lake-macos-x64.pkg
+          curl -L "https://github.com/ballerina-platform/ballerina-distribution/releases/download/v$JBAL_VERSION/ballerina-$JBAL_VERSION-swan-lake-macos-arm-x64.pkg" > $HOME/ballerina-$JBAL_VERSION-swan-lake-macos-arm-x64.pkg
       - name: Install jBallerina pkg
         if: runner.os == 'macOs'
         run: |
-          installer -pkg  $HOME/ballerina-$JBAL_VERSION-swan-lake-macos-x64.pkg -target CurrentUserHomeDirectory
+          installer -pkg  $HOME/ballerina-$JBAL_VERSION-swan-lake-macos-arm-x64.pkg -target CurrentUserHomeDirectory
           chmod +x "$HOME/Library/Ballerina/bin/bal"
           echo "$HOME/Library/Ballerina/bin" >> $GITHUB_PATH
           echo "JAVA=$HOME/Library/Ballerina/dependencies/jdk-11.0.18+10-jre/bin/java" >> $GITHUB_ENV
@@ -88,7 +88,7 @@ jobs:
         with:
           path: |
             ~/ballerina-${{ env.JBAL_VERSION }}-*.*
-          key: jbal-${{ env.JBAL_VERSION }}-${{ runner.os }}
+          key: jbal-${{ env.JBAL_VERSION }}-${{ runner.os }}-${{ runner.arch }}
       - name: Download jBallerina deb
         if: steps.cache-jbal.outputs.cache-hit != 'true' && runner.os == 'Linux'
         run: |

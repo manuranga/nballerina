@@ -8,7 +8,7 @@ _K_ can be any of the following:
 
 * `v`: (valid) this compiles and runs without panicking when executed; this has `@output` comments giving the expected lines of output
 * `o`: (over-implementation) this is compiles and runs without panicking when executed, in conformance with Ballerina language specification, but goes beyond the current subset
-* `o`: (panic) this compiles but panics when executed: this would have a `@panic` comment on the line which should panic
+* `p`: (panic) this compiles but panics when executed: this would have a `@panic` comment on the line which should panic
 * `e`:  (error) this should get a compilation error: this would have an `@error` on the line on which an error should be reported; this should only be for cases that are errors according to the full Ballerina spec (XXX need a way to distinguish whether parse error or semantic error is expected)
 * `u`: (unimplemented) this is for something that is not in the subset; it is followed by another letter saying what kind of test it will become when the subset grows to include this:
    * it can be like a `v` case with an `@output` comment

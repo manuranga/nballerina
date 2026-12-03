@@ -16,11 +16,11 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v7
       - name: Cache brew for LLVM (macOS)
         id: cache-llvm
         if: runner.os == 'macOS'
-        uses: actions/cache@v2
+        uses: actions/cache@v6
         with:
           path: |
             ~/Library/Caches/Homebrew/
@@ -40,7 +40,7 @@ jobs:
           sudo apt-get install -y clang-16 llvm-16
       - name: Cache jBallerina
         id: cache-jbal
-        uses: actions/cache@v2
+        uses: actions/cache@v6
         with:
           path: |
             ~/ballerina-${{ env.JBAL_VERSION }}-*.*
@@ -72,7 +72,7 @@ jobs:
           make -j2 test
       - name: Archive test ouput
         if: ${{ failure() }}
-        uses: actions/upload-artifact@v2
+        uses: actions/upload-artifact@v7
         with:
           name: test output
           path: |
@@ -83,10 +83,10 @@ jobs:
       JBAL_VERSION: '2201.7.1'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v7
       - name: Cache jBallerina
         id: cache-jbal
-        uses: actions/cache@v2
+        uses: actions/cache@v6
         with:
           path: |
             ~/ballerina-${{ env.JBAL_VERSION }}-*.*
@@ -103,7 +103,7 @@ jobs:
           echo "/usr/lib/ballerina/dependencies/jdk-11.0.18+10-jre/bin/java" >> $GITHUB_PATH
       - name: Cache maven dependencies
         id: cache-maven
-        uses: actions/cache@v2
+        uses: actions/cache@v6
         with:
           path: |
             ~/.m2/repository

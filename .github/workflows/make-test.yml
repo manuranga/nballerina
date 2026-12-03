@@ -14,7 +14,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [ubuntu-24.04, macos-latest]
+        # macOS arm64 runners could not be acquired, so use Intel
+        os: [ubuntu-24.04, macos-15-intel]
     steps:
       - uses: actions/checkout@v7
       - name: Cache brew for LLVM (macOS)
@@ -29,7 +30,7 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           brew install llvm@16
-          echo "/opt/homebrew/opt/llvm@16/bin" >> $GITHUB_PATH
+          echo "/usr/local/opt/llvm@16/bin" >> $GITHUB_PATH
           echo "LLVM_SUFFIX=" >> $GITHUB_ENV
       - name: Install LLVM (linux)
         if: runner.os == 'Linux'
@@ -56,11 +57,11 @@ jobs:
       - name: Download jBallerina pkg
         if: steps.cache-jbal.outputs.cache-hit != 'true' && runner.os == 'macOs'
         run: |
-          curl -L "https://github.com/ballerina-platform/ballerina-distribution/releases/download/v$JBAL_VERSION/ballerina-$JBAL_VERSION-swan-lake-macos-arm-x64.pkg" > $HOME/ballerina-$JBAL_VERSION-swan-lake-macos-arm-x64.pkg
+          curl -L "https://github.com/ballerina-platform/ballerina-distribution/releases/download/v$JBAL_VERSION/ballerina-$JBAL_VERSION-swan-lake-macos-x64.pkg" > $HOME/ballerina-$JBAL_VERSION-swan-lake-macos-x64.pkg
       - name: Install jBallerina pkg
         if: runner.os == 'macOs'
         run: |
-          installer -pkg  $HOME/ballerina-$JBAL_VERSION-swan-lake-macos-arm-x64.pkg -target CurrentUserHomeDirectory
+          installer -pkg  $HOME/ballerina-$JBAL_VERSION-swan-lake-macos-x64.pkg -target CurrentUserHomeDirectory
           chmod +x "$HOME/Library/Ballerina/bin/bal"
           echo "$HOME/Library/Ballerina/bin" >> $GITHUB_PATH
           echo "JAVA=$HOME/Library/Ballerina/dependencies/jdk-11.0.18+10-jre/bin/java" >> $GITHUB_ENV

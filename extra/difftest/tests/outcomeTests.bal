@@ -13,6 +13,8 @@ function testOutcome() {
         ["nballerina", { phase: "run", status: 124, stdout: "", stderr: "" }, { kind: "timeout" }],
         ["jballerina", { phase: "run", status: 1, stdout: "", stderr: "Compiling source\nERROR [a.bal:(4:1,4:1)] missing semicolon token\nerror: compilation contains errors" },
          { kind: "syntax", reason: "ERROR [a.bal:(4:1,4:1)] missing semicolon token" }],
+        ["jballerina", { phase: "run", status: 1, stdout: "", stderr: "ERROR [a.bal:(5:18,5:41)] missing required parameter 'b' in call to 'f()'\nerror: compilation contains errors" },
+         { kind: "semantic", reason: "ERROR [a.bal:(5:18,5:41)] missing required parameter 'b' in call to 'f()'" }],
         ["jballerina", { phase: "run", status: 1, stdout: "", stderr: "ERROR [a.bal:(3:13,3:16)] incompatible types\nerror: compilation contains errors" },
          { kind: "semantic", reason: "ERROR [a.bal:(3:13,3:16)] incompatible types" }],
         ["jballerina", { phase: "run", status: 1, stdout: "a\n", stderr: "Running executable\n\nerror: bad\n\tat a:main(a.bal:4)" }, { kind: "panic", stdout: "a\n", reason: "error: bad" }],

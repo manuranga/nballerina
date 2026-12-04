@@ -18,7 +18,7 @@ Tracking issue: [#31](https://github.com/manuranga/nballerina/issues/31).
 * `crash`: the compiler panicked or reported an internal error, nBallerina's output was not valid LLVM IR, or the program failed with an exception of the implementation (such as a Java exception);
 * `timeout`: a phase took longer than `TIMEOUT` seconds (default 60).
 
-Two outcomes are the same if they have the same kind and, for `output` and `panic`, the same standard output. Error messages are not compared, since they differ between implementations. jBallerina does not report the kind of a compilation error; an error is taken as a syntax error if its message is one of the parser's.
+Two outcomes are the same if they have the same kind and, for `output` and `panic`, the same standard output. Error messages are not compared, since they differ between implementations. jBallerina does not report the kind of a compilation error; an error is taken as a syntax error if its message is one that only the parser gives, which covers the common syntax errors.
 
 ## Findings
 

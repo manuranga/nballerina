@@ -83,8 +83,9 @@ function jballerinaOutcome(Run r, string[] lines) returns Outcome {
 // An exception in the compiler, or a Java exception at run time
 final regexp:RegExp jballerinaCrash = re `(ballerina: Oh no, something really went wrong.*|ERROR .* Compilation failed due to an unhandled exception|error: java\..*)`;
 
-// Most messages of the parser's diagnostics (syntax_diagnostic_message.properties), and none of the semantic ones.
-final regexp:RegExp jballerinaSyntaxError = re `ERROR \[[^\]]*\] (missing |invalid token|invalid expression|invalid expr in|invalid binding pattern|invalid escape|invalid string numeric|incomplete quoted|leading zeros|no whitespaces|intervening whitespaces|.* not allowed here|.* allowed only at module level).*`;
+// Messages of the parser's diagnostics (syntax_diagnostic_message.properties) that cannot be semantic ones
+// (compiler.properties), as of 2201.14.2; most syntax errors have one of these.
+final regexp:RegExp jballerinaSyntaxError = re `ERROR \[[^\]]*\] (missing (.* token|[^ ]+ keyword|identifier|type descriptor|expression|.* literal|function name|variable name|field name|tuple member|match pattern|binary operator)|invalid token '.*'|invalid expression statement|invalid escape sequence .*|leading zeros in numeric literals|no whitespaces allowed .*|intervening whitespaces .*)`;
 
 function nutcrackerOutcome(Run r, string[] lines) returns Outcome {
     var [code, reason] = firstMatch(re `^error\[([A-Z_]+)\]: .*`, lines);

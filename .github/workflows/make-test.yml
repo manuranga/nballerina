@@ -10,7 +10,7 @@ on:
 jobs:
   test:
     env:
-      JBAL_VERSION: '2201.7.1'
+      JBAL_VERSION: '2201.14.2'
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
@@ -55,7 +55,7 @@ jobs:
         run: |
           sudo dpkg -i $HOME/ballerina-$JBAL_VERSION-swan-lake-linux-x64.deb
           echo "/usr/lib/ballerina/bin" >> $GITHUB_PATH
-          echo "/usr/lib/ballerina/dependencies/jdk-11.0.18+10-jre/bin/java" >> $GITHUB_PATH
+          echo "/usr/lib/ballerina/dependencies/jdk-25.0.5+8-jre/bin" >> $GITHUB_PATH
       - name: Download jBallerina pkg
         if: steps.cache-jbal.outputs.cache-hit != 'true' && runner.os == 'macOs'
         run: |
@@ -66,7 +66,7 @@ jobs:
           installer -pkg  $HOME/ballerina-$JBAL_VERSION-swan-lake-macos-x64.pkg -target CurrentUserHomeDirectory
           chmod +x "$HOME/Library/Ballerina/bin/bal"
           echo "$HOME/Library/Ballerina/bin" >> $GITHUB_PATH
-          echo "JAVA=$HOME/Library/Ballerina/dependencies/jdk-11.0.18+10-jre/bin/java" >> $GITHUB_ENV
+          echo "JAVA=$HOME/Library/Ballerina/dependencies/jdk-25.0.5+8-jre/bin/java" >> $GITHUB_ENV
       - name: Test
         run: |
           echo "useing clang=`which clang` llvm-as=`which llvm-as` bal=`which bal`"
@@ -81,7 +81,7 @@ jobs:
 
   test-jni:
     env:
-      JBAL_VERSION: '2201.7.1'
+      JBAL_VERSION: '2201.14.2'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -101,7 +101,7 @@ jobs:
         run: |
           sudo dpkg -i $HOME/ballerina-$JBAL_VERSION-swan-lake-linux-x64.deb
           echo "/usr/lib/ballerina/bin" >> $GITHUB_PATH
-          echo "/usr/lib/ballerina/dependencies/jdk-11.0.18+10-jre/bin/java" >> $GITHUB_PATH
+          echo "/usr/lib/ballerina/dependencies/jdk-25.0.5+8-jre/bin" >> $GITHUB_PATH
       - name: Cache maven dependencies
         id: cache-maven
         uses: actions/cache@v6

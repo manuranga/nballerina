@@ -1,6 +1,6 @@
 # Proofs of the value encodings
 
-These are Z3 proofs that the tagged value encodings described in [rtvalue.md](../../docs/rtvalue.md) are sound, both in the runtime and in the code the compiler generates. Run them with `make test` here; they need `z3` and `clang`.
+These are Z3 proofs that the tagged value encodings described in [rtvalue.md](../../docs/rtvalue.md) are sound, both in the runtime and in the code the compiler generates. Run them with `make test` here; they need `clang` and a recent `z3` (CI uses 5.4.1; 4.8 times out).
 
 * `model.smt2` models, in SMT-LIB bit-vector logic, each function or macro that builds or reads tagged values; a comment names the C or Ballerina code that each definition models.
 * `spec.smt2` says what the encodings mean: the set of values each constructor can build, and what a small string is.

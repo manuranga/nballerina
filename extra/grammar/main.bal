@@ -1,6 +1,6 @@
 import ballerina/io;
 
-const USAGE = "usage: grammar spec SPEC.html | lint GRAMMAR | check SUBSET SUPERSET, where a GRAMMAR is files separated by `:`, each overriding the ones before";
+const USAGE = "usage: grammar spec SPEC.html | lint GRAMMAR | check SUBSET SUPERSET | classify GRAMMAR FILE..., where a GRAMMAR is files separated by `:`, each overriding the ones before";
 
 public function main(string command, string... args) returns error? {
     match [command, args.length()] {
@@ -12,6 +12,9 @@ public function main(string command, string... args) returns error? {
         }
         ["check", 2] => {
             check checkInclusion(args[0], args[1]);
+        }
+        ["classify", var n] if n > 1 => {
+            check classifyFiles(args[0], args.slice(1));
         }
         _ => {
             return error(USAGE);
@@ -69,6 +72,31 @@ function checkInclusion(string subsetPaths, string supersetPaths) returns error?
     if counts.hasKey(root) {
         return error(string `${root} of ${subsetPaths} is not included in ${supersetPaths}`);
     }
+}
+
+function classifyFiles(string paths, string[] files) returns error? {
+    Layer[] layers = check readGrammar(paths);
+    Bnf b = check bnf(layersDefinitions(layers));
+    string root = layers[layers.length() - 1].prods[0].name;
+    int inCount = 0;
+    int outCount = 0;
+    foreach string path in files {
+        string text = check io:fileReadString(path);
+        TestCase[] cases = path.endsWith(".balt") ? baltCases(text) : [{ src: text }];
+        foreach TestCase t in cases {
+            Classification c = classify(b, root, t);
+            string kind = t.kind == "" ? "" : t.kind + " ";
+            if c.inSubset {
+                inCount += 1;
+                io:println(string `${path}:${t.line}: ${kind}in`);
+            }
+            else {
+                outCount += 1;
+                io:println(string `${path}:${t.line}: ${kind}out: ${c.reason}`);
+            }
+        }
+    }
+    io:println(string `${inCount} in, ${outCount} out`);
 }
 
 type Layer record {|

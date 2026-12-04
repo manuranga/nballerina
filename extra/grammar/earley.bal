@@ -6,6 +6,7 @@ type Token readonly & record {|
     // No white space before
     boolean joined;
     boolean punct;
+    int line = 1;
 |};
 
 type Item readonly & record {|

@@ -5,6 +5,7 @@ function sourceTokens(string src) returns Token[] {
     int[] cps = src.toCodePointInts();
     Token[] tokens = [];
     boolean joined = false;
+    int line = 1;
     int i = 0;
     while i < cps.length() {
         int c = cps[i];
@@ -12,6 +13,7 @@ function sourceTokens(string src) returns Token[] {
         boolean punct = false;
         if c == 0x20 || c == 0x9 || c == 0xA || c == 0xD {
             joined = false;
+            line += c == 0xA ? 1 : 0;
             i += 1;
             continue;
         }
@@ -33,7 +35,8 @@ function sourceTokens(string src) returns Token[] {
             j = i + 1;
             punct = true;
         }
-        tokens.push({ text: substring(cps, i, j), joined, punct });
+        tokens.push({ text: substring(cps, i, j), joined, punct, line });
+        line += cps.slice(i, j).filter(x => x == 0xA).length();
         joined = true;
         i = j;
     }
@@ -86,7 +89,7 @@ function quotedEnd(int[] cps, int begin) returns int {
     while i < cps.length() && cps[i] != quote && !(quote == 0x22 && cps[i] == 0xA) {
         i += cps[i] == 0x5C && quote == 0x22 ? 2 : 1;
     }
-    return int:min(i + 1, cps.length());
+    return i < cps.length() && cps[i] == quote ? i + 1 : i;
 }
 
 // Returns -1 past the end.

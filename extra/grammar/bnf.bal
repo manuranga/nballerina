@@ -91,7 +91,8 @@ function symbol(Bnf b, map<Rhs> defs, string name, Rhs rhs) returns Symbol|error
     }
     else if rhs is Repeat {
         Symbol[] body = check symbols(b, defs, fresh, rhs.body);
-        b.rules[fresh] = [rhs.min == 0 ? [] : body, [...body, fresh]];
+        // Left recursion, since right recursion takes quadratic time in Earley
+        b.rules[fresh] = [rhs.min == 0 ? [] : body, [fresh, ...body]];
     }
     else {
         check addRules(b, defs, fresh, rhs);

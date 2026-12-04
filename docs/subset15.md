@@ -122,7 +122,7 @@ array-dimension := "[" [ array-length ] "]"
 array-member-type-desc := type-desc but not array-type-desc
 array-length :=
   int-literal
-  | constant-reference-expr
+  | const-reference-expr
 
 primary-type-desc :=
   builtin-type-name

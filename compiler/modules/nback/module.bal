@@ -157,8 +157,7 @@ function orderByFwdTargets(bir:BasicBlock[] blocks, bir:Label label, boolean[] v
 function createTypeUsage(table<UsedSemType> usedSemTypes) returns TypeUsage {
     byte[] uses = [];
     t:SemType[] types = [];
-    // JBUG 36056 can't directly iterate over usedSemTypes
-    UsedSemType[] usedSemTy = from var semType in usedSemTypes.toArray() order by semType.index select semType;
+    UsedSemType[] usedSemTy = from var semType in usedSemTypes order by semType.index select semType;
     foreach var used in usedSemTy {
         types.push(used.semType);
         byte use = 0;

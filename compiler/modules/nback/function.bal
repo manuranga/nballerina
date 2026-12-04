@@ -64,9 +64,7 @@ type IndirectFunctionValue record {|
 |};
 
 function buildCapture(llvm:Builder builder, Scaffold scaffold, bir:CaptureInsn insn) returns BuildError? {
-    // JBUG: npe when trying to get operands in destructuring
-    var { functionIndex, result } = insn;
-    bir:CapturableRegister[] operands = insn.operands;
+    var { functionIndex, result, operands } = insn;
     bir:DeclRegister[] capturedRegisters = from var operand in operands
                                              select operand is bir:CapturedRegister ? underlyingRegister(operand):
                                                                                       operand;

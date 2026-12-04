@@ -320,12 +320,12 @@ class AstBasedTypeDefBuilder {
         return index;
     }
 
-    private function createTypeDef(s:TypeDesc td) returns int {
+    private function createTypeDef(s:TypeDesc typeDesc) returns int {
         int index = self.len();
         var [startPos, endPos] = self.calculatePosition();
         string name = "T" + index.toString();
         s:Visibility vis = "public";
-        s:TypeDefn defn = { startPos, endPos, name, td, namePos: startPos, vis, part: self.modulePart };
+        s:TypeDefn defn = { startPos, endPos, name, td: typeDesc, namePos: startPos, vis, part: self.modulePart };
         self.typeNames.add({ name: defn.name, index });
         self.defns.push(defn);
         return index;

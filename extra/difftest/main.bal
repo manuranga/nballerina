@@ -24,9 +24,9 @@ function compareResults(string dir) returns error? {
     foreach string path in check programDirs(root) {
         string name = path.substring(root.length() + 1);
         Outcomes o = check readOutcomes(path);
-        Category c = category(o);
+        Category c = category(o, !name.endsWith(OUT_SUFFIX));
         counts[c] = (counts[c] ?: 0) + 1;
-        if c != "agree" {
+        if c != "agree" && c != "rejected" {
             io:println(string `${name}: ${c}`);
             foreach string line in describe(o) {
                 io:println("    " + line);
@@ -40,6 +40,9 @@ function compareResults(string dir) returns error? {
         }
     }
 }
+
+// A generated program outside the subset has a name ending with this.
+const OUT_SUFFIX = "-out";
 
 // Directories under dir with results, in order.
 function programDirs(string dir) returns string[]|error {

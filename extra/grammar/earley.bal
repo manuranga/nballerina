@@ -7,6 +7,8 @@ type Token readonly & record {|
     boolean joined;
     boolean punct;
     int line = 1;
+    // Index of the first character in the source
+    int offset = 0;
 |};
 
 type Item readonly & record {|
@@ -21,14 +23,97 @@ type Chart record {|
     map<true>[] keys;
     // For each set, the items waiting on each nonterminal
     map<Item[]>[] waiting;
+    // For each nonterminal and origin, the alternative and end of each completed item
+    map<[int, int][]> completions = {};
+    // The last set with an item
+    int reached = 0;
 |};
 
 function recognizes(Bnf b, string root, Token[] tokens) returns boolean => failureIndex(b, root, tokens) == ();
 
 // Returns the index of the first token that cannot be consumed, or () if the tokens match root.
+function failureIndex(Bnf b, string root, Token[] tokens) returns int? {
+    Chart chart = earleyChart(b, root, tokens);
+    return rootEnds(chart, root).indexOf(tokens.length()) == () ? chart.reached : ();
+}
+
+function rootEnds(Chart chart, string root) returns int[] {
+    return from var [_, end] in chart.completions[string `${root} 0`] ?: [] select end;
+}
+
+// A node of a parse tree derives tokens[begin..<end] from alternative alt of name;
+// it has a child for each nonterminal of the alternative.
+type Node readonly & record {|
+    string name;
+    int alt;
+    int begin;
+    int end;
+    Node[] children;
+|};
+
+// Returns a parse tree of tokens for root, or () if they do not match; for an ambiguous match, any tree.
+function parse(Bnf b, string root, Token[] tokens) returns Node? {
+    Derivation d = { b, tokens, chart: earleyChart(b, root, tokens) };
+    return derive(d, root, 0, tokens.length());
+}
+
+// The nodes of a tree, in preorder.
+function treeNodes(Node n) returns Node[] => [n, ...from Node c in n.children from Node x in treeNodes(c) select x];
+
+type Derivation record {|
+    Bnf b;
+    Token[] tokens;
+    Chart chart;
+    // Keyed by name, begin and end; () when there is none, or while it is being derived
+    map<Node?> nodes = {};
+|};
+
+function derive(Derivation d, string name, int begin, int end) returns Node? {
+    string key = string `${name} ${begin} ${end}`;
+    if d.nodes.hasKey(key) {
+        return d.nodes.get(key);
+    }
+    d.nodes[key] = ();
+    foreach var [alt, e] in d.chart.completions[string `${name} ${begin}`] ?: [] {
+        if e == end {
+            Node[] & readonly|() children = deriveSymbols(d, d.b.rules.get(name)[alt], begin, end);
+            if children != () {
+                Node node = { name, alt, begin, end, children };
+                d.nodes[key] = node;
+                return node;
+            }
+        }
+    }
+    return ();
+}
+
+function deriveSymbols(Derivation d, Symbol[] syms, int begin, int end) returns Node[] & readonly|() {
+    if syms.length() == 0 {
+        return begin == end ? [] : ();
+    }
+    Symbol sym = syms[0];
+    if sym is string {
+        foreach var [_, e] in d.chart.completions[string `${sym} ${begin}`] ?: [] {
+            Node? child = e <= end ? derive(d, sym, begin, e) : ();
+            Node[] & readonly|() rest = child == () ? () : deriveSymbols(d, syms.slice(1), e, end);
+            if child != () && rest != () {
+                return [child, ...rest];
+            }
+        }
+        return ();
+    }
+    foreach int e in scanEnds(d.b, sym, d.tokens, begin) {
+        Node[] & readonly|() rest = e <= end ? deriveSymbols(d, syms.slice(1), e, end) : ();
+        if rest != () {
+            return rest;
+        }
+    }
+    return ();
+}
+
 // For `X but not Y`, predicting X also predicts Y, and X is completed only once its set has no
 // other work, and only if Y has not been completed over the same tokens.
-function failureIndex(Bnf b, string root, Token[] tokens) returns int? {
+function earleyChart(Bnf b, string root, Token[] tokens) returns Chart {
     int n = tokens.length();
     Chart chart = {
         sets: from int _ in 0 ... n select [],
@@ -38,11 +123,10 @@ function failureIndex(Bnf b, string root, Token[] tokens) returns int? {
     foreach int alt in 0 ..< b.rules.get(root).length() {
         addItem(b, chart, 0, { lhs: root, alt, dot: 0, origin: 0 });
     }
-    int reached = 0;
     foreach int i in 0 ... n {
         Item[] set = chart.sets[i];
         if set.length() > 0 {
-            reached = i;
+            chart.reached = i;
         }
         // Nonterminal and origin of each item completed in this set
         map<true> completed = {};
@@ -94,12 +178,7 @@ function failureIndex(Bnf b, string root, Token[] tokens) returns int? {
             chart.keys[i] = {};
         }
     }
-    foreach Item item in chart.sets[n] {
-        if item.lhs == root && item.origin == 0 && item.dot == b.rules.get(root)[item.alt].length() {
-            return ();
-        }
-    }
-    return reached;
+    return chart;
 }
 
 function predict(Bnf b, Chart chart, int i, string name) {
@@ -109,7 +188,15 @@ function predict(Bnf b, Chart chart, int i, string name) {
 }
 
 function complete(Bnf b, Chart chart, map<true> completed, int i, Item item) {
-    completed[string `${item.lhs} ${item.origin}`] = true;
+    string key = string `${item.lhs} ${item.origin}`;
+    completed[key] = true;
+    [int, int][]? ends = chart.completions[key];
+    if ends == () {
+        chart.completions[key] = [[item.alt, i]];
+    }
+    else {
+        ends.push([item.alt, i]);
+    }
     foreach Item parent in chart.waiting[item.origin][item.lhs] ?: [] {
         addItem(b, chart, i, advance(parent));
     }

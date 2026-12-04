@@ -38,3 +38,16 @@ d := "e"NR | identifier
 identifier := "A" .. "z"+`)));
     test:assertEquals(b.reserved, { a: true, b: true });
 }
+
+@test:Config {}
+function testParseTree() returns error? {
+    Bnf b = check bnf(definitions(check parseGrammar(string `m := call*
+call := "f" "(" [arg] ")" ";"
+arg := "x" | "y" "+" arg`)));
+    Node? tree = parse(b, "m", sourceTokens("f(x);\nf(y + x);"));
+    if tree == () {
+        test:assertFail("no parse");
+    }
+    test:assertEquals(from Node n in treeNodes(tree) where n.name == "arg" select [n.begin, n.end, n.alt], [[2, 3, 0], [7, 10, 1], [9, 10, 0]]);
+    test:assertEquals(parse(b, "m", sourceTokens("f(y);")), ());
+}

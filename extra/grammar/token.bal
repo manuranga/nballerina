@@ -35,7 +35,7 @@ function sourceTokens(string src) returns Token[] {
             j = i + 1;
             punct = true;
         }
-        tokens.push({ text: substring(cps, i, j), joined, punct, line });
+        tokens.push({ text: substring(cps, i, j), joined, punct, line, offset: i });
         line += cps.slice(i, j).filter(x => x == 0xA).length();
         joined = true;
         i = j;

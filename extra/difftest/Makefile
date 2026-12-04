@@ -9,6 +9,9 @@ TIMEOUT?=60
 BUILD_DIR=../../build/difftest
 DIFFTEST_JAR=$(BUILD_DIR)/bin/nballerina.difftest.jar
 DIFFTEST=$(JAVA) -jar $(DIFFTEST_JAR)
+GRAMMAR_JAR=../../build/grammar/bin/nballerina.grammar.jar
+SPEC=../grammar/spec-2024R1.txt
+SUBSET=$(SPEC):../../docs/subset15.md
 NBALLERINA_JAR=../../build/compiler/bin/nballerina.jar
 RUNTIME=../../runtime
 NBALLERINA_DEPS=$(NBALLERINA_JAR) $(RUNTIME)/balrt.a $(RUNTIME)/balrt_inline.bc
@@ -16,9 +19,15 @@ SUITE=../../compiler/testSuite
 SUITE_PATTERN=[0-9][0-9]-*/*-[vp].bal
 # Tests that import modules of their own are left out, as only nBallerina can run them
 SINGLE_MODULE=$(foreach f,$(1),$(if $(wildcard $(basename $(f)).modules),,$(f)))
+SUITE_TESTS=$(call SINGLE_MODULE,$(wildcard $(SUITE)/$(SUITE_PATTERN)))
+ifndef SEED
+SEED:=$(shell date +%s)
+endif
+COUNT?=200
+GENERATED_DIR=$(BUILD_DIR)/generated/$(SEED)
 IMPLS=nballerina jballerina nutcracker
 export JAVA CLANG LLVM_LINK JBALLERINA NUTCRACKER TIMEOUT NBALLERINA_JAR RUNTIME
-TARGETS=all clean test baseline shrink report
+TARGETS=all clean test baseline generated shrink report
 
 all: $(DIFFTEST_JAR)
 
@@ -31,6 +40,15 @@ clean:
 # Runs the valid and panic tests of the compiler
 baseline:
 	$(MAKE) SRC_DIR=$(SUITE) PATTERN='$(SUITE_PATTERN)' RESULT_DIR=$(BUILD_DIR)/baseline report
+
+# Runs COUNT programs generated from SEED by mutating the valid and panic tests
+generated:
+	$(MAKE) -C ../grammar all
+	rm -rf $(GENERATED_DIR)
+	mkdir -p $(GENERATED_DIR)/src
+	$(JAVA) -jar $(GRAMMAR_JAR) generate $(SUBSET) $(SPEC) $(SEED) $(COUNT) $(GENERATED_DIR)/src $(SUITE_TESTS) \
+		| tee $(GENERATED_DIR)/mutations.txt
+	$(MAKE) SRC_DIR=$(GENERATED_DIR)/src PATTERN='*.bal' RESULT_DIR=$(GENERATED_DIR)/results report
 
 # Shrinks the program in FILE, e.g. make shrink FILE=../../compiler/testSuite/01-int/add3-v.bal
 shrink: $(DIFFTEST_JAR) $(NBALLERINA_DEPS)

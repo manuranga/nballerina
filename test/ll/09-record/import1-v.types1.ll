@@ -58,7 +58,7 @@ define i1 @_B0m4root6types1test(ptr addrspace(1) %0) !dbg !7 {
 !llvm.module.flags = !{!0}
 !llvm.dbg.cu = !{!2}
 !0 = !{i32 2, !"Debug Info Version", i32 3}
-!1 = !DIFile(filename:"../../../compiler/testSuite/09-record/import1-v.modules/types1/types.bal", directory:"../../../compiler/testSuite/09-record/import1-v.modules/types1")
+!1 = !DIFile(filename:"../../../compiler/testSuite/09-record/import1-v.modules/types1/types.bal", directory:".")
 !2 = distinct !DICompileUnit(language: DW_LANG_C99, file: !1, isOptimized: false, runtimeVersion: 0, emissionKind: FullDebug, splitDebugInlining: false)
 !3 = !DISubroutineType(types: !4)
 !4 = !{}

@@ -38,7 +38,7 @@ define void @_B0m4root4myioprint(ptr addrspace(1) %0) !dbg !5 {
 !llvm.module.flags = !{!0}
 !llvm.dbg.cu = !{!2}
 !0 = !{i32 2, !"Debug Info Version", i32 3}
-!1 = !DIFile(filename:"../../../compiler/testSuite/08-import/function1-v.modules/myio/myio.bal", directory:"../../../compiler/testSuite/08-import/function1-v.modules/myio")
+!1 = !DIFile(filename:"../../../compiler/testSuite/08-import/function1-v.modules/myio/myio.bal", directory:".")
 !2 = distinct !DICompileUnit(language: DW_LANG_C99, file: !1, isOptimized: false, runtimeVersion: 0, emissionKind: FullDebug, splitDebugInlining: false)
 !3 = !DISubroutineType(types: !4)
 !4 = !{}

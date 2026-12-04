@@ -179,7 +179,8 @@ function createTypeUsage(table<UsedSemType> usedSemTypes) returns TypeUsage {
 function createModuleDI(llvm:Module mod, bir:File[] partFiles, boolean debugFull) returns ModuleDI {
     DIBuilder builder = mod.createDIBuilder();
     mod.addModuleFlag("warning", ["Debug Info Version", 3]);
-    DIFile[] files = from var f in partFiles select builder.createFile(f.filename(), f.directory() ?: "");
+    // A filename is relative to the working directory, which a non-empty directory gives the compile unit as DW_AT_comp_dir
+    DIFile[] files = from var f in partFiles select builder.createFile(f.filename(), ".");
     DICompileUnit compileUnit = builder.createCompileUnit(file=files[0]);
     DISubroutineType funcType = builder.createSubroutineType(files[0]);
     return { builder, files, compileUnit, funcType, debugFull };

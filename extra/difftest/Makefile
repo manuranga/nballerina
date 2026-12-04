@@ -59,7 +59,9 @@ shrink: $(DIFFTEST_JAR) $(NBALLERINA_DEPS)
 PROGRAMS=$(patsubst $(SRC_DIR)/%.bal,%,$(call SINGLE_MODULE,$(wildcard $(SRC_DIR)/$(PATTERN))))
 
 report: $(DIFFTEST_JAR) $(foreach i,$(IMPLS),$(PROGRAMS:%=$(RESULT_DIR)/%/$(i).status))
-	$(DIFFTEST) compare $(RESULT_DIR) | tee $(RESULT_DIR).txt
+	$(MAKE) -C ../grammar all
+	$(JAVA) -jar $(GRAMMAR_JAR) classify $(SUBSET) $(PROGRAMS:%=$(SRC_DIR)/%.bal) | sed 's;^$(SRC_DIR)/;;' >$(RESULT_DIR)/classify.txt
+	$(DIFFTEST) compare $(RESULT_DIR) $(RESULT_DIR)/classify.txt >$(RESULT_DIR).txt; status=$$?; cat $(RESULT_DIR).txt; exit $$status
 
 $(RESULT_DIR)/%/nballerina.status: $(SRC_DIR)/%.bal $(NBALLERINA_DEPS)
 	./run.sh nballerina $< $(@D)

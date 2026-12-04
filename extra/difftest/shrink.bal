@@ -7,6 +7,9 @@ type Signature readonly & [Category, Kind, Kind, Kind];
 // Must be run from the directory of this package, with the environment that run.sh needs.
 const RUN_SCRIPT = "./run.sh";
 
+// A generated program outside the subset has a name ending with this.
+const OUT_SUFFIX = "-out";
+
 // Shrinks a program by deleting runs of lines while its signature stays the same, as in delta debugging;
 // writes the result to dir/shrunk.bal.
 function shrink(string file, string dir) returns error? {

@@ -4,8 +4,8 @@ import ballerina/test;
 function testOutcome() {
     [Impl, Run, Outcome][] cases = [
         ["nballerina", { phase: "run", status: 0, stdout: "1\n", stderr: "" }, { kind: "output", stdout: "1\n" }],
-        ["nballerina", { phase: "compile", status: 1, stdout: "", stderr: "a.bal:1:2: unimplemented error: x\n  f()\nerror: compilation of 1 file failed" },
-         { kind: "unimplemented", reason: "a.bal:1:2: unimplemented error: x" }],
+        ["nballerina", { phase: "compile", status: 1, stdout: "", stderr: "a.bal:1:2: unimplemented error[method-call]: x\n  f()\nerror: compilation of 1 file failed" },
+         { kind: "unimplemented", reason: "a.bal:1:2: unimplemented error[method-call]: x" }],
         ["nballerina", { phase: "compile", status: 1, stdout: "", stderr: "error: internal error: x" }, { kind: "crash", reason: "error: internal error: x" }],
         ["nballerina", { phase: "link", status: 1, stdout: "", stderr: "llvm-link: invalid" }, { kind: "crash", reason: "llvm-link: invalid" }],
         ["nballerina", { phase: "run", status: 134, stdout: "1\n", stderr: "panic: divide by zero\n    f 3" }, { kind: "panic", stdout: "1\n", reason: "panic: divide by zero" }],
@@ -45,6 +45,7 @@ function testCategory() {
         [p, { kind: "panic", stdout: "a\n", reason: "y" }, p, true, "agree"],
         [b, a, a, true, "nballerina differs"],
         [unimplemented, a, a, true, "unimplemented in subset"],
+        [unimplemented, a, b, true, "unimplemented in subset"],
         [unimplemented, a, a, false, "rejected"],
         [syntax, a, b, false, "rejected"],
         [{ kind: "crash" }, a, a, true, "nballerina crash"],

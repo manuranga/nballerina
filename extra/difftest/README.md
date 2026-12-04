@@ -22,13 +22,13 @@ Two outcomes are the same if they have the same kind and, for `output` and `pani
 
 ## Findings
 
-`difftest compare` puts each program in a category, and reports each program whose category is a finding:
+`difftest compare` puts each program in a category, and reports each program whose category is a finding. Whether a program is in the subset is decided by `grammar classify` (see [grammar.md](../../docs/grammar.md)).
 
 * `agree`: all three outcomes are the same;
 * `rejected`: the program is outside the subset, and nBallerina rejected it with a syntax or unimplemented error, as [correctness](../../docs/correctness.md) allows;
+* `unimplemented in subset`: the program is in the subset, and nBallerina rejected it with an unimplemented error, which is right only if the program breaks a semantic restriction of the subset; this fails the run;
 * `nballerina crash`;
 * `nballerina differs`: jBallerina and Nutcracker agree, and nBallerina does not;
-* `unimplemented in subset`: likewise, but nBallerina gave an unimplemented error, which is right only if the program breaks a semantic restriction of the subset;
 * `jballerina differs`, `nutcracker differs`, `all differ`;
 * `error kind differs`: all three rejected the program, with different kinds of error.
 
@@ -51,6 +51,6 @@ Then, in this directory:
 * `make generated SEED=1 COUNT=200` generates COUNT programs with `grammar generate` (see [grammar.md](../../docs/grammar.md)) and runs them; the programs, the mutation that made each, and the report are in `build/difftest/generated/SEED`. SEED defaults to the time, and is printed;
 * `make shrink FILE=...` shrinks a program to one with the same category and outcome kinds, by deleting runs of lines, and writes it to `build/difftest/shrink`.
 
-A generated program is in the subset if its name ends with `-in`, and outside it if with `-out`; a program outside the subset that nBallerina does not reject must behave as the spec says, as one in the subset must.
+A generated program's name ends with `-in` if it is in the subset, and `-out` if not; a program outside the subset that nBallerina does not reject must behave as the spec says, as one in the subset must.
 
 Use `make -j` to run programs in parallel. Results are kept, so a rerun only runs what changed; nBallerina's results are redone when the compiler or runtime changes. `JBALLERINA` is the `bal` command of jBallerina, by default `bal`.

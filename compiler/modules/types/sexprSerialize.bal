@@ -265,7 +265,7 @@ function bddToSexprAccum(SerializationContext sc, Bdd bdd, BddTopSexpr top) retu
 
 function atomToSexprAccum(SerializationContext sc, Atom atom, BddTopSexpr top) returns ts:Table|ts:TableSubtype|
                                                                                        ts:Object|ts:ObjectSubtype|ts:AtomRef {
-    if top == "table" {
+    if top is "table" {
         ListAtomicType lat = sc.tc.listAtomType(atom);
         Bdd rest = mappingSubtype(cellInnerVal(lat.rest));
         if rest == true {
@@ -273,13 +273,17 @@ function atomToSexprAccum(SerializationContext sc, Atom atom, BddTopSexpr top) r
         }
         return ["table", joinTypeSexpr("|", bddToSexprAccum(sc, rest, "mapping"))];
     }
-    if top == "object" {
+    if top is "object" {
         MappingAtomicType mat = sc.tc.mappingAtomType(atom);
         if mat.names.length() == 0 {
             return "object";
         }
-        return ["object", fromMappingAtom(sc, atom)];
+        return ["object", atomRefAccum(sc, atom, "mapping")];
     }
+    return atomRefAccum(sc, atom, top);
+}
+
+function atomRefAccum(SerializationContext sc, Atom atom, "list"|"mapping"|"function" top) returns ts:AtomRef {
     AtomId id = (atom is RecAtom) ? [top, REC_ATOM, atom] : [top, TYPE_ATOM, atom.index];
     var { memos, atomSexprs } = sc;
     Memo? existing = memos[id];

@@ -267,7 +267,9 @@ static inline unsigned CountDecimalDigit32(uint32_t n) {
 }
 
 static inline void DigitGen(const DiyFp W, const DiyFp Mp, uint64_t delta, char* buffer, int* len, int* K) {
-	static const uint32_t kPow10[] = { 1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000 };
+	static const uint64_t kPow10[] = { 1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000,
+		10000000000, 100000000000, 1000000000000, 10000000000000, 100000000000000, 1000000000000000,
+		10000000000000000, 100000000000000000, 1000000000000000000, 10000000000000000000U };
 	const DiyFp one = DiyFp_from_parts((uint64_t )(1) << -Mp.e, Mp.e);
 	const DiyFp wp_w = DiyFp_subtract(Mp, W);
 	uint32_t p1 = (uint32_t )(Mp.f >> -one.e);

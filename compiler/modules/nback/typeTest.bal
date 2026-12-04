@@ -156,7 +156,7 @@ function buildNarrowRepr(llvm:Builder builder, Scaffold scaffold, Repr sourceRep
     if sourceBaseRepr == BASE_REPR_TAGGED {
         return buildUntagged(builder, scaffold, <llvm:PointerValue>value, targetRepr);
     }
-    return scaffold.unimplementedErr("unimplemented narrowing conversion required");
+    return scaffold.unimplementedErr("narrowing-conversion", "unimplemented narrowing conversion required");
 }
 
 function buildExactify(llvm:Builder builder, Scaffold scaffold, llvm:PointerValue tagged, t:SemType targetType) returns llvm:PointerValue {

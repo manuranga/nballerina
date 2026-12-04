@@ -399,8 +399,8 @@ class Scaffold {
         }
     }
 
-    function unimplementedErr(d:Message message) returns err:Unimplemented {
-        return err:unimplemented(message, self.location(self.currentPosition));
+    function unimplementedErr(d:UnimplementedId id, d:Message message) returns err:Unimplemented {
+        return err:unimplemented(id, message, self.location(self.currentPosition));
     }
 
     function initTypes() returns InitTypes => self.mod.llInitTypes;

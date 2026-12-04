@@ -1,0 +1,10 @@
+function case${n}() {
+    io:println(f${n}(true, true, false));
+}
+
+function f${n}(boolean x, boolean y, boolean z) returns int {
+    if x || y && z {
+        return 1;
+    }
+    return 0;
+}

@@ -1,0 +1,10 @@
+function case${n}() {
+    f${n}("a");
+}
+
+function f${n}(int|string v) {
+    if v is int || true {
+        int w = v;
+        io:println(w);
+    }
+}

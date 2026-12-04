@@ -1073,7 +1073,7 @@ lang/expressions/literals/int_literal.balt a599410f in
 lang/expressions/literals/int_literal.balt 2deaf012 in
 lang/expressions/literals/int_literal.balt 55561dde in
 lang/expressions/literals/int_literal.balt d9383301 in
-lang/expressions/literals/int_literal.balt e9cd5c70 out semantic: decimal from a hexadecimal literal (spec issue #1024)
+lang/expressions/literals/int_literal.balt e9cd5c70 out test: expects 180216106.0, but the decimal value of 0xabde12a has exponent 0
 lang/expressions/literals/int_literal.balt 63067df9 in
 lang/expressions/literals/int_literal.balt d66658fd in
 lang/expressions/literals/int_literal.balt 7b49c838 out syntax: unexpected `${124}`
@@ -1112,7 +1112,7 @@ lang/expressions/literals/numeric_literal.balt 7a40e394 in
 lang/expressions/literals/numeric_literal.balt 4851fc6c out syntax: unexpected 0xabc12.def
 lang/expressions/literals/numeric_literal.balt 56ab39f9 out syntax: unexpected 0xabc12.def
 lang/expressions/literals/numeric_literal.balt c6331626 in
-lang/expressions/literals/numeric_literal.balt 926aff6b in
+lang/expressions/literals/numeric_literal.balt 926aff6b out test: expects an error, but the spec selects decimal for a hexadecimal int literal whose expected type is string|decimal or ()|decimal
 lang/expressions/literals/numeric_literal.balt 909b1d32 in
 lang/expressions/literals/numeric_literal.balt 31215e66 in
 lang/expressions/literals/numeric_literal.balt e2460d4e out test: expects an error, but the spec selects float for an int literal whose expected type is float|decimal

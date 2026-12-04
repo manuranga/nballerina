@@ -438,7 +438,6 @@ Two kinds of `import` are supported.
 
 ## Implemented spec changes since 2022R1
 
-* [#1024](https://github.com/ballerina-platform/ballerina-spec/issues/1024#issuecomment-1016003543) - decimal values must not use hexadecimal literals
 * 2022R2 - `*` allows an `int` operand with a `float` or `decimal` operand on either side; `/` and `%` allow an `int` right operand with a `float` or `decimal` left operand
 * 2022R2 - an unreachable `panic` statement is not an error
 * 2022R3 - `check` and `checkpanic` are allowed as a statement (`checking-stmt`) when the type of the checking expression is nil

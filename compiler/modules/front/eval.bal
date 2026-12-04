@@ -298,7 +298,13 @@ function floatFromFpLiteral(err:SemanticContext cx, string digits, Position pos,
 // overflows should return an error.
 function decimalFromFpLiteral(err:SemanticContext cx, string decimalStr, Position pos, s:IntLiteralBase base = 10) returns decimal|err:Semantic {
     if base == 16 {
-        return cx.semanticErr("decimal values must not use hexadecimal literals", pos=pos);
+        // XXX rounds at each digit once the value needs more than 34 decimal digits
+        decimal d = 0;
+        foreach string:Char c in decimalStr {
+            // Not <decimal>: NumericConvert leaves the exponent open, and jBallerina gives -1, not 0
+            d = d * 16 + checkpanic decimal:fromString((checkpanic int:fromHexString(c)).toString());
+        }
+        return d;
     }
     decimal|error d = decimal:fromString(decimalStr);
     if d is error {

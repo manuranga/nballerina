@@ -203,8 +203,7 @@ class ExprContext {
     }
 
     function discardBasicBlocksFromDummy(bir:BasicBlock dummy) {
-        // JBUG #34944 can't use `is readonly`
-        if dummy !== constBasicBlock {
+        if dummy !is readonly {
              bir:discardBasicBlocksFrom(self.code, dummy);
         }
     }
@@ -1951,8 +1950,7 @@ function constifyRegister(bir:Register reg) returns bir:Operand {
     t:SingleValue shape = wrapped.value;
     // for decimal, we need the register to preserve precision
     // for 0f, we need the register to preserve the sign
-    // JBUG when written as shape is decimal|0f this succeeds with integer 0
-    if shape is decimal || shape == 0f {
+    if shape is decimal|0f {
         return reg;
     }
     else {

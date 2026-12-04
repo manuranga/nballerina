@@ -87,9 +87,7 @@ function createExports(ModuleSymbols mod) returns ModuleExports {
 }
 
 function moduleIdDefaultPrefix(bir:ModuleId id) returns string {
-    // JBUG #33301 Bad, sad without `names` variable
-    string[] names = id.names;
-    return names[names.length() - 1];
+    return id.names[id.names.length() - 1];
 }
 
 function moduleIdToString(bir:ModuleId id) returns string {

@@ -103,12 +103,6 @@ function resolveSubsetTypeDesc(ModuleSymbols mod, s:ModuleLevelDefn defn, s:Type
     return ty;
 }
 
-function isSubsetUnionType(t:SemType ty) returns boolean {
-    return (ty is t:BasicTypeBitSet
-            && ((t:isSubtypeSimple(ty, <t:BasicTypeBitSet>(t:ERROR|t:FLOAT|t:STRING|t:INT|t:BOOLEAN|t:NIL)) && ty != t:NEVER)
-                || (ty == t:ANY || ty == t:VAL)));
-}
-
 function resolveTypeDefn(ModuleSymbols mod, s:TypeDefn defn, int depth) returns t:SemType|ResolveTypeError {
     t:SemType? t = defn.semType;
     if t == () {

@@ -131,19 +131,20 @@ define internal i1 @_B_lessThan(i1 %0, i1 %1) !dbg !9 {
   %4 = alloca i8
   %5 = load ptr, ptr @_bal_stack_guard
   %6 = icmp ult ptr %4, %5
-  br i1 %6, label %12, label %7
+  br i1 %6, label %13, label %7
 7:
   store i1 %0, ptr %x
   store i1 %1, ptr %y
   %8 = load i1, ptr %x
   %9 = load i1, ptr %y
-  %10 = icmp ult i1 %8, %9
-  store i1 %10, ptr %3
-  %11 = load i1, ptr %3
-  ret i1 %11
-12:
-  %13 = call ptr addrspace(1) @_bal_panic_construct(i64 5892), !dbg !35
-  call void @_bal_panic(ptr addrspace(1) %13), !dbg !36
+  %10 = xor i1 %8, 1
+  %11 = and i1 %10, %9
+  store i1 %11, ptr %3
+  %12 = load i1, ptr %3
+  ret i1 %12
+13:
+  %14 = call ptr addrspace(1) @_bal_panic_construct(i64 5892), !dbg !35
+  call void @_bal_panic(ptr addrspace(1) %14), !dbg !36
   unreachable
 }
 define internal i1 @_B_greaterThan(i1 %0, i1 %1) !dbg !11 {
@@ -153,19 +154,20 @@ define internal i1 @_B_greaterThan(i1 %0, i1 %1) !dbg !11 {
   %4 = alloca i8
   %5 = load ptr, ptr @_bal_stack_guard
   %6 = icmp ult ptr %4, %5
-  br i1 %6, label %12, label %7
+  br i1 %6, label %13, label %7
 7:
   store i1 %0, ptr %x
   store i1 %1, ptr %y
   %8 = load i1, ptr %x
   %9 = load i1, ptr %y
-  %10 = icmp ugt i1 %8, %9
-  store i1 %10, ptr %3
-  %11 = load i1, ptr %3
-  ret i1 %11
-12:
-  %13 = call ptr addrspace(1) @_bal_panic_construct(i64 6916), !dbg !37
-  call void @_bal_panic(ptr addrspace(1) %13), !dbg !38
+  %10 = xor i1 %9, 1
+  %11 = and i1 %8, %10
+  store i1 %11, ptr %3
+  %12 = load i1, ptr %3
+  ret i1 %12
+13:
+  %14 = call ptr addrspace(1) @_bal_panic_construct(i64 6916), !dbg !37
+  call void @_bal_panic(ptr addrspace(1) %14), !dbg !38
   unreachable
 }
 !llvm.module.flags = !{!0}

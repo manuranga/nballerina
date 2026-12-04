@@ -207,16 +207,16 @@ function buildCompare(llvm:Builder builder, Scaffold scaffold, bir:CompareInsn i
                 buildCompareTaggedFloat(builder, scaffold, buildFloatCompareOp(flippedOrderOps.get(insn.op)), rhsValue, lhsValue, result);
             }
             [BASE_REPR_TAGGED, BASE_REPR_BOOLEAN] => {
-                buildCompareTaggedBoolean(builder, scaffold, buildBooleanCompareOp(insn.op), lhsValue, rhsValue, result);
+                buildCompareTaggedBoolean(builder, scaffold, insn.op, lhsValue, rhsValue, result);
             }
             [BASE_REPR_BOOLEAN, BASE_REPR_TAGGED] => {
-                buildCompareTaggedBoolean(builder, scaffold, buildBooleanCompareOp(flippedOrderOps.get(insn.op)), rhsValue, lhsValue, result);
+                buildCompareTaggedBoolean(builder, scaffold, flippedOrderOps.get(insn.op), rhsValue, lhsValue, result);
             }
             [BASE_REPR_INT, BASE_REPR_INT] => {
                 buildCompareInt(builder, scaffold, buildIntCompareOp(insn.op), lhsValue, rhsValue, result);
             }
             [BASE_REPR_BOOLEAN, BASE_REPR_BOOLEAN] => {
-                buildCompareInt(builder, scaffold, buildBooleanCompareOp(insn.op), lhsValue, rhsValue, result);
+                buildCompareBoolean(builder, scaffold, insn.op, lhsValue, rhsValue, result);
             }
             [BASE_REPR_FLOAT, BASE_REPR_FLOAT] => {
                 buildCompareFloat(builder, scaffold, buildFloatCompareOp(insn.op), lhsValue, rhsValue, result);
@@ -319,10 +319,10 @@ function buildCompareTaggedFloat(llvm:Builder builder, Scaffold scaffold, llvm:F
     builder.positionAtEnd(bbJoin);
 }
 
-function buildCompareTaggedBoolean(llvm:Builder builder, Scaffold scaffold, llvm:IntPredicate op, llvm:Value lhs, llvm:Value rhs, bir:Register result) {
+function buildCompareTaggedBoolean(llvm:Builder builder, Scaffold scaffold, bir:OrderOp op, llvm:Value lhs, llvm:Value rhs, bir:Register result) {
     llvm:BasicBlock bbJoin = buildCompareTaggedBasic(builder, scaffold, lhs, rhs, result);
     llvm:Value lhsUntagged = buildUntagBoolean(builder, <llvm:PointerValue>lhs);
-    buildCompareInt(builder, scaffold, op, lhsUntagged, rhs, result);
+    buildCompareBoolean(builder, scaffold, op, lhsUntagged, rhs, result);
     builder.br(bbJoin);
     builder.positionAtEnd(bbJoin);
 }
@@ -342,6 +342,16 @@ function buildCompareTaggedBasic(llvm:Builder builder, Scaffold scaffold, llvm:V
 
 function buildCompareInt(llvm:Builder builder, Scaffold scaffold, llvm:IntPredicate op, llvm:Value lhs, llvm:Value rhs, bir:Register result) {
     buildStoreBoolean(builder, scaffold, builder.iCmp(op, lhs, rhs), result);
+}
+
+// XXX Not icmp, because LLVM's InstCombine (19 to 23 at least) inverts an ordered icmp of an i1 constant expression
+// For example, lhs >= rhs is lhs | ~rhs
+function buildCompareBoolean(llvm:Builder builder, Scaffold scaffold, bir:OrderOp op, llvm:Value lhs, llvm:Value rhs, bir:Register result) {
+    llvm:Value t = constBoolean(scaffold, true);
+    llvm:IntBitwiseOp bitwiseOp = op is "<"|">" ? "and" : "or";
+    llvm:Value value = op is "<"|"<=" ? builder.iBitwise(bitwiseOp, builder.iBitwise("xor", lhs, t), rhs)
+                                      : builder.iBitwise(bitwiseOp, lhs, builder.iBitwise("xor", rhs, t));
+    buildStoreBoolean(builder, scaffold, value, result);
 }
 
 function buildCompareFloat(llvm:Builder builder, Scaffold scaffold, llvm:FloatPredicate op, llvm:Value lhs, llvm:Value rhs, bir:Register result) {
@@ -369,13 +379,6 @@ final readonly & map<llvm:IntPredicate> signedIntPredicateOps = {
     ">=": "sge"
 };
 
-final readonly & map<llvm:IntPredicate> unsignedIntPredicateOps = {
-    "<": "ult",
-    "<=": "ule",
-    ">": "ugt",
-    ">=": "uge"
-};
-
 final readonly & map<llvm:FloatPredicate> floatPredicateOps = {
     "<": "olt",
     "<=": "ole",
@@ -389,8 +392,4 @@ function buildIntCompareOp(bir:OrderOp op) returns llvm:IntPredicate {
 
 function buildFloatCompareOp(bir:OrderOp op) returns llvm:FloatPredicate {
     return <llvm:FloatPredicate>floatPredicateOps[op];
-}
-
-function buildBooleanCompareOp(bir:OrderOp op) returns llvm:IntPredicate {
-    return <llvm:IntPredicate>unsignedIntPredicateOps[op];
 }

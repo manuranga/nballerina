@@ -230,7 +230,7 @@ function verifyRegFlow(VerifyCodeContext cx, Label current, RegFlow viaFlow, Pos
             var { operand } => {
                 check verifyOperandInitialized(cx, operand, regs, insn.pos);
             }
-            var { operands } | var { args: operands } => {
+            var { operands } => {
                 // JBUG #35557 compilation fails without redundant cast
                 foreach Operand op in <Operand[]>operands {
                     check verifyOperandInitialized(cx, op, regs, insn.pos);

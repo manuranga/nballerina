@@ -23,13 +23,9 @@ Tagged pointers are 64 bits and are laid out like this:
 
 |63-56|55-48|47-40|39-32|31-24|23-16|15-8|7-0|
 |---|---|---|---|---|---|---|---|
-|`UUIWTTTT`|`PPPPPPPP`|`PPPPPPPP`|`PPPPPPPP`|`PPPPPPPP`|`PPPPPPPP`|`PPPPPPPP`|`PPPPPXYZ`|
+|`UUITTTTT`|`PPPPPPPP`|`PPPPPPPP`|`PPPPPPPP`|`PPPPPPPP`|`PPPPPPPP`|`PPPPPPPP`|`PPPPPXYZ`|
 
-The WTTTT bits are always a tag that gives the uniform type of the value. Tags are chosen so that
-
-- the W bit is 1 if and only if the uniform type is mutable
-- the nil type is all bits zero
-- the TTTT bits are the same for the two uniform types of a selectively immutable basic type (e.g. the tag for mutable lists is the tag for immutable lists with the W bit set)
+The TTTTT bits are always a tag that gives the basic type of the value: the basic type codes `BT_*` in [tag.bal](../compiler/modules/types/tag.bal), from which [tag.h](../runtime/tag.h) is generated. The tag for nil is zero. The I bit is set for immediate ints and small strings.
 
 A tagged pointer can be _immediate_, meaning its value is completely within the tagged pointer, or it can be a pointer.
 
@@ -49,7 +45,7 @@ Boolean is always immediate.  The Z bit is 1 for true and 0 for false. Other PXY
 
 ### Int
 
-An int is immediate if it fits in 56 bits as a signed value, in which case it is stored in the PXYZ bits.
+An int is immediate if it fits in 56 bits as a signed value, in which case it is stored in the PXYZ bits and the I bit is set.
 
 Otherwise it points to an LLVM i64 on the heap.
 
@@ -65,7 +61,7 @@ A small string is one that is
 - 0 to 7 ASCII code points, or
 - an arbitrary single code point (i.e. a subtype of `string:Char`)
 
-A small string is immediate. The UTF-8 representation is padded with 0xFF bytes to a length of 7 bytes, and then packed in the PXYZ bits in little-endian order. The length is not represented explicitly, but can be efficiently computed in the case of 1 or more ASCII code points by
+A small string is immediate, with the I bit set. The UTF-8 representation is padded with 0xFF bytes to a length of 7 bytes, and then packed in the PXYZ bits in little-endian order. The length is not represented explicitly, but can be efficiently computed in the case of 1 or more ASCII code points by
 1. inverting the bits of the tagged pointer
 2. clearing the top 8 bits
 3. using a hardware instruction to count the number of leading zero bits

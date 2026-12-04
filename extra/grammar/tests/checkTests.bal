@@ -25,3 +25,8 @@ function testInclusion() returns error? {
     test:assertEquals(from Counterexample c in result.counterexamples select c.sentence.text, ["( x + x )"]);
     test:assertEquals(inclusion(superset, subset, ["e"]).counterexamples, []);
 }
+
+@test:Config {}
+function testUnterminatedString() {
+    test:assertEquals(from Token t in sourceTokens("\"ab\nc") select [t.text, t.line], [["\"ab", 1], ["c", 2]]);
+}

@@ -89,7 +89,7 @@ function quotedEnd(int[] cps, int begin) returns int {
     while i < cps.length() && cps[i] != quote && !(quote == 0x22 && cps[i] == 0xA) {
         i += cps[i] == 0x5C && quote == 0x22 ? 2 : 1;
     }
-    return int:min(i + 1, cps.length());
+    return i < cps.length() && cps[i] == quote ? i + 1 : i;
 }
 
 // Returns -1 past the end.

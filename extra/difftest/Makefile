@@ -1,0 +1,53 @@
+BAL?=bal
+JAVA?=$(shell ../../test/findJava.sh)
+LLVM_SUFFIX?=
+CLANG?=clang$(LLVM_SUFFIX)
+LLVM_LINK?=llvm-link$(LLVM_SUFFIX)
+JBALLERINA?=bal
+NUTCRACKER?=nutcracker
+TIMEOUT?=60
+BUILD_DIR=../../build/difftest
+DIFFTEST_JAR=$(BUILD_DIR)/bin/nballerina.difftest.jar
+DIFFTEST=$(JAVA) -jar $(DIFFTEST_JAR)
+NBALLERINA_JAR=../../build/compiler/bin/nballerina.jar
+RUNTIME=../../runtime
+NBALLERINA_DEPS=$(NBALLERINA_JAR) $(RUNTIME)/balrt.a $(RUNTIME)/balrt_inline.bc
+SUITE=../../compiler/testSuite
+SUITE_PATTERN=[0-9][0-9]-*/*-[vp].bal
+# Tests that import modules of their own are left out, as only nBallerina can run them
+SINGLE_MODULE=$(foreach f,$(1),$(if $(wildcard $(basename $(f)).modules),,$(f)))
+IMPLS=nballerina jballerina nutcracker
+export JAVA CLANG LLVM_LINK JBALLERINA NUTCRACKER TIMEOUT NBALLERINA_JAR RUNTIME
+TARGETS=all clean test baseline report
+
+all: $(DIFFTEST_JAR)
+
+test:
+	$(BAL) test --target-dir $(BUILD_DIR) $(BAL_BUILD_FLAGS)
+
+clean:
+	rm -rf $(BUILD_DIR)
+
+# Runs the valid and panic tests of the compiler
+baseline:
+	$(MAKE) SRC_DIR=$(SUITE) PATTERN='$(SUITE_PATTERN)' RESULT_DIR=$(BUILD_DIR)/baseline report
+
+# Runs each program matching PATTERN in SRC_DIR on each implementation, and reports the findings
+PROGRAMS=$(patsubst $(SRC_DIR)/%.bal,%,$(call SINGLE_MODULE,$(wildcard $(SRC_DIR)/$(PATTERN))))
+
+report: $(DIFFTEST_JAR) $(foreach i,$(IMPLS),$(PROGRAMS:%=$(RESULT_DIR)/%/$(i).status))
+	$(DIFFTEST) compare $(RESULT_DIR) | tee $(RESULT_DIR).txt
+
+$(RESULT_DIR)/%/nballerina.status: $(SRC_DIR)/%.bal $(NBALLERINA_DEPS)
+	./run.sh nballerina $< $(@D)
+
+$(RESULT_DIR)/%/jballerina.status: $(SRC_DIR)/%.bal
+	./run.sh jballerina $< $(@D)
+
+$(RESULT_DIR)/%/nutcracker.status: $(SRC_DIR)/%.bal
+	./run.sh nutcracker $< $(@D)
+
+$(DIFFTEST_JAR): $(wildcard *.bal)
+	$(BAL) build --target-dir $(BUILD_DIR) $(BAL_BUILD_FLAGS)
+
+.PHONY: $(TARGETS)

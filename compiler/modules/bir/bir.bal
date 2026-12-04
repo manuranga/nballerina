@@ -755,6 +755,10 @@ public type TypeTestInsn readonly & record {|
     boolean negated;
 |};
 
+# Branch to one of two labels depending on whether operand belongs to semType,
+# narrowing operand to ifTrueRegister or ifFalseRegister on entry to the destination.
+# The TypeCondBranchInsn is the only predecessor of ifTrue and of ifFalse.
+# This is a terminator.
 public type TypeCondBranchInsn readonly & record {|
     *InsnBase;
     INSN_TYPE_COND_BRANCH name = INSN_TYPE_COND_BRANCH;

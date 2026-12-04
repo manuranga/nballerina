@@ -81,6 +81,7 @@ class VerifyCodeContext {
     private final Position funcPos;
     final BasicBlock[] blocks;
     final int[] fwdInDegrees = [];
+    final BlockSet backwardDests = [];
     final RegFlow[][] blocksFlows = []; // RegFlow per block, per each incoming forward edge
     // predecessors of the currently visiting block. Unlike other fields, which only accumulates data, this grows and shrinks.
     final BlockSet preds = [];
@@ -95,6 +96,7 @@ class VerifyCodeContext {
             return self.invalidErr("no basic blocks in function code", funcPos);
         }
         self.fwdInDegrees.setLength(numBlocks);
+        self.backwardDests.setLength(numBlocks);
         self.blocksFlows.setLength(numBlocks);
         self.preds.setLength(numBlocks);
     }
@@ -158,6 +160,7 @@ function verifyChildGraph(VerifyCodeContext cx, Label child, Position pos, boole
         return cx.invalidErr(backward ? "backward branch to non-predecessor" : "forward branch form a cycle", pos);
     }
     if backward {
+        cx.backwardDests[child] = true;
         return;
     }
     int fid = cx.fwdInDegrees[child];
@@ -252,12 +255,21 @@ function verifyRegFlow(VerifyCodeContext cx, Label current, RegFlow viaFlow, Pos
         check verifyRegFlow(cx, term.ifFalse, { origin: current, regs }, termPos);
     }
     else if term is TypeCondBranchInsn {
+        check verifyOnlyPredecessor(cx, term.ifTrue, termPos);
+        check verifyOnlyPredecessor(cx, term.ifFalse, termPos);
         RegSet trueRegs = regs.clone();
         RegSet falseRegs = regs;
         trueRegs[term.ifTrueRegister.number] = true;
         falseRegs[term.ifFalseRegister.number] = true;
         check verifyRegFlow(cx, term.ifTrue, { origin: current, regs: trueRegs }, termPos);
         check verifyRegFlow(cx, term.ifFalse, { origin: current, regs: falseRegs }, termPos);
+    }
+}
+
+// cx.fwdInDegrees and cx.backwardDests must be populated.
+function verifyOnlyPredecessor(VerifyCodeContext cx, Label dest, Position pos) returns Error? {
+    if cx.fwdInDegrees[dest] != 1 || cx.backwardDests[dest] {
+        return cx.invalidErr(`destination ${dest} of TypeCondBranchInsn has another predecessor`, pos);
     }
 }
 

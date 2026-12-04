@@ -30,3 +30,11 @@ function testSpecSentences() returns error? {
         test:assertEquals(recognizes(b, root, tokens), expected, src);
     }
 }
+
+@test:Config {}
+function testReservedKeywords() returns error? {
+    Bnf b = check bnf(definitions(check parseGrammar(string `s := "a" | "b" "c"NR | "c" | d
+d := "e"NR | identifier
+identifier := "A" .. "z"+`)));
+    test:assertEquals(b.reserved, { a: true, b: true });
+}

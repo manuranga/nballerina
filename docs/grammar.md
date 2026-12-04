@@ -21,7 +21,7 @@ A grammar is a sequence of productions of the form `symbol := rhs`; a production
 
 The spec's `x&y` is not supported, since the spec's grammar does not use it. A grammar has no comments: an annotation is either expressed in the grammar, or is a semantic restriction stated in prose outside it.
 
-As in the spec, the `rhs` of a symbol that starts with a lower-case letter implicitly allows white space and comments between its terminals and nonterminals. A *lexical* nonterminal, one that starts with an upper-case letter or that is defined only in terms of lexical nonterminals and characters (such as `identifier` and `int-literal`), matches a single token. A *reserved keyword* is a word used as a terminal, other than with `NR`, in a production that is not lexical; it is not an `identifier`.
+As in the spec, the `rhs` of a symbol that starts with a lower-case letter implicitly allows white space and comments between its terminals and nonterminals. A *lexical* nonterminal, one that starts with an upper-case letter or that is defined only in terms of lexical nonterminals and characters (such as `identifier` and `int-literal`), matches a single token. A *reserved keyword* is a word used as a terminal in a production that is not lexical, and never with `NR`; it is not an `identifier`. (The spec has `"join"NR` in `join-clause`, but plain `"join"` in `special-method-name`; `join` is not reserved since 2023R1.)
 
 In a document, the grammar is the content of the code blocks fenced with ` ```grammar `. For example:
 

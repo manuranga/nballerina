@@ -152,20 +152,21 @@ function lexicalNames(map<Rhs> defs) returns map<true> {
     return names;
 }
 
-// Reserved keywords are the words used as terminals in syntactic productions, other than as NR.
+// Reserved keywords are the words used as terminals in syntactic productions, and never as NR.
+// (The spec has `"join"NR`, but also `"join"` in special-method-name.)
 function reservedKeywords(map<Rhs> defs) returns map<true> {
     map<true> lexical = lexicalNames(defs);
-    map<true> words = {};
+    map<boolean> words = {};
     foreach var [name, rhs] in defs.entries() {
         if !lexical.hasKey(name) {
             foreach Rhs t in subterms(rhs) {
-                if t is Terminal && !t.nr && isWord(t.text) {
-                    words[t.text] = true;
+                if t is Terminal && isWord(t.text) {
+                    words[t.text] = (words[t.text] ?: true) && !t.nr;
                 }
             }
         }
     }
-    return words;
+    return map from var [word, reserved] in words.entries() where reserved select [word, true];
 }
 
 function nullableNames(map<Symbol[][]> rules) returns map<true> {

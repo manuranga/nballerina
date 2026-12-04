@@ -67,11 +67,64 @@ jobs:
         run: |
           echo "useing clang=`which clang` llvm-as=`which llvm-as` bal=`which bal`"
           make -j2 test
+      - name: Check test/ll is up to date
+        run: |
+          make -C test update
+          git add -A test/ll
+          git diff --cached --exit-code --stat test/ll || { echo "::error::test/ll differs from the compiler's output; run make -C test update"; exit 1; }
       - name: Archive test ouput
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7
         with:
-          name: test output
+          name: test output ${{ matrix.os }}
+          path: |
+            test/out
+
+  test-sanitizers:
+    env:
+      JBAL_VERSION: '2201.14.2'
+      LLVM_SUFFIX: '-23'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install LLVM
+        run: ./.github/install-llvm.sh 23
+      - name: Cache jBallerina
+        id: cache-jbal
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/ballerina-${{ env.JBAL_VERSION }}-*.*
+          key: jbal-${{ env.JBAL_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+      - name: Download jBallerina deb
+        if: steps.cache-jbal.outputs.cache-hit != 'true'
+        run: |
+          curl -L "https://github.com/ballerina-platform/ballerina-distribution/releases/download/v$JBAL_VERSION/ballerina-$JBAL_VERSION-swan-lake-linux-x64.deb" > $HOME/ballerina-$JBAL_VERSION-swan-lake-linux-x64.deb
+      - name: Install jBallerina deb
+        run: |
+          sudo dpkg -i $HOME/ballerina-$JBAL_VERSION-swan-lake-linux-x64.deb
+          echo "/usr/lib/ballerina/bin" >> $GITHUB_PATH
+          echo "/usr/lib/ballerina/dependencies/jdk-25.0.5+8-jre/bin" >> $GITHUB_PATH
+      - name: Test with sanitizers
+        env:
+          # -fno-sanitize=function until #44 is fixed
+          CFLAGS: >-
+            -O1 -g -fno-omit-frame-pointer
+            -fsanitize=address,undefined -fno-sanitize=function -fno-sanitize-recover=all
+            -fsanitize-ignorelist=${{ github.workspace }}/runtime/sanitize-ignore.txt
+          # The runtime has no GC, so everything leaks
+          ASAN_OPTIONS: detect_leaks=0
+        run: |
+          # These call the runtime on values of the wrong type (#43)
+          rm compiler/testSuite/13-logical/18-v.bal compiler/testSuite/14-bug/loopassign-v.bal
+          make -C compiler all
+          make -C runtime dist
+          make -C test -j4 test
+      - name: Archive test ouput
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: sanitizer test output
           path: |
             test/out
 

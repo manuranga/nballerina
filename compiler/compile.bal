@@ -171,6 +171,7 @@ function subModuleSourceParts(string basename, bir:ModuleId id) returns front:So
         where !md.dir
         let var [_, ext] = basenameExtension(md.absPath)
         where ext == SOURCE_EXTENSION
+        order by md.absPath
         select {
             lines: check io:fileReadLines(md.absPath),
             filename: check file:normalizePath(check file:joinPath(directory, check file:basename(md.absPath)), file:CLEAN),

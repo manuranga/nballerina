@@ -82,9 +82,10 @@ fail.txt: $(diff_files)
 result/%.diff: result/%.exe expect/%.txt
 	-../../runcheck.sh $^ >$@
 
+# llvm-link verifies its output, but by default strips invalid debug info with just a warning
 result/%.bc: ll/%.ll $(RT_INLINE)
 	@mkdir -p result
-	$(LLVM_LINK) -o $@ $^
+	$(LLVM_LINK) --disable-auto-upgrade-debug-info -o $@ $^
 
 expect/%.txt: ../../../compiler/testSuite/$(tdir)/%.bal
 	@mkdir -p expect

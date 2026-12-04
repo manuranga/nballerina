@@ -314,6 +314,7 @@ multiplicative-expr :=
 unary-expr :=
   primary-expr
   | "-" unary-expr
+  | "!" unary-expr
   | "~" unary-expr
   | type-cast-expr
   | checking-expr

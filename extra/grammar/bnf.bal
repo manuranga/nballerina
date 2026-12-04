@@ -158,14 +158,15 @@ function charRanges(map<Rhs> defs, Rhs rhs) returns Range[]|error {
     return error("operand of ^ must be a character set");
 }
 
-// Upper-case nonterminals are lexical, as are lower-case ones defined only by lexical ones and characters.
+// Upper-case nonterminals are lexical, as are lower-case ones defined only by lexical ones and characters,
+// unless they have a word of several characters: `"string" BacktickString` is two tokens.
 function lexicalNames(map<Rhs> defs) returns map<true> {
     map<true> names = {};
     foreach var [name, rhs] in defs.entries() {
         Rhs[] terms = subterms(rhs);
         boolean lexical = isUpperCase(name);
         if !lexical && !terms.some(t => t is Ref && !isUpperCase(t.name)) {
-            lexical = terms.some(t => t is Ref|CharRange|Complement);
+            lexical = terms.some(t => t is Ref|CharRange|Complement) && !terms.some(t => t is Terminal && t.text.length() > 1 && isWord(t.text));
         }
         if lexical {
             names[name] = true;

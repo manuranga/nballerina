@@ -14,8 +14,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        # macOS arm64 runners could not be acquired, so use Intel
-        os: [ubuntu-24.04, macos-15-intel]
+        # Homebrew has no Intel bottle of LLVM 23
+        os: [ubuntu-24.04, macos-latest]
     steps:
       - uses: actions/checkout@v7
       - name: Cache brew for LLVM (macOS)
@@ -53,17 +53,16 @@ jobs:
           sudo dpkg -i $HOME/ballerina-$JBAL_VERSION-swan-lake-linux-x64.deb
           echo "/usr/lib/ballerina/bin" >> $GITHUB_PATH
           echo "/usr/lib/ballerina/dependencies/jdk-25.0.5+8-jre/bin" >> $GITHUB_PATH
-      - name: Download jBallerina pkg
+      - name: Download jBallerina zip
         if: steps.cache-jbal.outputs.cache-hit != 'true' && runner.os == 'macOs'
         run: |
-          curl -L "https://github.com/ballerina-platform/ballerina-distribution/releases/download/v$JBAL_VERSION/ballerina-$JBAL_VERSION-swan-lake-macos-x64.pkg" > $HOME/ballerina-$JBAL_VERSION-swan-lake-macos-x64.pkg
-      - name: Install jBallerina pkg
+          curl -L "https://github.com/ballerina-platform/ballerina-distribution/releases/download/v$JBAL_VERSION/ballerina-$JBAL_VERSION-swan-lake-macos-arm.zip" > $HOME/ballerina-$JBAL_VERSION-swan-lake-macos-arm.zip
+      - name: Install jBallerina zip
         if: runner.os == 'macOs'
         run: |
-          installer -pkg  $HOME/ballerina-$JBAL_VERSION-swan-lake-macos-x64.pkg -target CurrentUserHomeDirectory
-          chmod +x "$HOME/Library/Ballerina/bin/bal"
-          echo "$HOME/Library/Ballerina/bin" >> $GITHUB_PATH
-          echo "JAVA=$HOME/Library/Ballerina/dependencies/jdk-25.0.5+8-jre/bin/java" >> $GITHUB_ENV
+          unzip -q $HOME/ballerina-$JBAL_VERSION-swan-lake-macos-arm.zip -d $HOME/jbal
+          echo "$HOME/jbal/ballerina-$JBAL_VERSION-swan-lake-macos-arm/bin" >> $GITHUB_PATH
+          echo "JAVA=$HOME/jbal/ballerina-$JBAL_VERSION-swan-lake-macos-arm/dependencies/jdk-25.0.5+8-jre/bin/java" >> $GITHUB_ENV
       - name: Test
         run: |
           echo "useing clang=`which clang` llvm-as=`which llvm-as` bal=`which bal`"

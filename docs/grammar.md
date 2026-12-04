@@ -1,0 +1,55 @@
+# Grammar notation
+
+The grammars of the current [subset](subset15.md) and of the [type subset](type-subset.md) are machine-readable: they use the notation of the [Ballerina language spec](https://ballerina.io/spec/lang/2024R1/#notation), written as plain text, and are checked by the grammar tool in [extra/grammar](../extra/grammar). The grammars of tagged subsets are left as they were written. This is accurate as of subset 15; tracking issue [#31](https://github.com/manuranga/nballerina/issues/31).
+
+## Notation
+
+A grammar is a sequence of productions of the form `symbol := rhs`; a production ends where the next one starts. In `rhs`:
+
+* `"xyz"` or `'xyz'` means the characters `xyz` literally (the spec's `<code>xyz</code>`); there are no escapes, so a terminal containing `"` is quoted with `'`
+* `"xyz"NR` means the characters `xyz` literally, and `xyz` is not a reserved keyword
+* `0xX` means the single character whose code point is the hexadecimal numeral X
+* `^x` means any single character that does not match x, where x is a set of characters
+* `x..y` means any single character whose code point is between those of the single characters x and y
+* `symbol` means a reference to the production for the nonterminal `symbol`
+* `x|y` means x or y
+* `[x]` and `x?` mean x zero or one times
+* `x*` means x zero or more times
+* `x+` means x one or more times
+* `(x)` means x (grouping)
+* `x but not y`, which may appear only at the top level of `rhs`, means x but not anything that matches y
+
+The spec's `x&y` is not supported, since the spec's grammar does not use it. A grammar has no comments: an annotation is either expressed in the grammar, or is a semantic restriction stated in prose outside it.
+
+As in the spec, the `rhs` of a symbol that starts with a lower-case letter implicitly allows white space and comments between its terminals and nonterminals. A *lexical* nonterminal, one that starts with an upper-case letter or that is defined only in terms of lexical nonterminals and characters (such as `identifier` and `int-literal`), matches a single token. A *reserved keyword* is a word used as a terminal, other than with `NR`, in a production that is not lexical; it is not an `identifier`.
+
+In a document, the grammar is the content of the code blocks fenced with ` ```grammar `. For example:
+
+```grammar
+array-type-desc := array-member-type-desc array-dimension+
+array-dimension := "[" [ array-length ] "]"
+array-member-type-desc := type-desc but not array-type-desc
+array-length := int-literal | const-reference-expr
+```
+
+A grammar can be layered on others: a nonterminal that it references but does not define is taken from the grammars below it. A subset grammar is layered on the spec grammar, which is how it gets `identifier`, `int-literal`, `string-literal` and the like; the type subset grammar is layered on the current subset grammar.
+
+## Spec grammar
+
+[spec-2024R1.txt](../extra/grammar/spec-2024R1.txt) is the grammar of the spec at tag `v2024R1`, extracted from `lang/spec.html` as the spec's own `check-grammar.sh` does, and converted to this notation by `grammar spec`. The extraction corrects these errata:
+
+* a missing `|` between the alternatives of `shift-expr`;
+* a leading `|` in `other-type-descriptor`;
+* `UnicodePatternSyntaxChar` is defined in prose; it is replaced by the characters outside ASCII with the Unicode property `Pattern_Syntax`, which is immutable.
+
+## Tool
+
+The tool takes a *grammar* as a list of files separated by `:`, each layered on the ones before it, for example `spec-2024R1.txt:../../docs/subset15.md`.
+
+* `grammar lint GRAMMAR` reports, in the last file, nonterminals that are defined more than once, referenced but not defined in any layer, or defined but not referenced (except for the first, which is the start symbol). It also lists the nonterminals taken from lower layers.
+* `grammar check SUBSET SUPERSET` checks, for each nonterminal defined by the last file of `SUBSET` and defined in `SUPERSET`, that the language of the nonterminal in `SUBSET` is included in its language in `SUPERSET`. Inclusion between context-free grammars is undecidable, so this is a bounded search for counterexamples, not a proof. For each nonterminal, it generates a set of sentences that together use every alternative of every nonterminal reachable from it, each the smallest that uses its alternative, and reports those that `SUPERSET` does not recognize; recognition uses an Earley parser.
+* `grammar spec SPEC_HTML` prints the grammar of the spec.
+
+`make test` in `extra/grammar` lints the current subset and type subset grammars, and checks that the previous subset is included in the current one. It also checks the current subset against the spec, but does not fail on counterexamples: a nonterminal of a subset grammar can have the same name as one in the spec but a different meaning (the subset's `additive-expr` includes `multiplicative-expr`, as precedence is explicit), and a subset grammar can be looser than the spec's where a semantic restriction applies (such as `const-expr`). The previous subset's grammar, written before this notation, is converted by a `sed` script.
+
+The tokens are approximated: a multi-character terminal such as `>>` matches consecutive punctuation characters without white space between them, which also allows `map<map<int>>`; `NoSpaceColon` does not check for white space; interpolations in backtick strings are not parsed.

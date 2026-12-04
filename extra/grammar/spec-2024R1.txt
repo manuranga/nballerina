@@ -1,0 +1,1248 @@
+identifier := UnquotedIdentifier | QuotedIdentifier
+UnquotedIdentifier := (IdentifierInitialChar | IdentifierEscape) (IdentifierFollowingChar | IdentifierEscape)*
+QuotedIdentifier := "'" (IdentifierFollowingChar | IdentifierEscape)+
+IdentifierInitialChar :=  AsciiLetter | "_" | UnicodeIdentifierChar
+IdentifierFollowingChar := IdentifierInitialChar | Digit
+IdentifierEscape := IdentifierSingleEscape | NumericEscape
+IdentifierSingleEscape := "\" ^ ( AsciiLetter | 0x9 | 0xA | 0xD | UnicodePatternWhiteSpaceChar )
+NumericEscape := "\u{" CodePoint "}"
+CodePoint := HexDigit+
+AsciiLetter := "A" .. "Z" | "a" .. "z"
+UnicodeIdentifierChar := ^ ( AsciiChar | UnicodeNonIdentifierChar )
+AsciiChar := 0x0 .. 0x7F
+UnicodeNonIdentifierChar :=
+   UnicodePrivateUseChar
+   | UnicodePatternWhiteSpaceChar
+   | UnicodePatternSyntaxChar
+UnicodePrivateUseChar :=
+   0xE000 .. 0xF8FF
+   | 0xF0000 .. 0xFFFFD
+   | 0x100000 .. 0x10FFFD
+UnicodePatternWhiteSpaceChar := 0x200E | 0x200F | 0x2028 | 0x2029
+UnicodePatternSyntaxChar := 0xA1 .. 0xA7 | 0xA9 | 0xAB .. 0xAC | 0xAE | 0xB0 .. 0xB1 | 0xB6 | 0xBB | 0xBF | 0xD7 | 0xF7
+   | 0x2010 .. 0x2027 | 0x2030 .. 0x203E | 0x2041 .. 0x2053 | 0x2055 .. 0x205E | 0x2190 .. 0x245F
+   | 0x2500 .. 0x2775 | 0x2794 .. 0x2BFF | 0x2E00 .. 0x2E7F | 0x3001 .. 0x3003 | 0x3008 .. 0x3020
+   | 0x3030 | 0xFD3E .. 0xFD3F | 0xFE45 .. 0xFE46
+Digit := "0" .. "9"
+
+RestrictedIdentifier := AsciiLetter RestrictedFollowingChar* RestrictedIdentifierWord*
+RestrictedIdentifierWord := "_" RestrictedFollowingChar+
+RestrictedFollowingChar := AsciiLetter | Digit
+
+TokenWhiteSpace := (Comment | WhiteSpaceChar)*
+Comment := "//" AnyCharButNewline*
+AnyCharButNewline := ^ 0xA
+WhiteSpaceChar := 0x9 | 0xA | 0xD | 0x20
+
+NoSpaceColon := ":"
+
+type-descriptor :=
+   simple-type-descriptor
+   | sequence-type-descriptor
+   | structured-type-descriptor
+   | behavioral-type-descriptor
+   | other-type-descriptor
+
+simple-type-descriptor :=
+   nil-type-descriptor
+   | boolean-type-descriptor
+   | int-type-descriptor
+   | floating-point-type-descriptor
+   | tagged-data-type-descriptor
+
+nil-type-descriptor := nil-literal
+nil-literal :=  "(" ")" | "null"
+
+boolean-type-descriptor := "boolean"
+boolean-literal := "true" | "false"
+
+int-type-descriptor := "int"
+int-literal := DecimalNumber | HexIntLiteral
+DecimalNumber := "0" | NonZeroDigit Digit*
+HexIntLiteral := HexIndicator HexNumber
+HexNumber := HexDigit+
+HexIndicator := "0x" | "0X"
+HexDigit := Digit | "a" .. "f" | "A" .. "F"
+NonZeroDigit := "1" .. "9"
+
+floating-point-type-descriptor := "float" | "decimal"
+floating-point-literal :=
+   DecimalFloatingPointNumber | HexFloatingPointLiteral
+DecimalFloatingPointNumber :=
+   DecimalNumber Exponent [FloatingPointTypeSuffix]
+   | DottedDecimalNumber [Exponent] [FloatingPointTypeSuffix]
+   | DecimalNumber FloatingPointTypeSuffix
+DottedDecimalNumber :=
+   DecimalNumber "." Digit+
+   | "." Digit+
+Exponent := ExponentIndicator [Sign] Digit+
+ExponentIndicator := "e" | "E"
+HexFloatingPointLiteral := HexIndicator HexFloatingPointNumber
+HexFloatingPointNumber :=
+   HexNumber HexExponent
+   | DottedHexNumber [HexExponent]
+DottedHexNumber :=
+   HexDigit+ "." HexDigit+
+   | "." HexDigit+
+HexExponent := HexExponentIndicator [Sign] Digit+
+HexExponentIndicator := "p" | "P"
+Sign := "+" | "-"
+FloatingPointTypeSuffix := DecimalTypeSuffix | FloatTypeSuffix
+DecimalTypeSuffix := "d" | "D"
+FloatTypeSuffix :=  "f" | "F"
+
+tagged-data-type-descriptor := qualified-identifier
+
+sequence-type-descriptor :=
+   string-type-descriptor
+   | xml-type-descriptor
+
+string-type-descriptor := "string"
+string-literal := DoubleQuotedStringLiteral
+DoubleQuotedStringLiteral := '"' (StringChar | StringEscape)* '"'
+StringChar := ^ ( 0xA | 0xD | "\" | '"' )
+StringEscape := StringSingleEscape | NumericEscape
+StringSingleEscape := "\t" | "\n" | "\r" | "\\" | '\"'
+
+xml-type-descriptor := "xml" [type-parameter]
+type-parameter := "<" type-descriptor ">"
+
+structured-type-descriptor :=
+   list-type-descriptor
+   | mapping-type-descriptor
+   | table-type-descriptor
+
+list-type-descriptor :=
+   array-type-descriptor | tuple-type-descriptor
+
+array-type-descriptor := array-member-type-descriptor inferable-array-dimension array-dimension*
+inferable-array-dimension := "[" [ inferable-array-length ] "]"
+array-dimension := "[" [ array-length ] "]"
+array-member-type-descriptor := type-descriptor but not array-type-descriptor
+inferable-array-length := array-length | inferred-array-length
+array-length := int-literal | constant-reference-expr
+inferred-array-length := "*"
+
+tuple-type-descriptor :=
+   "[" tuple-member-type-descriptors "]"
+tuple-member-type-descriptors :=
+   member-type-descriptor ("," member-type-descriptor)* ["," tuple-rest-descriptor]
+   | [ tuple-rest-descriptor ]
+member-type-descriptor := [annots] type-descriptor
+tuple-rest-descriptor := type-descriptor "..."
+
+mapping-type-descriptor :=
+   map-type-descriptor | record-type-descriptor
+
+map-type-descriptor := "map" type-parameter
+
+record-type-descriptor :=
+   inclusive-record-type-descriptor | exclusive-record-type-descriptor
+inclusive-record-type-descriptor :=
+   "record" "{" field-descriptor* "}"
+exclusive-record-type-descriptor :=
+   "record" "{|" field-descriptor* [record-rest-descriptor] "|}"
+field-descriptor :=
+   individual-field-descriptor | record-type-inclusion
+individual-field-descriptor :=
+   metadata ["readonly"] type-descriptor field-name ["?" | ("=" default-expression)] ";"
+field-name := identifier
+default-expression := expression
+record-type-inclusion := "*" type-reference ";"
+record-rest-descriptor := type-descriptor "..." ";"
+
+table-type-descriptor := "table" row-type-parameter [key-constraint]
+row-type-parameter := type-parameter
+key-constraint := key-specifier | key-type-constraint
+key-specifier := "key" "(" [ field-name ("," field-name)* ] ")"
+key-type-constraint := "key" type-parameter
+
+behavioral-type-descriptor :=
+   error-type-descriptor
+   | function-type-descriptor
+   | object-type-descriptor
+   | future-type-descriptor
+   | typedesc-type-descriptor
+   | handle-type-descriptor
+   | stream-type-descriptor
+
+error-type-descriptor := "error" [type-parameter]
+
+function-type-descriptor :=
+   function-quals "function" function-signature
+   | [isolated-qual] "function"
+function-quals :=
+   transactional-qual [isolated-qual]
+   | [isolated-qual] [transactional-qual]
+isolated-qual := "isolated"
+transactional-qual := "transactional"
+function-signature := "(" param-list ")" return-type-descriptor
+
+param-list :=
+   required-params ["," defaultable-params] ["," included-record-params] ["," rest-param]
+   | defaultable-params ["," included-record-params] ["," rest-param]
+   | included-record-params ["," rest-param]
+   | [rest-param]
+required-params := required-param ("," required-param)*
+required-param := [annots] type-descriptor [param-name]
+defaultable-params := defaultable-param ("," defaultable-param)*
+defaultable-param := [annots] type-descriptor [param-name] "=" (default-expression | inferred-typedesc-default) 
+included-record-params := included-record-param ("," included-record-param)*
+included-record-param := [annots] "*" type-reference [param-name]
+rest-param := [annots] type-descriptor "..." [param-name]
+param-name := identifier
+inferred-typedesc-default := "<" ">"
+
+return-type-descriptor := [ "returns" [annots] type-descriptor ]
+
+object-type-descriptor :=
+   object-type-quals "object" "{"
+      object-member-descriptor*
+   "}"
+object-type-quals :=
+   isolated-qual [object-network-qual]
+   | [object-network-qual [isolated-qual]]
+object-member-descriptor :=
+   object-field-descriptor
+   | method-decl
+   | remote-method-decl
+   | resource-method-decl
+   | object-type-inclusion
+
+object-network-qual := "client" | "service"
+
+object-field-descriptor :=
+   metadata ["public"] type-descriptor field-name ";"
+
+method-decl :=
+   metadata ["public"] method-quals
+   "function" method-name function-signature ";"
+method-quals := function-quals
+method-name := identifier | special-method-name
+special-method-name := "map" | "join" | "start"
+
+remote-method-decl :=
+   metadata remote-method-quals 
+   "function" remote-method-name function-signature ";"
+remote-method-quals :=
+   remote-qual function-quals
+   | isolated-qual [transactional-qual] remote-qual
+   | transactional-qual [isolated-qual] remote-qual
+   | isolated-qual remote-qual transactional-qual
+   | transactional-qual remote-qual isolated-qual
+remote-qual := "remote"
+remote-method-name := identifier
+
+resource-method-decl :=
+   metadata resource-method-quals
+   "function" resource-method-name resource-path function-signature ";"
+resource-method-quals :=
+   resource-qual function-quals
+   | isolated-qual [transactional-qual] resource-qual
+   | transactional-qual [isolated-qual] resource-qual
+   | isolated-qual resource-qual transactional-qual
+   | transactional-qual resource-qual isolated-qual
+resource-qual := "resource"
+resource-method-name := identifier
+resource-path :=
+   dot-resource-path
+   | resource-path-segment ("/" resource-path-segment)* ["/" resource-path-rest-param]
+   | resource-path-rest-param
+dot-resource-path := "."
+resource-path-segment := resource-path-segment-name | resource-path-segment-param
+resource-path-segment-name := identifier
+resource-path-segment-param := "["[annots] type-descriptor [param-name]"]"
+resource-path-rest-param := "["[annots] type-descriptor "..." [param-name]"]"
+
+object-type-inclusion := "*" type-reference ";"
+
+future-type-descriptor := "future" [type-parameter]
+
+typedesc-type-descriptor := "typedesc" [type-parameter]
+
+handle-type-descriptor := "handle"
+
+stream-type-descriptor := "stream" [stream-type-parameters]
+stream-type-parameters := "<" type-descriptor ["," type-descriptor]">"
+
+other-type-descriptor :=
+   type-reference
+   | singleton-type-descriptor
+   | any-type-descriptor
+   | never-type-descriptor
+   | readonly-type-descriptor
+   | distinct-type-descriptor
+   | union-type-descriptor
+   | intersection-type-descriptor
+   | optional-type-descriptor
+   | anydata-type-descriptor
+   | json-type-descriptor
+   | byte-type-descriptor
+   | "(" type-descriptor ")"
+
+type-reference := identifier | qualified-identifier
+
+singleton-type-descriptor := simple-const-expr
+
+any-type-descriptor := "any"
+
+never-type-descriptor := "never"
+
+readonly-type-descriptor := "readonly"
+
+distinct-type-descriptor := "distinct" type-descriptor
+
+union-type-descriptor := type-descriptor "|" type-descriptor
+
+intersection-type-descriptor := type-descriptor "&" type-descriptor
+
+optional-type-descriptor := type-descriptor "?"
+
+anydata-type-descriptor := "anydata"
+
+json-type-descriptor := "json"
+
+byte-type-descriptor := "byte"
+
+binding-pattern :=
+   capture-binding-pattern
+   | wildcard-binding-pattern
+   | list-binding-pattern
+   | mapping-binding-pattern
+   | error-binding-pattern
+capture-binding-pattern := variable-name
+variable-name := identifier
+wildcard-binding-pattern := "_"
+list-binding-pattern := "[" list-member-binding-patterns "]"
+list-member-binding-patterns :=
+   binding-pattern ("," binding-pattern)* ["," rest-binding-pattern]
+   | [ rest-binding-pattern ]
+mapping-binding-pattern := "{" field-binding-patterns "}"
+field-binding-patterns :=
+   field-binding-pattern ("," field-binding-pattern)* ["," rest-binding-pattern]
+   | [ rest-binding-pattern ] 
+field-binding-pattern :=
+   field-name ":" binding-pattern
+   | variable-name
+rest-binding-pattern := "..." variable-name
+error-binding-pattern := "error" [error-type-reference] "(" error-arg-list-binding-pattern ")"
+error-type-reference := type-reference
+error-arg-list-binding-pattern :=
+   error-message-binding-pattern ["," error-cause-binding-pattern] ["," error-field-binding-patterns]
+   | [error-field-binding-patterns]
+error-message-binding-pattern := simple-binding-pattern 
+error-cause-binding-pattern := simple-binding-pattern | error-binding-pattern
+simple-binding-pattern := capture-binding-pattern | wildcard-binding-pattern
+error-field-binding-patterns :=
+   named-arg-binding-pattern ("," named-arg-binding-pattern)* ["," rest-binding-pattern]
+   | rest-binding-pattern
+named-arg-binding-pattern := arg-name "=" binding-pattern
+
+typed-binding-pattern := inferable-type-descriptor binding-pattern
+inferable-type-descriptor := type-descriptor | "var"
+
+qualified-identifier := module-prefix NoSpaceColon identifier
+module-prefix := identifier | predeclared-prefix
+
+expr-only := 
+   literal
+   | template-expr
+   | structural-constructor-expr
+   | object-constructor-expr
+   | new-expr
+   | variable-reference-expr
+   | field-access-expr
+   | optional-field-access-expr
+   | xml-attribute-access-expr
+   | annot-access-expr
+   | member-access-expr
+   | function-call-expr
+   | method-call-expr
+   | error-constructor-expr
+   | anonymous-function-expr
+   | let-expr
+   | typeof-expr
+   | unary-logical-expr
+   | nil-lifted-expr
+   | range-expr
+   | relational-expr
+   | is-expr
+   | equality-expr
+   | logical-expr
+   | conditional-expr
+   | xml-navigate-expr
+   | transactional-expr
+
+expression :=
+   expr-only
+   | type-cast-expr
+   | checking-expr
+   | trap-expr
+   | query-expr
+   | "(" expression ")"
+
+nil-lifted-expr := 
+  unary-numeric-expr
+  | multiplicative-expr
+  | additive-expr
+  | shift-expr
+  | binary-bitwise-expr
+
+const-expr := 
+   literal
+   | template-expr
+   | structural-constructor-expr
+   | constant-reference-expr
+   | type-cast-expr
+   | unary-logical-expr
+   | nil-lifted-expr
+   | range-expr
+   | relational-expr
+   | is-expr
+   | equality-expr
+   | logical-expr
+   | conditional-expr
+   | "(" const-expr ")"
+
+constant-reference-expr := variable-reference-expr
+
+simple-const-expr :=
+  nil-literal
+  | boolean-literal
+  | [Sign] int-literal
+  | [Sign] floating-point-literal
+  | string-literal
+  | constant-reference-expr
+
+literal :=
+   nil-literal
+   | boolean-literal
+   | numeric-literal
+   | string-literal
+   | byte-array-literal
+numeric-literal := int-literal | floating-point-literal
+
+byte-array-literal := Base16Literal | Base64Literal
+Base16Literal := "base16" WS "`" HexGroup* WS "`"
+HexGroup := WS HexDigit WS HexDigit
+Base64Literal := "base64" WS "`" Base64Group* [PaddedBase64Group] WS "`"
+Base64Group :=
+   WS Base64Char WS Base64Char WS Base64Char WS Base64Char
+PaddedBase64Group :=
+   WS Base64Char WS Base64Char WS Base64Char WS PaddingChar
+   | WS Base64Char WS Base64Char WS PaddingChar WS PaddingChar
+Base64Char := "A" .. "Z" | "a" .. "z" | "0" .. "9" | "+" | "/"
+PaddingChar := "="
+WS := WhiteSpaceChar*
+
+BacktickString :=
+  "`" BacktickItem* Dollar* "`"
+BacktickItem :=
+   BacktickSafeChar
+   | BacktickDollarsSafeChar
+   | Dollar* interpolation
+interpolation := "${" expression "}"
+BacktickSafeChar := ^ ( "`" | "$" )
+BacktickDollarsSafeChar :=  "$"+ ^ ( "{" | "`" | "$")
+Dollar := "$"
+
+template-expr := 
+   string-template-expr
+   | xml-template-expr
+   | tagged-data-template-expr
+   | raw-template-expr
+
+string-template-expr := "string" BacktickString
+
+xml-template-expr := "xml" BacktickString
+
+tagged-data-template-expr := data-tag BacktickString
+data-tag := identifier
+
+raw-template-expr := BacktickString
+
+structural-constructor-expr := list-constructor-expr | table-constructor-expr | mapping-constructor-expr
+
+list-constructor-expr := "[" [ list-member-list ] "]"
+list-member-list := list-member ("," list-member)*
+list-member := single-list-member | spread-list-member
+single-list-member := expression
+spread-list-member := spread | aggregated-variable-reference
+spread := "..." expression
+
+mapping-constructor-expr := "{" [field ("," field)*] "}"
+field := 
+  specific-field
+  | computed-name-field
+  | spread-field
+specific-field :=
+   ["readonly"] (field-name | string-literal) ":" value-expr
+   | ["readonly"] variable-name
+value-expr := expression
+computed-name-field := "[" field-name-expr "]" ":" value-expr
+field-name-expr := expression
+spread-field := spread
+
+table-constructor-expr := "table" [key-specifier] "[" [row-list] "]"
+row-list := mapping-constructor-expr ("," mapping-constructor-expr)*
+
+object-constructor-expr :=
+   [annots] object-type-quals "object" [type-reference] object-constructor-block
+object-constructor-block := "{" object-member* "}"
+object-member := object-field | method-defn | remote-method-defn | resource-method-defn
+
+object-visibility-qual := "public"|"private"
+
+object-field :=
+   metadata [object-visibility-qual] ["final"]
+   type-descriptor field-name ["=" field-initializer] ";"
+field-initializer := expression
+
+method-defn :=
+   metadata object-visibility-qual method-quals
+   "function" method-name function-signature method-defn-body
+
+method-defn-body := function-defn-body
+
+remote-method-defn :=
+   metadata remote-method-quals
+   "function" remote-method-name function-signature method-defn-body
+
+resource-method-defn :=
+   metadata resource-method-quals
+   "function" resource-method-name resource-path function-signature method-defn-body
+
+new-expr := explicit-new-expr | implicit-new-expr
+explicit-new-expr := "new" class-descriptor "(" arg-list ")"
+class-descriptor := identifier | qualified-identifier | stream-type-descriptor
+
+implicit-new-expr := "new" ["(" arg-list ")"]
+
+variable-reference-expr := variable-reference
+variable-reference := identifier | qualified-identifier | xml-qualified-name
+xml-qualified-name := xml-namespace-prefix NoSpaceColon identifier
+
+field-access-expr := expression "." field-name
+
+optional-field-access-expr := expression "?." field-name
+
+xml-attribute-access-expr := xml-required-attribute-access-expr | xml-optional-attribute-access-expr
+xml-required-attribute-access-expr := expression "." xml-attribute-name
+xml-optional-attribute-access-expr := expression "?." xml-attribute-name
+xml-attribute-name := xml-qualified-name | qualified-identifier | identifier
+
+annot-access-expr := expression ".@" annot-tag-reference
+
+member-access-expr := container-expression "[" (key-expression | multi-key-expression) "]"
+container-expression := expression
+key-expression := expression
+multi-key-expression := expression ("," expression)+
+
+function-call-expr := function-reference "(" arg-list ")"
+function-reference := variable-reference
+arg-list :=
+   positional-args ["," other-args]
+   | [other-args]
+other-args := named-args | rest-arg
+
+positional-args := positional-arg ("," positional-arg)*
+positional-arg := expression
+
+named-args := named-arg ("," named-arg)*
+named-arg := arg-name "=" expression
+arg-name := identifier
+
+rest-arg := spread | aggregated-variable-reference
+
+method-call-expr := expression "." method-name "(" arg-list ")"
+
+error-constructor-expr := "error" [error-type-reference] "(" error-arg-list ")"
+error-arg-list := positional-arg ["," positional-arg] ("," named-arg)*
+
+anonymous-function-expr := explicit-anonymous-function-expr | infer-anonymous-function-expr
+explicit-anonymous-function-expr := [annots] function-quals "function" function-signature (block-function-body|expr-function-body)
+
+infer-anonymous-function-expr := infer-param-list expr-function-body
+infer-param-list :=
+   identifier
+   | "("[identifier ("," identifier)*]")"
+
+let-expr := "let" let-var-decl ["," let-var-decl]* "in" expression
+let-var-decl := [annots] typed-binding-pattern "=" expression
+
+type-cast-expr := "<" type-cast-param ">" expression
+type-cast-param := [annots] type-descriptor | annots
+
+typeof-expr := "typeof" expression
+
+unary-numeric-expr :=
+   "+" expression
+   | "-" expression
+   | "~" expression
+
+unary-logical-expr := "!" expression
+
+multiplicative-expr :=
+   expression "*" expression
+   | expression "/" expression
+   | expression "%" expression
+
+additive-expr :=
+   expression "+" expression
+   | expression "-" expression
+
+shift-expr :=
+   expression "<<" expression
+   | expression ">>" expression
+   | expression ">>>" expression
+
+range-expr :=
+   expression "..." expression
+   | expression "..<" expression
+
+relational-expr :=
+   expression "<" expression
+   | expression ">" expression
+   | expression "<=" expression
+   | expression ">=" expression
+
+is-expr :=
+   expression "is" type-descriptor
+   | expression "!" "is" type-descriptor
+
+equality-expr :=
+   expression "==" expression
+   | expression "!=" expression
+   | expression "===" expression
+   | expression "!==" expression
+
+binary-bitwise-expr :=
+   bitwise-and-expr
+   | bitwise-xor-expr
+   | bitwise-or-expr
+bitwise-and-expr := expression "&" expression
+bitwise-xor-expr := expression "^" expression
+bitwise-or-expr := expression "|" expression
+
+logical-expr := logical-and-expr | logical-or-expr
+logical-and-expr := expression "&&" expression
+logical-or-expr := expression "||" expression
+
+conditional-expr :=
+  ternary-conditional-expr
+  | nil-conditional-expr
+ternary-conditional-expr := expression "?" expression ":" expression
+nil-conditional-expr := expression "?:" expression
+
+checking-expr := checking-keyword expression
+checking-keyword := "check" | "checkpanic"
+
+trap-expr := "trap" expression
+
+query-expr := query-select-expr | query-collect-expr
+query-select-expr := [query-construct-type] query-pipeline select-clause [on-conflict-clause]
+query-collect-expr := query-pipeline collect-clause
+query-pipeline := from-clause intermediate-clause*
+intermediate-clause :=
+   from-clause
+   | where-clause
+   | let-clause
+   | join-clause
+   | limit-clause
+   | order-by-clause
+   | group-by-clause
+
+from-clause := "from" typed-binding-pattern "in" expression
+
+where-clause := "where"NR expression
+
+let-clause := "let" let-var-decl ["," let-var-decl]*
+
+join-clause := ["outer"NR] "join"NR typed-binding-pattern "in" expression join-on-condition
+join-on-condition := "on" expression "equals" expression
+
+limit-clause := "limit"NR expression
+
+order-by-clause := "order"NR "by"NR order-key ["," order-key]*
+order-key := expression [order-direction]
+order-direction := "ascending" | "descending"
+
+aggregated-variable-reference := identifier
+
+group-by-clause := "group"NR "by"NR grouping-key ("," grouping-key)*
+grouping-key :=
+   variable-name
+   | inferable-type-descriptor variable-name "=" expression
+
+collect-clause := "collect"NR expression
+
+select-clause := "select"NR expression
+
+query-construct-type :=
+  "map"
+  | "table" key-specifier
+  | "stream"
+
+on-conflict-clause := "on" "conflict"NR expression
+
+xml-navigate-expr := xml-filter-expr | xml-step-expr
+
+xml-name-pattern := xml-atomic-name-pattern ["|" xml-atomic-name-pattern]*
+
+xml-atomic-name-pattern :=
+  "*"
+  | identifier
+  | xml-namespace-prefix NoSpaceColon identifier
+  | xml-namespace-prefix NoSpaceColon "*"
+
+xml-filter-expr := expression ".<" xml-name-pattern ">"
+
+xml-step-expr := expression xml-step-start xml-step-extend*
+
+xml-step-start :=
+   xml-all-children-step
+   | xml-element-children-step
+   | xml-element-descendants-step
+xml-all-children-step := "/*"
+xml-element-children-step := "/<" xml-name-pattern ">"
+xml-element-descendants-step := "/**/<" xml-name-pattern ">"
+
+xml-step-extend :=
+   ".<" xml-name-pattern ">"
+   | "[" expression "]"
+   | "." method-name "(" arg-list ")"
+
+transactional-expr := "transactional"
+
+action :=
+   start-action
+   | wait-action
+   | send-action
+   | receive-action 
+   | flush-action
+   | client-remote-method-call-action
+   | client-resource-access-action
+   | query-action
+   | commit-action
+
+action-or-expr :=
+   expr-only
+   | action
+   | type-cast-action-or-expr
+   | checking-action-or-expr
+   | trap-action-or-expr
+   | query-action-or-expr
+   | "(" action-or-expr ")"
+
+type-cast-action-or-expr := "<" type-cast-param ">" action-or-expr
+checking-action-or-expr := checking-keyword action-or-expr
+trap-action-or-expr := "trap" action-or-expr
+
+query-action-or-expr := query-select-action-or-expr | query-collect-action-or-expr
+query-select-action-or-expr := [query-construct-type] query-action-pipeline select-action-clause [on-conflict-clause]
+query-collect-action-or-expr := query-action-pipeline collect-action-clause
+query-action-pipeline := from-action-clause intermediate-action-clause*
+intermediate-action-clause :=
+   from-action-clause
+   | let-action-clause
+   | join-action-clause
+   | where-clause
+   | limit-clause
+   | order-by-clause
+   | group-by-clause
+
+from-action-clause := "from" typed-binding-pattern "in" action-or-expr
+let-action-clause := "let" let-action-var-decl ["," let-action-var-decl]*
+let-action-var-decl := [annots] typed-binding-pattern "=" action-or-expr
+join-action-clause := ["outer"NR] "join"NR typed-binding-pattern "in" action-or-expr join-on-condition
+select-action-clause := "select"NR action-or-expr
+collect-action-clause := "collect"NR action-or-expr
+
+block-function-body :=
+   "{" [default-worker-init named-worker-decl+] default-worker "}"
+default-worker-init := statement*
+default-worker := statement*
+named-worker-decl :=
+   [annots] [transactional-qual] "worker" worker-name return-type-descriptor statement-block [on-fail-clause]
+worker-name := identifier
+
+expr-function-body := "=>" expression
+
+external-function-body := "=" [annots] "external"
+
+statement := 
+   action-stmt
+   | local-var-decl-stmt
+   | xmlns-decl-stmt
+   | assignment-stmt
+   | compound-assignment-stmt
+   | destructuring-assignment-stmt
+   | call-stmt
+   | checking-stmt
+   | if-else-stmt
+   | regular-compound-stmt
+   | continue-stmt
+   | break-stmt
+   | stmt-with-on-fail
+   | fail-stmt
+   | rollback-stmt
+   | panic-stmt
+   | return-stmt
+   | fork-stmt
+
+regular-compound-stmt :=
+   do-stmt
+   | match-stmt
+   | foreach-stmt
+   | while-stmt
+   | lock-stmt
+   | retry-stmt
+   | transaction-stmt
+   | retry-transaction-stmt
+
+statement-block := "{" statement* "}"
+
+fork-stmt := "fork" "{" named-worker-decl+ "}"
+
+start-action := [annots] "start" call-action-or-expr
+call-action-or-expr :=
+   function-call-expr
+   | method-call-expr
+   | client-remote-method-call-action
+   | client-resource-access-action
+
+wait-action :=
+   single-wait-action
+   | multiple-wait-action
+   | alternate-wait-action
+
+wait-future-expr := expression but not mapping-constructor-expr
+
+single-wait-action := "wait" wait-future-expr
+
+multiple-wait-action := "wait" "{" wait-field ("," wait-field)* "}"
+wait-field :=
+  variable-name
+  | field-name ":" wait-future-expr
+
+alternate-wait-action := "wait" wait-future-expr ("|" wait-future-expr)+
+
+peer-worker := worker-name | "function"
+
+send-action := async-send-action | sync-send-action
+
+async-send-action := expression "->" peer-worker ";"
+
+flush-action := "flush" [peer-worker]
+
+sync-send-action := expression "->>" peer-worker
+
+receive-action := single-receive-action | multiple-receive-action | alternate-receive-action
+
+single-receive-action := "<-" peer-worker
+
+multiple-receive-action :=
+   "<-"  "{" receive-field ("," receive-field)* "}"
+receive-field :=
+   peer-worker
+   | field-name ":" peer-worker
+
+alternate-receive-action := "<-" peer-worker ("|" peer-worker)+
+
+client-remote-method-call-action := expression "->" remote-method-name "(" arg-list ")"
+
+client-resource-access-action :=
+   expression "->" "/" [resource-access-path] ["." resource-method-name] ["(" arg-list ")"]
+
+resource-access-path :=
+   resource-access-path-segments ["/" resource-access-rest-segment]
+   | resource-access-rest-segment
+
+resource-access-path-segments :=
+   resource-access-path-segment ("/" resource-access-path-segment )* 
+
+resource-access-path-segment :=
+   resource-path-segment-name
+   | computed-resource-access-path-segment
+
+computed-resource-access-path-segment := "[" expression "]"
+
+resource-access-rest-segment := "[" spread "]"
+
+query-action := query-action-pipeline do-clause
+do-clause := "do" statement-block
+
+local-var-decl-stmt :=
+   local-init-var-decl-stmt
+   | local-no-init-var-decl-stmt
+local-init-var-decl-stmt :=
+   [annots] ["final"] typed-binding-pattern "=" action-or-expr ";"
+
+local-no-init-var-decl-stmt :=
+   [annots] ["final"] type-descriptor variable-name ";"
+
+xmlns-decl-stmt := xmlns-decl
+xmlns-decl := "xmlns" xml-namespace-uri [ "as" xml-namespace-prefix ] ";"
+xml-namespace-uri := simple-const-expr
+xml-namespace-prefix := identifier
+
+lvexpr :=
+   variable-reference-lvexpr
+   | field-access-lvexpr
+   | member-access-lvexpr
+
+variable-reference-lvexpr := variable-reference
+
+field-access-lvexpr := lvexpr "." field-name
+
+member-access-lvexpr := lvexpr "[" expression "]"
+
+assignment-stmt := lvexpr "=" action-or-expr ";"
+
+compound-assignment-stmt := lvexpr CompoundAssignmentOperator action-or-expr ";"
+CompoundAssignmentOperator := BinaryOperator "="
+BinaryOperator := "+" | "-" | "*" | "/" | "&" | "|" | "^" | "<<" | ">>" | ">>>"
+
+destructuring-assignment-stmt :=
+   binding-pattern-not-variable-reference "=" action-or-expr ";"
+binding-pattern-not-variable-reference :=
+   wildcard-binding-pattern
+   | list-binding-pattern
+   | mapping-binding-pattern
+   | error-binding-pattern
+
+action-stmt := action ";"
+
+call-stmt := call-expr ";"
+call-expr := function-call-expr | method-call-expr
+
+checking-stmt := checking-action-or-expr ";"
+
+if-else-stmt :=
+   "if" expression statement-block 
+   [ "else" "if" expression statement-block ]* 
+   [ "else" statement-block ]
+
+do-stmt := "do" statement-block
+
+match-stmt := "match" match-target "{" match-clause+ "}"
+match-target := action-or-expr
+match-clause :=
+  match-pattern-list [match-guard] "=>" statement-block
+match-guard := "if" match-guard-expr
+
+match-guard-expr := expression
+
+match-pattern-list := 
+  match-pattern ("|" match-pattern)*
+
+match-pattern :=
+  "var" binding-pattern
+   | wildcard-match-pattern
+   | const-pattern
+   | list-match-pattern
+   | mapping-match-pattern
+   | error-match-pattern
+
+const-pattern := simple-const-expr
+
+wildcard-match-pattern := "_"
+list-match-pattern := "[" list-member-match-patterns "]"
+list-member-match-patterns :=
+   match-pattern ("," match-pattern)* ["," rest-match-pattern]
+   | [ rest-match-pattern ]
+mapping-match-pattern := "{" field-match-patterns "}"
+field-match-patterns :=
+   field-match-pattern ("," field-match-pattern)* ["," rest-match-pattern]
+   | [ rest-match-pattern ] 
+field-match-pattern := field-name ":" match-pattern
+rest-match-pattern := "..." "var" variable-name
+error-match-pattern := "error" [error-type-reference] "(" error-arg-list-match-pattern ")"
+error-arg-list-match-pattern :=
+   error-message-match-pattern ["," error-cause-match-pattern] ["," error-field-match-patterns]
+   | [error-field-match-patterns]
+error-message-match-pattern := simple-match-pattern
+error-cause-match-pattern := simple-match-pattern | error-match-pattern
+simple-match-pattern :=
+   wildcard-match-pattern
+   | const-pattern
+   | "var" variable-name
+error-field-match-patterns :=
+   named-arg-match-pattern ("," named-arg-match-pattern)* ["," rest-match-pattern]
+   | rest-match-pattern
+named-arg-match-pattern := arg-name "=" match-pattern
+
+foreach-stmt :=
+   "foreach" typed-binding-pattern "in" action-or-expr statement-block
+
+while-stmt := "while" expression statement-block
+
+continue-stmt := "continue" ";"
+
+break-stmt := "break" ";"
+
+lock-stmt := "lock" statement-block
+
+fail-stmt := "fail" expression ";"
+
+stmt-with-on-fail := regular-compound-stmt on-fail-clause
+on-fail-clause := "on" "fail" [typed-binding-pattern] statement-block
+
+retry-stmt := "retry" retry-spec statement-block
+retry-spec := [type-parameter] [ "(" arg-list ")" ]
+
+transaction-stmt := "transaction" statement-block
+
+retry-transaction-stmt := "retry" retry-spec transaction-stmt
+
+commit-action := "commit"
+
+rollback-stmt := "rollback" [expression] ";"
+
+panic-stmt := "panic" expression ";"
+
+return-stmt := "return" [ action-or-expr ] ";"
+
+module-part := import-decl* other-decl*
+other-decl :=
+   listener-decl
+   | service-decl
+   | function-defn
+   | module-type-defn
+   | module-class-defn
+   | module-var-decl
+   | module-const-decl
+   | module-enum-decl
+   | module-xmlns-decl
+   | annotation-decl
+
+import-decl := "import" [org-name "/"] module-name ["as" import-prefix] ";"
+import-prefix := module-prefix | "_"
+org-name := import-identifier
+module-name := import-identifier ("." import-identifier)*
+import-identifier := RestrictedIdentifier
+
+predeclared-prefix :=
+   "boolean"
+   | "decimal"
+   | "error"
+   | "float"
+   | "function"
+   | "future"
+   | "int"
+   | "map"
+   | "object"
+   | "stream"
+   | "string"
+   | "table"
+   | "transaction"
+   | "typedesc"
+   | "xml"
+
+listener-decl :=
+   metadata
+   ["public"] "listener" [type-descriptor] variable-name "=" expression ";"
+
+service-decl :=
+   metadata [isolated-qual]
+   "service" [type-descriptor] [attach-point] "on" expression-list object-constructor-block [";"]
+attach-point := absolute-resource-path | string-literal
+absolute-resource-path :=
+   root-resource-path
+   | ("/" resource-path-segment-name)+
+root-resource-path := "/"
+
+expression-list := expression ("," expression)*
+
+function-defn := 
+   metadata
+   ["public"] function-quals
+   "function" identifier function-signature function-defn-body
+function-defn-body :=
+   block-function-body [";"]
+   | expr-function-body ";"
+   | external-function-body ";"
+
+module-type-defn :=
+   metadata
+   ["public"] "type" identifier type-descriptor ";"
+
+module-class-defn :=
+   metadata
+   ["public"] class-type-quals "class" identifier "{"
+      class-member*
+  "}" [";"]
+class-type-quals := ("distinct" | "readonly" | isolated-qual | object-network-qual)*
+class-member :=
+   object-field
+   | method-defn
+   | remote-method-defn
+   | resource-method-defn
+   | object-type-inclusion
+
+module-var-decl := module-init-var-decl | module-no-init-var-decl
+
+module-init-var-decl := metadata ["public"] module-init-var-quals typed-binding-pattern "=" module-var-init ";"
+module-init-var-quals := ("final" | isolated-qual)* | "configurable"
+module-var-init := expression | "?"
+
+module-no-init-var-decl := metadata ["public"] ["final"] type-descriptor variable-name ";"
+
+module-const-decl :=
+   metadata
+   ["public"] "const" [type-descriptor] identifier "=" const-expr ";"
+
+module-enum-decl :=
+   metadata
+   ["public"] "enum" identifier "{" enum-member ("," enum-member)* "}" [";"]
+enum-member := metadata identifier ["=" const-expr]
+
+module-xmlns-decl := xmlns-decl
+
+metadata := [DocumentationString] [annots]
+
+annots := annotation+
+annotation := "@" annot-tag-reference annot-value
+
+annotation-decl :=
+   metadata
+   ["public"] ["const"] "annotation" [type-descriptor] annot-tag 
+   ["on" annot-attach-points] ";"
+annot-tag := identifier
+
+annot-tag-reference := qualified-identifier | identifier
+annot-value := [mapping-constructor-expr]
+
+annot-attach-points := annot-attach-point ("," annot-attach-point)*
+annot-attach-point :=
+   dual-attach-point
+   | source-only-attach-point
+dual-attach-point := ["source"] dual-attach-point-ident
+dual-attach-point-ident :=
+   "type"
+   | "class"
+   | ["object"|"service" "remote"] "function"
+   | "parameter"
+   | "return"
+   | "service"
+   | ["object"|"record"] "field"
+source-only-attach-point := "source" source-only-attach-point-ident
+source-only-attach-point-ident :=
+   "annotation"
+   | "external"
+   | "var"
+   | "const"
+   | "listener"
+   | "client"
+   | "worker"
+
+DocumentationString := DocumentationLine +
+DocumentationLine := BlankSpace* "#" [Space] DocumentationContent
+DocumentationContent := (^ 0xA)* 0xA
+BlankSpace := Tab | Space
+Space := 0x20
+Tab := 0x9
+
+RegExp := ReDisjunction
+
+ReDisjunction := ReSequence ("|" ReSequence)*
+ReSequence := ReTerm*
+ReTerm :=
+   ReAtom [ReQuantifier]
+   | ReAssertion
+ReAssertion := "^" | "$"
+
+ReQuantifier := ReBaseQuantifier ["?"]
+
+ReBaseQuantifier :=
+   "*"
+  | "+"
+  | "?"
+  | "{" Digit+ ["," Digit*] "}"
+
+ReAtom :=
+   ReLiteralChar
+   | ReEscape
+   | "."
+   | "[" ["^"] [ReCharSet] "]" 
+   | "(" ["?" ReFlagsOnOff ":"] ReDisjunction ")"
+
+ReLiteralChar := ^ ReSyntaxChar
+
+ReSyntaxChar :=
+  "^" | "$" | "\" | "." | "*" | "+" | "?"
+  | "(" | ")" | "[" | "]" | "{" | "}" | "|"
+
+ReEscape :=
+   NumericEscape
+   | ControlEscape
+   | ReQuoteEscape
+   | ReUnicodePropertyEscape
+   | ReSimpleCharClassEscape
+
+ReQuoteEscape := "\" ReSyntaxChar
+ControlEscape := "\r" | "\n" | "\t"
+
+ReSimpleCharClassEscape := "\" ReSimpleCharClassCode
+
+ReSimpleCharClassCode := "d" | "D" | "s" | "S" | "w" | "W"
+
+ReUnicodePropertyEscape := "\" ("p" | "P") "{" ReUnicodeProperty "}"
+
+ReUnicodeProperty :=  ReUnicodeScript | ReUnicodeGeneralCategory
+
+ReUnicodeScript := "sc=" ReUnicodePropertyValue
+
+ReUnicodePropertyValue := ReUnicodePropertyValueChar+
+
+ReUnicodePropertyValueChar := AsciiLetter | Digit | "_"
+
+ReUnicodeGeneralCategory := ["gc="] ReUnicodeGeneralCategoryAbbr
+
+ReUnicodeGeneralCategoryAbbr :=
+  "L" [ "u" | "l" | "t" | "m" | "o" ]
+  | "M" [ "n" | "c" | "e" ]
+  | "N" [ "d" | "l" | "o" ]
+  | "S" [ "m" | "c" | "k" | "o" ]
+  | "P" [ "c" | "d" | "s" | "e" | "i" | "f" | "o" ]
+  | "Z" [ "s" | "l" | "p" ]
+  | "C" [ "c" | "f" | "o" | "n" ]
+
+ReCharSetAtom :=
+  ReCharSetAtomNoDash
+  | "-"
+
+ReCharSetAtomNoDash :=
+  ReCharSetLiteralChar
+  | ReEscape
+  | "\-"
+
+ReCharSetLiteralChar := ^ ("\" | "]" | "-")
+
+ReCharSet :=
+  ReCharSetAtom
+  | ReCharSetRange [ReCharSet]
+  | ReCharSetAtom ReCharSetNoDash
+
+ReCharSetRange := ReCharSetAtom "-" ReCharSetAtom
+
+ReCharSetNoDash :=
+  ReCharSetAtom
+  | ReCharSetRangeNoDash [ReCharSet]
+  | ReCharSetAtomNoDash ReCharSetNoDash
+  
+ReCharSetRangeNoDash := ReCharSetAtomNoDash "-" ReCharSetAtom
+
+ReFlagsOnOff := ReFlagsOn ["-" ReFlagsOff]
+ReFlagsOn := ReFlag*
+ReFlagsOff := ReFlag*
+ReFlag :=
+  ReMultilineFlag
+  | ReDotAllFlag
+  | ReIgnoreCaseFlag
+  | ReCommentFlag
+
+ReMultilineFlag := "m"
+ReDotAllFlag := "s"
+ReIgnoreCaseFlag := "i"
+ReCommentFlag := "x"

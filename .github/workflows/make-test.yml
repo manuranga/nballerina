@@ -14,37 +14,38 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # macOS arm64 runners could not be acquired, so use Intel
+        os: [ubuntu-24.04, macos-15-intel]
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v7
       - name: Cache brew for LLVM (macOS)
         id: cache-llvm
         if: runner.os == 'macOS'
-        uses: actions/cache@v2
+        uses: actions/cache@v6
         with:
           path: |
             ~/Library/Caches/Homebrew/
-          key: brew-llvm
+          key: brew-llvm-${{ runner.arch }}
       - name: Install LLVM (macOS)
         if: runner.os == 'macOS'
         run: |
-          brew install llvm@16
+          brew install --overwrite python@3.12 llvm@16
           echo "/usr/local/opt/llvm@16/bin" >> $GITHUB_PATH
           echo "LLVM_SUFFIX=" >> $GITHUB_ENV
+          # ld-prime drops debug info of objects lacking DW_AT_comp_dir, so panic tests lose line numbers
+          echo "CFLAGS=-O2 -Wl,-ld_classic" >> $GITHUB_ENV
       - name: Install LLVM (linux)
         if: runner.os == 'Linux'
         run: |
-          wget -O - https://apt.llvm.org/llvm-snapshot.gpg.key|sudo apt-key add -
-          sudo add-apt-repository deb http://apt.llvm.org/jammy/ llvm-toolchain-jammy-16 main
           sudo apt-get update
           sudo apt-get install -y clang-16 llvm-16
       - name: Cache jBallerina
         id: cache-jbal
-        uses: actions/cache@v2
+        uses: actions/cache@v6
         with:
           path: |
             ~/ballerina-${{ env.JBAL_VERSION }}-*.*
-          key: jbal-${{ env.JBAL_VERSION }}-${{ runner.os }}
+          key: jbal-${{ env.JBAL_VERSION }}-${{ runner.os }}-${{ runner.arch }}
       - name: Download jBallerina deb
         if: steps.cache-jbal.outputs.cache-hit != 'true' && runner.os == 'Linux'
         run: |
@@ -69,10 +70,10 @@ jobs:
       - name: Test
         run: |
           echo "useing clang=`which clang` llvm-as=`which llvm-as` bal=`which bal`"
-          make -j2 test
+          make -j2 test ${CFLAGS:+CFLAGS="$CFLAGS"}
       - name: Archive test ouput
         if: ${{ failure() }}
-        uses: actions/upload-artifact@v2
+        uses: actions/upload-artifact@v7
         with:
           name: test output
           path: |
@@ -83,14 +84,14 @@ jobs:
       JBAL_VERSION: '2201.7.1'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v7
       - name: Cache jBallerina
         id: cache-jbal
-        uses: actions/cache@v2
+        uses: actions/cache@v6
         with:
           path: |
             ~/ballerina-${{ env.JBAL_VERSION }}-*.*
-          key: jbal-${{ env.JBAL_VERSION }}-${{ runner.os }}
+          key: jbal-${{ env.JBAL_VERSION }}-${{ runner.os }}-${{ runner.arch }}
       - name: Download jBallerina deb
         if: steps.cache-jbal.outputs.cache-hit != 'true' && runner.os == 'Linux'
         run: |
@@ -103,7 +104,7 @@ jobs:
           echo "/usr/lib/ballerina/dependencies/jdk-11.0.18+10-jre/bin/java" >> $GITHUB_PATH
       - name: Cache maven dependencies
         id: cache-maven
-        uses: actions/cache@v2
+        uses: actions/cache@v6
         with:
           path: |
             ~/.m2/repository

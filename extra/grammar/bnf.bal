@@ -5,12 +5,22 @@
 
 type Bnf record {|
     map<Symbol[][]> rules = {};
+    // For each rule, the alternative of the grammar that each of its alternatives derives, if any
+    map<Alt?[]> alts = {};
     // A nonterminal maps to the nonterminal that it must not match (from `but not`)
     map<string> exceptions = {};
     map<true> lexical;
     map<true> nullable = {};
     map<true> reserved;
     int freshCount = 0;
+|};
+
+// An alternative of a syntactic production, or of an optional, repeated or grouped part of one.
+// Its id is the name of the production, then the index of the alternative, and then for each part
+// that contains it, the index of the part in its sequence and of the alternative in the part.
+type Alt readonly & record {|
+    string id;
+    Rhs rhs;
 |};
 
 type Symbol string|Scan;
@@ -36,39 +46,46 @@ type TokenClass readonly & record {|
 function bnf(map<Rhs> defs) returns Bnf|error {
     Bnf b = { lexical: lexicalNames(defs), reserved: reservedKeywords(defs) };
     foreach var [name, rhs] in defs.entries() {
-        check addRules(b, defs, name, rhs);
+        check addRules(b, defs, name, rhs, b.lexical.hasKey(name) ? () : name);
     }
     b.nullable = nullableNames(b.rules);
     return b;
 }
 
-function addRules(Bnf b, map<Rhs> defs, string name, Rhs rhs) returns error? {
+// The alternatives of rhs are given ids under path, unless it is ().
+function addRules(Bnf b, map<Rhs> defs, string name, Rhs rhs, string? path) returns error? {
     if rhs is Difference {
         string except = freshName(b, name);
-        check addRules(b, defs, except, rhs.except);
+        check addRules(b, defs, except, rhs.except, ());
         b.exceptions[name] = except;
-        return addRules(b, defs, name, rhs.body);
+        return addRules(b, defs, name, rhs.body, path);
     }
     Rhs[] alternatives = rhs is Choice ? rhs.alternatives : [rhs];
     Symbol[][] rules = [];
-    foreach Rhs a in alternatives {
-        rules.push(check symbols(b, defs, name, a));
+    Alt?[] alts = [];
+    foreach int i in 0 ..< alternatives.length() {
+        string? id = subPath(path, i);
+        rules.push(check symbols(b, defs, name, alternatives[i], id));
+        alts.push(alt(id, alternatives[i]));
     }
     b.rules[name] = rules;
+    b.alts[name] = alts;
 }
 
-function symbols(Bnf b, map<Rhs> defs, string name, Rhs rhs) returns Symbol[]|error {
-    if rhs is Seq {
-        Symbol[] syms = [];
-        foreach Rhs m in rhs.members {
-            syms.push(check symbol(b, defs, name, m));
-        }
-        return syms;
+function symbols(Bnf b, map<Rhs> defs, string name, Rhs rhs, string? path) returns Symbol[]|error {
+    Rhs[] members = rhs is Seq ? rhs.members : [rhs];
+    Symbol[] syms = [];
+    foreach int k in 0 ..< members.length() {
+        syms.push(check symbol(b, defs, name, members[k], subPath(path, k)));
     }
-    return [check symbol(b, defs, name, rhs)];
+    return syms;
 }
 
-function symbol(Bnf b, map<Rhs> defs, string name, Rhs rhs) returns Symbol|error {
+function subPath(string? path, int i) returns string? => path == () ? () : string `${path}/${i + 1}`;
+
+function alt(string? id, Rhs rhs) returns Alt? => id == () ? () : { id, rhs };
+
+function symbol(Bnf b, map<Rhs> defs, string name, Rhs rhs, string? path) returns Symbol|error {
     if rhs is Terminal {
         return rhs;
     }
@@ -86,16 +103,21 @@ function symbol(Bnf b, map<Rhs> defs, string name, Rhs rhs) returns Symbol|error
     }
     string fresh = freshName(b, name);
     if rhs is Option {
-        check addRules(b, defs, fresh, rhs.body);
+        check addRules(b, defs, fresh, rhs.body, path);
         b.rules.get(fresh).push([]);
+        b.alts.get(fresh).push(());
     }
     else if rhs is Repeat {
-        Symbol[] body = check symbols(b, defs, fresh, rhs.body);
+        // A repeated choice is a group, so that its alternatives are those of the part
+        boolean group = rhs.body is Choice;
+        Symbol[] body = group ? [check symbol(b, defs, name, rhs.body, path)] : check symbols(b, defs, fresh, rhs.body, subPath(path, 0));
+        Alt? a = group ? () : alt(subPath(path, 0), rhs.body);
         // Left recursion, since right recursion takes quadratic time in Earley
         b.rules[fresh] = [rhs.min == 0 ? [] : body, [fresh, ...body]];
+        b.alts[fresh] = [rhs.min == 0 ? () : a, a];
     }
     else {
-        check addRules(b, defs, fresh, rhs);
+        check addRules(b, defs, fresh, rhs, path);
     }
     return fresh;
 }

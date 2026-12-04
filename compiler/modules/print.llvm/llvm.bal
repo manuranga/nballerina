@@ -1779,11 +1779,10 @@ function escapeIdentChar(string:Char ch) returns string {
 
 function gepArgs((string|Unnamed)[] words, Value ptr, Value[] indices, "inbounds"? inbounds, Context context) returns PointerType {
     Type ptrTy = ptr.ty;
-    if ptrTy is PointerType {
-        words.push(typeToString(ptrTy.pointsTo, context));
-    } else {
+    if ptrTy !is PointerType {
         panic err:illegalArgument("GEP on non-pointer type value"); 
     }
+    words.push(typeToString(ptrTy.pointsTo, context));
     words.push(",", typeToString(ptr.ty, context), ptr.operand);
     Type resultType = ptr.ty;
     int resultAddressSpace = 0;

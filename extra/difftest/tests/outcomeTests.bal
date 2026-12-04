@@ -6,6 +6,7 @@ function testOutcome() {
         ["nballerina", { phase: "run", status: 0, stdout: "1\n", stderr: "" }, { kind: "output", stdout: "1\n" }],
         ["nballerina", { phase: "compile", status: 1, stdout: "", stderr: "a.bal:1:2: unimplemented error[method-call]: x\n  f()\nerror: compilation of 1 file failed" },
          { kind: "unimplemented", reason: "a.bal:1:2: unimplemented error[method-call]: x" }],
+        ["nballerina", { phase: "compile", status: 1, stdout: "", stderr: "a.bal:1:2: error: x\n  f()" }, { kind: "semantic", reason: "a.bal:1:2: error: x" }],
         ["nballerina", { phase: "compile", status: 1, stdout: "", stderr: "error: internal error: x" }, { kind: "crash", reason: "error: internal error: x" }],
         ["nballerina-asan", { phase: "run", status: 1, stdout: "", stderr: "====\n==1==ERROR: AddressSanitizer: SEGV on unknown address\n    #0 f" },
          { kind: "crash", reason: "==1==ERROR: AddressSanitizer: SEGV on unknown address" }],

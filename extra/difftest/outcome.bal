@@ -55,9 +55,13 @@ function outcome(Impl impl, Run r) returns Outcome {
 
 function nballerinaOutcome(Run r, string[] lines) returns Outcome {
     if r.phase == "compile" {
-        var [kind, reason] = firstMatch(re `^.*:[0-9]+:[0-9]+: (syntax|semantic|unimplemented) error(\[[a-z-]+\])?: .*`, lines);
+        var [kind, reason] = firstMatch(re `^.*:[0-9]+:[0-9]+: (?:(syntax|semantic|unimplemented) )?error(\[[a-z-]+\])?: .*`, lines);
         if kind is ErrorKind {
             return { kind, reason };
+        }
+        // The compiler did not always print the kind
+        if reason != "" {
+            return { kind: "semantic", reason };
         }
     }
     else if r.phase == "run" && r.status == ABORT_STATUS && lines[0].startsWith("panic: ") {

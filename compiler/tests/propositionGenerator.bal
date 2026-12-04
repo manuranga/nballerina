@@ -608,7 +608,7 @@ function subtypeGenMap(PropositionGenContext cx, PropositionPath path) returns S
 function subtypeGenMapUnion(PropositionGenContext cx, PropositionPath path) returns SubtypeProposition {
     SubtypeProposition p1 = generateSubtypeProposition(cx, propositionBranch(path));
     SubtypeProposition p2 = generateSubtypeProposition(cx, propositionBranch(path));
-    int left = cx.types.union(cx.types.mapping(rest = p2.left), cx.types.mapping(rest = p2.left));
+    int left = cx.types.union(cx.types.mapping(rest = p1.left), cx.types.mapping(rest = p2.left));
     int right = cx.types.mapping(rest = cx.types.union(p1.right, p2.right));
     return { left, right };
 }
@@ -854,16 +854,18 @@ function printPropositionTestFailures(PropositionGenContext cx) {
     }
     int failureCount = cx.failedPropositions.length();
     if failureCount > 0 {
-        test:assertFail("Proposition test failures (" + failureCount.toString() + ")");
+        test:assertFail("Proposition test failures (" + failureCount.toString() + ") for seed: " + cx.seed.toString());
     }
 }
 
+// Run i uses seed + i; to repeat a run, put its printed seed in tests/Config.toml as `seed = <seed>`
+configurable int seed = time:utcNow()[0];
+
 function testSemtypePropositions(*PropositionTestConfig config) {
     foreach int i in 0 ..< config.totalTestRuns {
-        time:Utc seed = time:utcNow();
-        PropositionGenContext cx = new PropositionGenContext(t:typeContext(new), seed[0]);
+        PropositionGenContext cx = new PropositionGenContext(t:typeContext(new), seed + i);
         foreach int depth in 0 ... config.depthLimit {
-            io:print(string `${"\r"}Iteration: ${i}, level: ${depth}/${config.depthLimit}`);
+            io:print(string `${"\r"}Seed: ${cx.seed}, level: ${depth}/${config.depthLimit}`);
             foreach int j in 0 ... config.widthLimit {
                 PropositionGenerator generator = config.generator;
                 Proposition prop = generator(cx, { depth, rands: [] });

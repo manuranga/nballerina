@@ -39,6 +39,8 @@ jobs:
         os: ${{ fromJSON(needs.platforms.outputs.os) }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true
       - name: Cache brew for LLVM (macOS)
         id: cache-llvm
         if: runner.os == 'macOS'
@@ -100,6 +102,7 @@ jobs:
           name: test output ${{ matrix.os }}
           path: |
             test/out
+            conformance/out
 
   test-sanitizers:
     env:

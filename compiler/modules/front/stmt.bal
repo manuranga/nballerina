@@ -417,7 +417,8 @@ function codeGenStmt(StmtContext cx, bir:BasicBlock? curBlock, BindingChain? bin
     StmtEffect result;
     int directRefVarRegisterCount = cx.directRefVarRegisters.length();
     if curBlock == () {
-        return cx.semanticErr("unreachable code", s:range(stmt));
+        check codeGenUnreachableStmt(cx, bindings, stmt);
+        result = { block: () };
     }
     else if stmt is ScopedStmt {
         result = check codeGenScopedStmt(cx, curBlock, bindings, stmt);
@@ -442,6 +443,10 @@ function codeGenStmt(StmtContext cx, bir:BasicBlock? curBlock, BindingChain? bin
     }
     else if stmt is s:CompoundAssignStmt {
         result = check codeGenCompoundAssignStmt(cx, curBlock, bindings, stmt);
+    }
+    else if stmt is s:CheckingStmt {
+        var { checkingKeyword, operand, kwPos } = stmt.checkingExpr;
+        result = check codeGenCheckingStmt(cx, curBlock, bindings, checkingKeyword, operand, kwPos);
     }
     else {
         result = check codeGenCallStmt(cx, curBlock, bindings, stmt);
@@ -548,12 +553,10 @@ function codeGenWhileStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChai
     int startRegister = cx.nextRegisterNumber();
     var { trueMerger, falseMerger } = check codeGenExprForCond(ec, loopHead, stmt.condition);
     if trueMerger is () && falseMerger is TypeMerger {
-        if stmt.body.length() == 0 {
-            return codeGenTypeMergeFromMerger(ec, falseMerger, stmt.body.startPos);
-        }
-        else {
-            return cx.semanticErr("unreachable code", stmt.body.stmts[0].startPos);
-        }
+        check codeGenUnreachableScope(cx, initialBindings, stmt.body);
+        var effect = codeGenTypeMergeFromMerger(ec, falseMerger, stmt.body.startPos);
+        cx.closeRegion(effect.block.label);
+        return effect;
     }
     else if trueMerger is TypeMerger && falseMerger is () {
         return finishCodeGenWhileStmt(cx, initialBindings, stmt, loopHead, trueMerger, startRegister);
@@ -821,10 +824,7 @@ function codeGenIfElseStmt(StmtContext cx, bir:BasicBlock startBlock, BindingCha
         // this will happen when type of condition is singleton true or singleton false
         var [constCond, merger] = typeMergerPairSingleton(condEffect);
         [Scope?, Scope?] [taken, notTaken] = constCond ? [ifTrue, ifFalse] : [ifFalse, ifTrue];
-        s:Stmt? errStmt = scopeFirstStmt(notTaken);
-        if errStmt != () {
-            return cx.semanticErr("unreachable code", s:range(errStmt));
-        }
+        check codeGenUnreachableScope(cx, initialBindings, notTaken);
         if taken != () {
             return codeGenScopeWithTypeMerger(cx, merger, initialBindings, taken);
         }
@@ -879,16 +879,26 @@ function codeGenScopeWithTypeMerger(StmtContext cx, TypeMerger merger, BindingCh
     return codeGenScope(cx, merger.dest, bindings, scope);
 }
 
-function scopeFirstStmt(Scope? s) returns s:Stmt? {
-    if s is s:IfElseStmt {
-        return scopeFirstStmt(s.ifTrue) ?: scopeFirstStmt(s.ifFalse);
+function codeGenUnreachableScope(StmtContext cx, BindingChain? bindings, Scope? scope) returns CodeGenError? {
+    if scope is s:IfElseStmt {
+        check codeGenUnreachableScope(cx, bindings, scope.ifTrue);
+        check codeGenUnreachableScope(cx, bindings, scope.ifFalse);
     }
-    else if s is s:StmtBlock {
-        if s.stmts.length() > 0 {
-            return s.stmts[0];
+    else if scope is s:StmtBlock {
+        foreach var stmt in scope.stmts {
+            check codeGenUnreachableStmt(cx, bindings, stmt);
         }
     }
-    return ();
+}
+
+// Only a panic-stmt may be unreachable; its code is generated only to type-check it, then discarded.
+function codeGenUnreachableStmt(StmtContext cx, BindingChain? bindings, s:Stmt stmt) returns CodeGenError? {
+    if stmt !is s:PanicStmt {
+        return cx.semanticErr("unreachable code", s:range(stmt));
+    }
+    StmtContextState state = cx.currentState();
+    _ = check codeGenPanicStmt(cx, cx.createBasicBlock(), bindings, stmt);
+    cx.restoreState(state);
 }
 
 function codeGenReturnStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain? initialBindings, s:ReturnStmt stmt) returns CodeGenError|StmtEffect {
@@ -1184,11 +1194,8 @@ function codeGenCallStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain
     if expr is s:FunctionCallExpr {
         { result, block: nextBlock } = check codeGenFunctionCallExpr(ec, startBlock, expr);
     }
-    else if expr is s:MethodCallExpr {
-        { result, block: nextBlock } = check codeGenMethodCallExpr(ec, startBlock, expr);
-    }
     else {
-        return codeGenCheckingStmt(cx, startBlock, initialBindings, expr.checkingKeyword, expr.operand, expr.kwPos);
+        { result, block: nextBlock } = check codeGenMethodCallExpr(ec, startBlock, expr);
     }
     if !t:isSubtype(cx.syms.tc, result.semType, t:NIL) {
         return cx.semanticErr("return type of function or method in call statement must be nil", stmt.startPos);

@@ -85,9 +85,7 @@ function parseStmt(Tokenizer tok) returns Stmt|err:Syntax {
             }
         }
         "check"|"checkpanic" => {
-            check tok.advance();
-            // JBUG #33341 cast
-            return finishCheckingCallStmt(tok, <CheckingKeyword>cur, startPos);
+            return parseCheckingStmt(tok, startPos);
         }
         var td if td is SubsetBuiltinTypeName|"map"|"record" => {
             return parseVarDeclStmt(tok, startPos);
@@ -212,34 +210,13 @@ function finishCallStmt(Tokenizer tok, CallExpr callExpr, Position startPos) ret
     return stmt;
 }
 
-// This function is called with the token after the checkingKeyword as the current token
-function finishCheckingCallStmt(Tokenizer tok, CheckingKeyword checkingKeyword, Position kwPos) returns CallStmt|err:Syntax {
-    Token? t = tok.current();
-    if t is "check"|"checkpanic" {
-        // multiple checkingKeywords in the statement call (ex: check check fn();)
-        Position innerKwPos = tok.currentStartPos();
-        check tok.advance();
-        CallStmt operandStmt = check finishCheckingCallStmt(tok, t, innerKwPos);
-        callStmtAddChecking(kwPos, tok.previousEndPos(), operandStmt, checkingKeyword);
-        return operandStmt;
+function parseCheckingStmt(Tokenizer tok, Position startPos) returns CheckingStmt|err:Syntax {
+    Expr checkingExpr = check parseExpr(tok);
+    if checkingExpr !is CheckingExpr {
+        return parseError(tok, "expression not allowed as a statement");
     }
-    else if t == "(" {
-        CallStmt operandStmt = check parseMethodCallStmt(tok);
-        callStmtAddChecking(kwPos, tok.previousEndPos(), operandStmt, checkingKeyword);
-        return operandStmt;
-    }
-    Expr operand = check parsePrimaryExpr(tok);
-    if operand is FunctionCallExpr|MethodCallExpr {
-        CheckingCallExpr callExpr = { startPos: kwPos, endPos: operand.endPos, checkingKeyword, kwPos, operand};
-        Position endPos = check tok.expectEnd(";");
-        return { startPos: kwPos, endPos, callExpr };
-    }
-    return parseError(tok, "function call, method call or checking expression expected");
-}
-
-function callStmtAddChecking(Position kwPos, Position endPos, CallStmt stmt, CheckingKeyword checkingKeyword) {
-    stmt.callExpr = { startPos: kwPos, endPos: stmt.callExpr.endPos, checkingKeyword, kwPos, operand: stmt.callExpr };
-    stmt.startPos = kwPos;
+    Position endPos = check tok.expectEnd(";");
+    return { startPos, endPos, checkingExpr };
 }
 
 function finishAssignStmt(Tokenizer tok, LExpr|WILDCARD lValue, AssignOp op, Position startPos) returns AssignStmt|CompoundAssignStmt|err:Syntax {

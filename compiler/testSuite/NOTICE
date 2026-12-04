@@ -1,0 +1,52 @@
+Some tests in this directory contain test vectors taken from the following
+sources.
+
+1. General Decimal Arithmetic testcases (decTest), version 2.62
+   https://speleotrove.com/decimal/
+   Copyright (c) Mike Cowlishaw, 1981, 2010.
+   Parts copyright (c) IBM Corporation, 1981, 2008.
+   The testcases state no licence of their own; they are distributed with
+   the decNumber package, which is under the ICU licence.
+   Used in: 12-decimal/dqadd-v.bal, dqbase-v.bal, dqcompare-v.bal,
+   dqdiv-v.bal, dqminus-v.bal, dqmul-v.bal, dqrem-v.bal, dqsub-v.bal,
+   rem8-fv.bal
+
+2. Ryu, ryu/tests/d2s_test.cc and ryu/tests/s2d_test.cc
+   https://github.com/ulfjack/ryu
+   Copyright 2018 Ulf Adams; Copyright 2019 Ulf Adams.
+   Used under the Apache License, Version 2.0 (see LICENSE at the top of
+   this repository); also available under the Boost Software License 1.0.
+   Used in: 06-float/ryu-v.bal, parse-v.bal, shortest-fv.bal
+
+3. double-conversion, test/cctest/gay-shortest.cc and
+   test/cctest/test-strtod.cc
+   https://github.com/google/double-conversion
+   Copyright 2006-2011, the V8 project authors. All rights reserved.
+   Used under the BSD 3-Clause licence below.
+   Used in: 06-float/gay-v.bal, parse-v.bal, shortest-fv.bal
+
+   Redistribution and use in source and binary forms, with or without
+   modification, are permitted provided that the following conditions are
+   met:
+
+       * Redistributions of source code must retain the above copyright
+         notice, this list of conditions and the following disclaimer.
+       * Redistributions in binary form must reproduce the above
+         copyright notice, this list of conditions and the following
+         disclaimer in the documentation and/or other materials provided
+         with the distribution.
+       * Neither the name of Google Inc. nor the names of its
+         contributors may be used to endorse or promote products derived
+         from this software without specific prior written permission.
+
+   THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+   "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+   LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+   A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+   OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+   SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+   LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+   DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+   THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+   (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+   OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

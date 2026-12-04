@@ -6,16 +6,37 @@ on:
   pull_request:
     branches: [ main ]
   workflow_dispatch:
-  
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  platforms:
+    runs-on: ubuntu-latest
+    outputs:
+      os: ${{ steps.os.outputs.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # macOS runners are scarce, so PRs use them only for changes that may differ by platform
+      - id: os
+        run: |
+          if [ "${{ github.event_name }}" != pull_request ] || git diff --name-only ${{ github.event.pull_request.base.sha }} HEAD | grep -qE '^(runtime/|llvm_jni/|compiler/modules/nback/|\.github/|test/[^/]*$|[^/]*$)'; then
+            echo 'os=["ubuntu-24.04", "macos-latest"]' >> $GITHUB_OUTPUT
+          else
+            echo 'os=["ubuntu-24.04"]' >> $GITHUB_OUTPUT
+          fi
   test:
+    needs: platforms
     env:
       JBAL_VERSION: '2201.14.2'
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
         # Homebrew has no Intel bottle of LLVM 23
-        os: [ubuntu-24.04, macos-latest]
+        os: ${{ fromJSON(needs.platforms.outputs.os) }}
     steps:
       - uses: actions/checkout@v7
       - name: Cache brew for LLVM (macOS)

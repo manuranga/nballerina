@@ -22,20 +22,18 @@ type Chart record {|
     map<Item[]>[] waiting;
 |};
 
-function recognizes(Bnf b, string root, Token[] tokens, string[] active = []) returns boolean {
-    return failureIndex(b, root, tokens, active) == ();
-}
+function recognizes(Bnf b, string root, Token[] tokens) returns boolean => failureIndex(b, root, tokens) == ();
 
 // Returns the index of the first token that cannot be consumed, or () if the tokens match root.
-// Active holds the exception checks in progress.
-function failureIndex(Bnf b, string root, Token[] tokens, string[] active = []) returns int? {
+// For `X but not Y`, predicting X also predicts Y, and X is completed only once its set has no
+// other work, and only if Y has not been completed over the same tokens.
+function failureIndex(Bnf b, string root, Token[] tokens) returns int? {
     int n = tokens.length();
     Chart chart = {
         sets: from int _ in 0 ... n select [],
         keys: from int _ in 0 ... n select {},
         waiting: from int _ in 0 ... n select {}
     };
-    map<boolean> exceptionCache = {};
     foreach int alt in 0 ..< b.rules.get(root).length() {
         addItem(b, chart, 0, { lhs: root, alt, dot: 0, origin: 0 });
     }
@@ -45,23 +43,39 @@ function failureIndex(Bnf b, string root, Token[] tokens, string[] active = []) 
         if set.length() > 0 {
             reached = i;
         }
+        // Nonterminal and origin of each item completed in this set
+        map<true> completed = {};
+        Item[] deferred = [];
         int k = 0;
-        while k < set.length() {
+        while true {
+            if k == set.length() {
+                if deferred.length() == 0 {
+                    break;
+                }
+                Item item = deferred.pop();
+                if !completed.hasKey(string `${b.exceptions.get(item.lhs)} ${item.origin}`) {
+                    complete(b, chart, completed, i, item);
+                }
+                continue;
+            }
             Item item = set[k];
             k += 1;
             Symbol[] rhs = b.rules.get(item.lhs)[item.alt];
             if item.dot == rhs.length() {
-                if !isExcepted(b, exceptionCache, active, item, i, tokens) {
-                    foreach Item parent in chart.waiting[item.origin][item.lhs] ?: [] {
-                        addItem(b, chart, i, advance(parent));
-                    }
+                if b.exceptions.hasKey(item.lhs) {
+                    deferred.push(item);
+                }
+                else {
+                    complete(b, chart, completed, i, item);
                 }
                 continue;
             }
             Symbol sym = rhs[item.dot];
             if sym is string {
-                foreach int alt in 0 ..< b.rules.get(sym).length() {
-                    addItem(b, chart, i, { lhs: sym, alt, dot: 0, origin: i });
+                predict(b, chart, i, sym);
+                string? except = b.exceptions[sym];
+                if except != () {
+                    predict(b, chart, i, except);
                 }
                 if b.nullable.hasKey(sym) {
                     addItem(b, chart, i, advance(item));
@@ -73,14 +87,31 @@ function failureIndex(Bnf b, string root, Token[] tokens, string[] active = []) 
                 }
             }
         }
+        // Only the waiting items of a finished set are needed
+        if i < n {
+            chart.sets[i] = [];
+            chart.keys[i] = {};
+        }
     }
     foreach Item item in chart.sets[n] {
-        if item.lhs == root && item.origin == 0 && item.dot == b.rules.get(root)[item.alt].length()
-           && !isExcepted(b, exceptionCache, active, item, n, tokens) {
+        if item.lhs == root && item.origin == 0 && item.dot == b.rules.get(root)[item.alt].length() {
             return ();
         }
     }
     return reached;
+}
+
+function predict(Bnf b, Chart chart, int i, string name) {
+    foreach int alt in 0 ..< b.rules.get(name).length() {
+        addItem(b, chart, i, { lhs: name, alt, dot: 0, origin: i });
+    }
+}
+
+function complete(Bnf b, Chart chart, map<true> completed, int i, Item item) {
+    completed[string `${item.lhs} ${item.origin}`] = true;
+    foreach Item parent in chart.waiting[item.origin][item.lhs] ?: [] {
+        addItem(b, chart, i, advance(parent));
+    }
 }
 
 function addItem(Bnf b, Chart chart, int i, Item item) {
@@ -107,25 +138,6 @@ function addItem(Bnf b, Chart chart, int i, Item item) {
 
 function advance(Item item) returns Item {
     return { lhs: item.lhs, alt: item.alt, dot: item.dot + 1, origin: item.origin };
-}
-
-// Checking `X but not Y` against Y may need the same check again, for an X that cannot
-// contribute to Y (such as array-member-type-descriptor); such a check fails.
-function isExcepted(Bnf b, map<boolean> cache, string[] active, Item item, int end, Token[] tokens) returns boolean {
-    string? except = b.exceptions[item.lhs];
-    if except == () {
-        return false;
-    }
-    string key = string `${item.lhs} ${item.origin} ${end}`;
-    boolean? excepted = cache[key];
-    if excepted != () {
-        return excepted;
-    }
-    Token[] span = tokens.slice(item.origin, end);
-    string activeKey = except + " " + " ".'join(...span.map(t => t.text));
-    boolean e = active.indexOf(activeKey) != () || recognizes(b, except, span, [...active, activeKey]);
-    cache[key] = e;
-    return e;
 }
 
 // Returns the indices just after each way sym can consume tokens starting at i.

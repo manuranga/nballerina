@@ -24,7 +24,7 @@ define void @_B04rootmain() !dbg !5 {
   %5 = alloca i8
   %6 = load ptr, ptr @_bal_stack_guard
   %7 = icmp ult ptr %5, %6
-  br i1 %7, label %35, label %8
+  br i1 %7, label %36, label %8
 8:
   %9 = call ptr addrspace(1) @_bal_mapping_construct(ptr @_Bi04root0, i64 1), !dbg !9
   %10 = and i64 72057594037927935, 1
@@ -63,14 +63,16 @@ define void @_B04rootmain() !dbg !5 {
   %32 = load ptr addrspace(1), ptr %3
   call void @_Bb02ioprintln(ptr addrspace(1) %32), !dbg !15
   store ptr addrspace(1) null, ptr %4
-  br label %33
+  br label %35
 33:
   %34 = load ptr addrspace(1), ptr %m2
   store ptr addrspace(1) %34, ptr %m2.2
-  ret void
+  br label %35
 35:
-  %36 = call ptr addrspace(1) @_bal_panic_construct(i64 772), !dbg !7
-  call void @_bal_panic(ptr addrspace(1) %36), !dbg !8
+  ret void
+36:
+  %37 = call ptr addrspace(1) @_bal_panic_construct(i64 772), !dbg !7
+  call void @_bal_panic(ptr addrspace(1) %37), !dbg !8
   unreachable
 }
 !llvm.module.flags = !{!0}

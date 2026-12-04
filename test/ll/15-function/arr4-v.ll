@@ -254,7 +254,7 @@ define internal i64 @_B_foo(ptr addrspace(1) %0, ptr addrspace(1) %1) !dbg !9 {
   %5 = alloca i8
   %6 = load ptr, ptr @_bal_stack_guard
   %7 = icmp ult ptr %5, %6
-  br i1 %7, label %34, label %8
+  br i1 %7, label %36, label %8
 8:
   store ptr addrspace(1) %0, ptr %a
   store ptr addrspace(1) %1, ptr %b
@@ -273,39 +273,43 @@ define internal i64 @_B_foo(ptr addrspace(1) %0, ptr addrspace(1) %1) !dbg !9 {
   %19 = ptrtoint ptr %18 to i64
   %20 = and i64 %19, 2233785415175766016
   %21 = icmp eq i64 %20, 144115188075855872
-  br i1 %21, label %25, label %22
+  br i1 %21, label %24, label %31
 22:
   %23 = load ptr addrspace(1), ptr %a
   store ptr addrspace(1) %23, ptr %a.2
-  %24 = load ptr addrspace(1), ptr %b
-  store ptr addrspace(1) %24, ptr %b.2
+  br label %33
+24:
+  %25 = load ptr addrspace(1), ptr %b
+  %26 = call i64 @_bal_tagged_to_int(ptr addrspace(1) %25), !dbg !50
+  store i64 %26, ptr %b.1
+  %27 = load i64, ptr %a.1
+  %28 = load i64, ptr %b.1
+  %29 = call {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64 %27, i64 %28)
+  %30 = extractvalue {i64, i1} %29, 1
+  br i1 %30, label %41, label %38
+31:
+  %32 = load ptr addrspace(1), ptr %b
+  store ptr addrspace(1) %32, ptr %b.2
+  br label %33
+33:
   ret i64 -1
-25:
-  %26 = load ptr addrspace(1), ptr %b
-  %27 = call i64 @_bal_tagged_to_int(ptr addrspace(1) %26), !dbg !50
-  store i64 %27, ptr %b.1
-  %28 = load i64, ptr %a.1
-  %29 = load i64, ptr %b.1
-  %30 = call {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64 %28, i64 %29)
-  %31 = extractvalue {i64, i1} %30, 1
-  br i1 %31, label %39, label %36
-32:
-  %33 = load ptr addrspace(1), ptr %4
-  call void @_bal_panic(ptr addrspace(1) %33), !dbg !51
-  unreachable
 34:
-  %35 = call ptr addrspace(1) @_bal_panic_construct(i64 4868), !dbg !47
-  call void @_bal_panic(ptr addrspace(1) %35), !dbg !48
+  %35 = load ptr addrspace(1), ptr %4
+  call void @_bal_panic(ptr addrspace(1) %35), !dbg !51
   unreachable
 36:
-  %37 = extractvalue {i64, i1} %30, 0
-  store i64 %37, ptr %3
-  %38 = load i64, ptr %3
-  ret i64 %38
-39:
-  %40 = call ptr addrspace(1) @_bal_panic_construct(i64 5377), !dbg !47
-  store ptr addrspace(1) %40, ptr %4
-  br label %32
+  %37 = call ptr addrspace(1) @_bal_panic_construct(i64 4868), !dbg !47
+  call void @_bal_panic(ptr addrspace(1) %37), !dbg !48
+  unreachable
+38:
+  %39 = extractvalue {i64, i1} %29, 0
+  store i64 %39, ptr %3
+  %40 = load i64, ptr %3
+  ret i64 %40
+41:
+  %42 = call ptr addrspace(1) @_bal_panic_construct(i64 5377), !dbg !47
+  store ptr addrspace(1) %42, ptr %4
+  br label %34
 }
 define internal i64 @_B_bar(ptr addrspace(1) %0) !dbg !11 {
   %vals = alloca ptr addrspace(1)
@@ -582,7 +586,7 @@ define internal i64 @_B_baz(ptr addrspace(1) %0) !dbg !13 {
 !46 = !DILocation(line: 17, column: 0, scope: !7)
 !47 = !DILocation(line: 0, column: 0, scope: !9)
 !48 = !DILocation(line: 19, column: 9, scope: !9)
-!49 = !DILocation(line: 20, column: 10, scope: !9)
+!49 = !DILocation(line: 22, column: 5, scope: !9)
 !50 = !DILocation(line: 23, column: 4, scope: !9)
 !51 = !DILocation(line: 24, column: 0, scope: !9)
 !52 = !DILocation(line: 0, column: 0, scope: !11)

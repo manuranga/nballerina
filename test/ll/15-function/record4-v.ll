@@ -350,7 +350,7 @@ define internal i64 @_B_add(ptr addrspace(1) %0, ptr addrspace(1) %1) !dbg !9 {
   %5 = alloca i8
   %6 = load ptr, ptr @_bal_stack_guard
   %7 = icmp ult ptr %5, %6
-  br i1 %7, label %34, label %8
+  br i1 %7, label %36, label %8
 8:
   store ptr addrspace(1) %0, ptr %lhs
   store ptr addrspace(1) %1, ptr %rhs
@@ -359,49 +359,53 @@ define internal i64 @_B_add(ptr addrspace(1) %0, ptr addrspace(1) %1) !dbg !9 {
   %11 = ptrtoint ptr %10 to i64
   %12 = and i64 %11, 2233785415175766016
   %13 = icmp eq i64 %12, 360287970189639680
-  br i1 %13, label %14, label %17
+  br i1 %13, label %14, label %16
 14:
   %15 = load ptr addrspace(1), ptr %lhs
   store ptr addrspace(1) %15, ptr %lhs.1
-  %16 = load ptr addrspace(1), ptr %rhs
-  store ptr addrspace(1) %16, ptr %rhs.1
+  br label %33
+16:
+  %17 = load ptr addrspace(1), ptr %lhs
+  %18 = call i64 @_bal_tagged_to_int(ptr addrspace(1) %17), !dbg !77
+  store i64 %18, ptr %lhs.2
+  %19 = load ptr addrspace(1), ptr %rhs
+  %20 = addrspacecast ptr addrspace(1) %19 to ptr
+  %21 = ptrtoint ptr %20 to i64
+  %22 = and i64 %21, 2233785415175766016
+  %23 = icmp eq i64 %22, 360287970189639680
+  br i1 %23, label %24, label %26
+24:
+  %25 = load ptr addrspace(1), ptr %rhs
+  store ptr addrspace(1) %25, ptr %rhs.1
+  br label %33
+26:
+  %27 = load ptr addrspace(1), ptr %rhs
+  %28 = call i64 @_bal_tagged_to_int(ptr addrspace(1) %27), !dbg !78
+  store i64 %28, ptr %rhs.2
+  %29 = load i64, ptr %lhs.2
+  %30 = load i64, ptr %rhs.2
+  %31 = call {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64 %29, i64 %30)
+  %32 = extractvalue {i64, i1} %31, 1
+  br i1 %32, label %41, label %38
+33:
   ret i64 0
-17:
-  %18 = load ptr addrspace(1), ptr %lhs
-  %19 = call i64 @_bal_tagged_to_int(ptr addrspace(1) %18), !dbg !77
-  store i64 %19, ptr %lhs.2
-  %20 = load ptr addrspace(1), ptr %rhs
-  %21 = addrspacecast ptr addrspace(1) %20 to ptr
-  %22 = ptrtoint ptr %21 to i64
-  %23 = and i64 %22, 2233785415175766016
-  %24 = icmp eq i64 %23, 360287970189639680
-  br i1 %24, label %14, label %25
-25:
-  %26 = load ptr addrspace(1), ptr %rhs
-  %27 = call i64 @_bal_tagged_to_int(ptr addrspace(1) %26), !dbg !78
-  store i64 %27, ptr %rhs.2
-  %28 = load i64, ptr %lhs.2
-  %29 = load i64, ptr %rhs.2
-  %30 = call {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64 %28, i64 %29)
-  %31 = extractvalue {i64, i1} %30, 1
-  br i1 %31, label %39, label %36
-32:
-  %33 = load ptr addrspace(1), ptr %4
-  call void @_bal_panic(ptr addrspace(1) %33), !dbg !79
-  unreachable
 34:
-  %35 = call ptr addrspace(1) @_bal_panic_construct(i64 7684), !dbg !75
-  call void @_bal_panic(ptr addrspace(1) %35), !dbg !76
+  %35 = load ptr addrspace(1), ptr %4
+  call void @_bal_panic(ptr addrspace(1) %35), !dbg !79
   unreachable
 36:
-  %37 = extractvalue {i64, i1} %30, 0
-  store i64 %37, ptr %3
-  %38 = load i64, ptr %3
-  ret i64 %38
-39:
-  %40 = call ptr addrspace(1) @_bal_panic_construct(i64 8705), !dbg !75
-  store ptr addrspace(1) %40, ptr %4
-  br label %32
+  %37 = call ptr addrspace(1) @_bal_panic_construct(i64 7684), !dbg !75
+  call void @_bal_panic(ptr addrspace(1) %37), !dbg !76
+  unreachable
+38:
+  %39 = extractvalue {i64, i1} %31, 0
+  store i64 %39, ptr %3
+  %40 = load i64, ptr %3
+  ret i64 %40
+41:
+  %42 = call ptr addrspace(1) @_bal_panic_construct(i64 8705), !dbg !75
+  store ptr addrspace(1) %42, ptr %4
+  br label %34
 }
 define internal i64 @_B_nAdd(ptr addrspace(1) %0, ptr addrspace(1) %1) !dbg !11 {
   %init = alloca ptr addrspace(1)
@@ -421,7 +425,7 @@ define internal i64 @_B_nAdd(ptr addrspace(1) %0, ptr addrspace(1) %1) !dbg !11 
   %9 = alloca i8
   %10 = load ptr, ptr @_bal_stack_guard
   %11 = icmp ult ptr %9, %10
-  br i1 %11, label %53, label %12
+  br i1 %11, label %55, label %12
 12:
   store ptr addrspace(1) %0, ptr %init
   store ptr addrspace(1) %1, ptr %rest
@@ -430,84 +434,88 @@ define internal i64 @_B_nAdd(ptr addrspace(1) %0, ptr addrspace(1) %1) !dbg !11 
   %15 = ptrtoint ptr %14 to i64
   %16 = and i64 %15, 2233785415175766016
   %17 = icmp eq i64 %16, 360287970189639680
-  br i1 %17, label %18, label %21
+  br i1 %17, label %18, label %20
 18:
   %19 = load ptr addrspace(1), ptr %init
   store ptr addrspace(1) %19, ptr %init.1
-  %20 = load ptr addrspace(1), ptr %rest
-  store ptr addrspace(1) %20, ptr %rest.1
-  ret i64 -1
-21:
-  %22 = load ptr addrspace(1), ptr %init
-  %23 = call i64 @_bal_tagged_to_int(ptr addrspace(1) %22), !dbg !82
-  store i64 %23, ptr %init.2
-  %24 = load ptr addrspace(1), ptr %rest
-  %25 = call i1 @_bal_type_contains(ptr @_Bt04root6, ptr addrspace(1) %24), !dbg !83
-  br i1 %25, label %18, label %26
-26:
-  %27 = load ptr addrspace(1), ptr %rest
-  store ptr addrspace(1) %27, ptr %rest.2
-  %28 = load i64, ptr %init.2
-  store i64 %28, ptr %result
-  %29 = load ptr addrspace(1), ptr %rest.2
-  %30 = call ptr addrspace(1) @_bal_tagged_clear_exact_ptr(ptr addrspace(1) %29), !dbg !84
-  %31 = call i64 @_Bb0m4lang5arraylength(ptr addrspace(1) %30), !dbg !85
-  store i64 %31, ptr %3
+  br label %33
+20:
+  %21 = load ptr addrspace(1), ptr %init
+  %22 = call i64 @_bal_tagged_to_int(ptr addrspace(1) %21), !dbg !82
+  store i64 %22, ptr %init.2
+  %23 = load ptr addrspace(1), ptr %rest
+  %24 = call i1 @_bal_type_contains(ptr @_Bt04root6, ptr addrspace(1) %23), !dbg !83
+  br i1 %24, label %25, label %27
+25:
+  %26 = load ptr addrspace(1), ptr %rest
+  store ptr addrspace(1) %26, ptr %rest.1
+  br label %33
+27:
+  %28 = load ptr addrspace(1), ptr %rest
+  store ptr addrspace(1) %28, ptr %rest.2
+  %29 = load i64, ptr %init.2
+  store i64 %29, ptr %result
+  %30 = load ptr addrspace(1), ptr %rest.2
+  %31 = call ptr addrspace(1) @_bal_tagged_clear_exact_ptr(ptr addrspace(1) %30), !dbg !84
+  %32 = call i64 @_Bb0m4lang5arraylength(ptr addrspace(1) %31), !dbg !85
+  store i64 %32, ptr %3
   store i64 0, ptr %i
-  br label %32
-32:
-  %33 = load i64, ptr %i
-  %34 = load i64, ptr %3
-  %35 = icmp slt i64 %33, %34
-  store i1 %35, ptr %4
-  %36 = load i1, ptr %4
-  br i1 %36, label %39, label %37
-37:
-  %38 = load i64, ptr %result
-  ret i64 %38
+  br label %34
+33:
+  ret i64 -1
+34:
+  %35 = load i64, ptr %i
+  %36 = load i64, ptr %3
+  %37 = icmp slt i64 %35, %36
+  store i1 %37, ptr %4
+  %38 = load i1, ptr %4
+  br i1 %38, label %41, label %39
 39:
-  %40 = load ptr addrspace(1), ptr %rest.2
-  %41 = load i64, ptr %i
-  %42 = call ptr addrspace(1) @llvm.ptrmask.p1.i64(ptr addrspace(1) %40, i64 72057594037927928)
-  %43 = bitcast ptr addrspace(1) %42 to ptr addrspace(1)
-  %44 = getelementptr {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %43, i64 0, i32 1
-  %45 = load i64, ptr addrspace(1) %44, align 8
-  %46 = icmp ult i64 %41, %45
-  br i1 %46, label %55, label %66
-47:
-  %48 = load i64, ptr %i
-  %49 = add nsw i64 %48, 1
-  store i64 %49, ptr %7
-  %50 = load i64, ptr %7
-  store i64 %50, ptr %i
-  br label %32
-51:
-  %52 = load ptr addrspace(1), ptr %8
-  call void @_bal_panic(ptr addrspace(1) %52), !dbg !88
-  unreachable
+  %40 = load i64, ptr %result
+  ret i64 %40
+41:
+  %42 = load ptr addrspace(1), ptr %rest.2
+  %43 = load i64, ptr %i
+  %44 = call ptr addrspace(1) @llvm.ptrmask.p1.i64(ptr addrspace(1) %42, i64 72057594037927928)
+  %45 = bitcast ptr addrspace(1) %44 to ptr addrspace(1)
+  %46 = getelementptr {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %45, i64 0, i32 1
+  %47 = load i64, ptr addrspace(1) %46, align 8
+  %48 = icmp ult i64 %43, %47
+  br i1 %48, label %57, label %68
+49:
+  %50 = load i64, ptr %i
+  %51 = add nsw i64 %50, 1
+  store i64 %51, ptr %7
+  %52 = load i64, ptr %7
+  store i64 %52, ptr %i
+  br label %34
 53:
-  %54 = call ptr addrspace(1) @_bal_panic_construct(i64 9476), !dbg !80
-  call void @_bal_panic(ptr addrspace(1) %54), !dbg !81
+  %54 = load ptr addrspace(1), ptr %8
+  call void @_bal_panic(ptr addrspace(1) %54), !dbg !88
   unreachable
 55:
-  %56 = getelementptr {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %43, i64 0, i32 0
-  %57 = load ptr, ptr addrspace(1) %56, align 8
-  %58 = getelementptr {i32, i32, i64, ptr, ptr, ptr, ptr, ptr, ptr, ptr, ptr, ptr, i64, ptr, [0 x i64]}, ptr %57, i64 0, i32 3
-  %59 = load ptr, ptr %58, align 8
-  %60 = call ptr addrspace(1) %59(ptr addrspace(1) %40, i64 %41)
-  store ptr addrspace(1) %60, ptr %5
-  %61 = load i64, ptr %result
-  %62 = call ptr addrspace(1) @_bal_int_to_tagged(i64 %61), !dbg !86
-  %63 = load ptr addrspace(1), ptr %5
-  %64 = call i64 @_B_add(ptr addrspace(1) %62, ptr addrspace(1) %63), !dbg !87
-  store i64 %64, ptr %6
-  %65 = load i64, ptr %6
-  store i64 %65, ptr %result
-  br label %47
-66:
-  %67 = call ptr addrspace(1) @_bal_panic_construct(i64 11013), !dbg !80
-  store ptr addrspace(1) %67, ptr %8
-  br label %51
+  %56 = call ptr addrspace(1) @_bal_panic_construct(i64 9476), !dbg !80
+  call void @_bal_panic(ptr addrspace(1) %56), !dbg !81
+  unreachable
+57:
+  %58 = getelementptr {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %45, i64 0, i32 0
+  %59 = load ptr, ptr addrspace(1) %58, align 8
+  %60 = getelementptr {i32, i32, i64, ptr, ptr, ptr, ptr, ptr, ptr, ptr, ptr, ptr, i64, ptr, [0 x i64]}, ptr %59, i64 0, i32 3
+  %61 = load ptr, ptr %60, align 8
+  %62 = call ptr addrspace(1) %61(ptr addrspace(1) %42, i64 %43)
+  store ptr addrspace(1) %62, ptr %5
+  %63 = load i64, ptr %result
+  %64 = call ptr addrspace(1) @_bal_int_to_tagged(i64 %63), !dbg !86
+  %65 = load ptr addrspace(1), ptr %5
+  %66 = call i64 @_B_add(ptr addrspace(1) %64, ptr addrspace(1) %65), !dbg !87
+  store i64 %66, ptr %6
+  %67 = load i64, ptr %6
+  store i64 %67, ptr %result
+  br label %49
+68:
+  %69 = call ptr addrspace(1) @_bal_panic_construct(i64 11013), !dbg !80
+  store ptr addrspace(1) %69, ptr %8
+  br label %53
 }
 define internal i64 @_B_increment(ptr addrspace(1) %0) !dbg !13 {
   %lhs = alloca ptr addrspace(1)

@@ -1,6 +1,8 @@
 @_bal_stack_guard = external global ptr
 declare ptr addrspace(1) @_bal_panic_construct(i64) cold
 declare void @_bal_panic(ptr addrspace(1)) noreturn cold
+declare double @_bal_tagged_to_float(ptr addrspace(1) readonly)
+declare i64 @_bal_tagged_to_int(ptr addrspace(1) readonly)
 define void @_B04rootmain() !dbg !5 {
   %x = alloca ptr addrspace(1)
   %x.1 = alloca ptr addrspace(1)
@@ -13,7 +15,7 @@ define void @_B04rootmain() !dbg !5 {
   %3 = alloca i8
   %4 = load ptr, ptr @_bal_stack_guard
   %5 = icmp ult ptr %3, %4
-  br i1 %5, label %31, label %6
+  br i1 %5, label %37, label %6
 6:
   %7 = and i64 72057594037927935, 1
   %8 = or i64 2449958197289549824, %7
@@ -36,13 +38,12 @@ define void @_B04rootmain() !dbg !5 {
   %22 = ptrtoint ptr %21 to i64
   %23 = and i64 %22, 2233785415175766016
   %24 = icmp eq i64 %23, 360287970189639680
-  br i1 %24, label %28, label %25
+  br i1 %24, label %28, label %31
 25:
   %26 = load ptr addrspace(1), ptr %x
-  store ptr addrspace(1) %26, ptr %x.3
-  %27 = load ptr addrspace(1), ptr %x.3
-  store ptr addrspace(1) %27, ptr %_.1
-  ret void
+  %27 = call double @_bal_tagged_to_float(ptr addrspace(1) %26), !dbg !9
+  store double %27, ptr %x.2
+  br label %34
 28:
   %29 = load ptr addrspace(1), ptr %x.1
   store ptr addrspace(1) %29, ptr %1
@@ -50,8 +51,19 @@ define void @_B04rootmain() !dbg !5 {
   store ptr addrspace(1) %30, ptr %_
   ret void
 31:
-  %32 = call ptr addrspace(1) @_bal_panic_construct(i64 260), !dbg !7
-  call void @_bal_panic(ptr addrspace(1) %32), !dbg !8
+  %32 = load ptr addrspace(1), ptr %x.1
+  %33 = call i64 @_bal_tagged_to_int(ptr addrspace(1) %32), !dbg !10
+  store i64 %33, ptr %2
+  br label %34
+34:
+  %35 = load ptr addrspace(1), ptr %x
+  store ptr addrspace(1) %35, ptr %x.3
+  %36 = load ptr addrspace(1), ptr %x.3
+  store ptr addrspace(1) %36, ptr %_.1
+  ret void
+37:
+  %38 = call ptr addrspace(1) @_bal_panic_construct(i64 260), !dbg !7
+  call void @_bal_panic(ptr addrspace(1) %38), !dbg !8
   unreachable
 }
 !llvm.module.flags = !{!0}
@@ -65,3 +77,5 @@ define void @_B04rootmain() !dbg !5 {
 !6 = !{}
 !7 = !DILocation(line: 0, column: 0, scope: !5)
 !8 = !DILocation(line: 1, column: 16, scope: !5)
+!9 = !DILocation(line: 3, column: 9, scope: !5)
+!10 = !DILocation(line: 3, column: 28, scope: !5)

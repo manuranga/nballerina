@@ -177,7 +177,7 @@ object-member-desc := object-field-desc | method-decl
 object-field-desc := "public" type-desc identifier ";"
 method-decl := "public" "function" method-name signature ";"
 method-name := identifier | special-method-name
-special-method-name := "map" | "join" | "start"
+special-method-name := "map"
 
 stmt-block := "{" statement* "}"
 

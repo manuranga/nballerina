@@ -496,7 +496,6 @@ final SemType INNER_READONLY = createComplexSemType(VAL_READONLY.all | UNDEF, un
 // Need this type to workaround slalpha4 bug.
 // It has to be public to workaround another bug.
 public type SubtypePairIterator object {
-    // JBUG if `ProperSubtypeData` on the next line is changed to SubtypeData, jBallerina blows up
     public function next() returns record {| [BasicTypeCode, ProperSubtypeData?, ProperSubtypeData?] value; |}?;
 };
 
@@ -1095,14 +1094,11 @@ public type IntSubtypeConstraints readonly & record {|
 // i.e. returns `()` if `t` contains all or non of `int`.
 public function intSubtypeConstraints(SemType t) returns IntSubtypeConstraints? {
     var intSubtype = intSubtype(t);
-    // JBUG can't flatten inner if-else
     if intSubtype is boolean {
         return ();
     }
-    else {
-        int len = intSubtype.length();
-        return { min: intSubtypeMin(intSubtype), max: intSubtypeMax(intSubtype), all: len == 1 };
-    } 
+    int len = intSubtype.length();
+    return { min: intSubtypeMin(intSubtype), max: intSubtypeMax(intSubtype), all: len == 1 };
 }
 
 public function listAtomicSimpleArrayMemberTypeInner(ListAtomicType? atomic) returns BasicTypeBitSet? {
@@ -1225,19 +1221,14 @@ public function listAlternatives(Context cx, SemType t) returns ListAlternative[
     else {
         BddPath[] paths = [];
         bddPaths(<Bdd>getComplexSubtypeData(t, BT_LIST), paths, {});
-        /// JBUG (33709) runtime error on construct1-v.bal if done as from/select
-        ListAlternative[] alts = [];
-        foreach var { pos, neg } in paths {
-            var intersection = intersectListAtoms(cx.env, from var atom in pos select cx.listAtomType(atom));
-            if intersection !is () {
-                alts.push({
-                    semType: intersection[0],
-                    pos: intersection[1],
-                    neg: from var atom in neg select cx.listAtomType(atom)
-                });
-            }
-        }
-        return alts;
+        return from var { pos, neg } in paths
+               let var intersection = intersectListAtoms(cx.env, from var atom in pos select cx.listAtomType(atom))
+               where intersection !is ()
+               select {
+                   semType: intersection[0],
+                   pos: intersection[1],
+                   neg: from var atom in neg select cx.listAtomType(atom)
+               };
     }
 }
 
@@ -1323,19 +1314,14 @@ public function mappingAlternatives(Context cx, SemType t) returns MappingAltern
     else {
         BddPath[] paths = [];
         bddPaths(<Bdd>getComplexSubtypeData(t, BT_MAPPING), paths, {});
-        /// JBUG (33709) runtime error on construct1-v.bal if done as from/select
-        MappingAlternative[] alts = [];
-        foreach var { pos, neg } in paths {
-            var intersection = intersectMappingAtoms(cx.env, from var atom in pos select cx.mappingAtomType(atom));
-            if intersection !is () {
-                alts.push({
-                    semType: intersection[0],
-                    pos: intersection[1],
-                    neg: from var atom in neg select cx.mappingAtomType(atom)
-                });
-            }
-        }
-        return alts;
+        return from var { pos, neg } in paths
+               let var intersection = intersectMappingAtoms(cx.env, from var atom in pos select cx.mappingAtomType(atom))
+               where intersection !is ()
+               select {
+                   semType: intersection[0],
+                   pos: intersection[1],
+                   neg: from var atom in neg select cx.mappingAtomType(atom)
+               };
     }
 }
 
@@ -1533,14 +1519,10 @@ public function singleton(Context cx, SingleValue value) returns SemType {
     if value is () {
         return NIL;
     }
-    // JBUG this memoization code doesn't work with numeric zeros
-    // looks like zeros of different basic types are being treated as `==` by table code
-    // JBUG #34712
-    // note: Uncomment the line that adds to the table.
-    //SingletonMemo? memo = cx.singletonMemo[value];
-    //if memo != () {
-    //    return memo.semType;
-    //}
+    SingletonMemo? memo = cx.singletonMemo[value];
+    if memo != () {
+        return memo.semType;
+    }
     ComplexSemType semType;
     if value is int {
         semType = intConst(value);
@@ -1558,7 +1540,7 @@ public function singleton(Context cx, SingleValue value) returns SemType {
         boolean _ = value;
         semType = booleanConst(value);
     }
-    //cx.singletonMemo.add({ value, semType });
+    cx.singletonMemo.add({ value, semType });
     return semType;
 }
 

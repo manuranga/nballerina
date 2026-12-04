@@ -428,7 +428,8 @@ public function basicTypeUnion(int bits) returns BasicTypeBitSet {
 }
 
 function basicSubtype(BasicTypeCode code, ProperSubtypeData data) returns ComplexSemType {
-    return createComplexSemType(0, [[code, data]]);
+    // JBUG natural code is `createComplexSemType(0, [[code, data]])`, but the typedesc of BasicSubtype is not yet initialized when module variables call this
+    return { all: 0, some: basicType(code), subtypeDataList: [data] };
 }
 
 function subtypeData(SemType s, BasicTypeCode code) returns SubtypeData {

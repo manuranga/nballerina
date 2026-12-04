@@ -200,6 +200,37 @@ function parsePrimary(Parser p) returns Rhs|SyntaxError {
     return syntaxError(t, string `unexpected ${t.text}`);
 }
 
+// Writes rhs in the notation, with parentheses only where they are needed.
+function rhsText(Rhs rhs) returns string {
+    if rhs is Terminal {
+        return (rhs.text.includes("\"") ? "'" + rhs.text + "'" : "\"" + rhs.text + "\"") + (rhs.nr ? "NR" : "");
+    }
+    if rhs is CharRange {
+        return string `0x${rhs.min.toHexString().toUpperAscii()} .. 0x${rhs.max.toHexString().toUpperAscii()}`;
+    }
+    if rhs is Ref {
+        return rhs.name;
+    }
+    if rhs is Seq {
+        return " ".'join(...from Rhs m in rhs.members select m is Choice ? "(" + rhsText(m) + ")" : rhsText(m));
+    }
+    if rhs is Choice {
+        return " | ".'join(...from Rhs a in rhs.alternatives select rhsText(a));
+    }
+    if rhs is Option {
+        return "[" + rhsText(rhs.body) + "]";
+    }
+    if rhs is Repeat {
+        return atomText(rhs.body) + (rhs.min == 0 ? "*" : "+");
+    }
+    if rhs is Complement {
+        return "^" + atomText(rhs.body);
+    }
+    return rhsText(rhs.body) + " but not " + rhsText(rhs.except);
+}
+
+function atomText(Rhs rhs) returns string => rhs is Seq|Choice ? "(" + rhsText(rhs) + ")" : rhsText(rhs);
+
 function codePoint(Lexeme t) returns int|SyntaxError {
     int[] cps = t.text.toCodePointInts();
     if cps.length() != 1 {

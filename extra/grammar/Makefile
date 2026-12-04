@@ -9,7 +9,7 @@ SPEC=spec-2024R1.txt
 SUBSET=$(SPEC):$(DOCS)/subset15.md
 PREVIOUS_SUBSET=$(SPEC):$(BUILD_DIR)/subset14.txt
 VALID_TESTS=$(wildcard ../../compiler/testSuite/[0-9][0-9]-*/*-v.bal)
-TARGETS=all clean test check-spec
+TARGETS=all clean test check-spec frontier
 
 all: $(GRAMMAR_JAR)
 
@@ -23,6 +23,13 @@ test: $(GRAMMAR_JAR) $(BUILD_DIR)/subset14.txt
 
 check-spec: $(GRAMMAR_JAR)
 	$(GRAMMAR) check $(SUBSET) $(SPEC)
+
+# The syntactic candidates for the next subset
+frontier: $(BUILD_DIR)/subset15.profile
+	$(GRAMMAR) frontier $(SUBSET) $(SPEC) $<
+
+$(BUILD_DIR)/subset15.profile: $(GRAMMAR_JAR) $(VALID_TESTS)
+	$(GRAMMAR) profile $(SPEC) $(VALID_TESTS) >$@
 
 clean:
 	rm -rf $(BUILD_DIR)

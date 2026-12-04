@@ -622,6 +622,10 @@ function codeGenFieldAccessExpr(ExprContext cx, bir:BasicBlock nextBlock, Positi
     if l is bir:Register && t:isSubtypeSimple(l.semType, t:MAPPING)  {
         return codeGenMappingGet(cx, nextBlock, l, ".", singletonStringOperand(cx.mod.tc, fieldName), pos);
     }
+    if l is bir:Register && t:isSubtypeSimple(l.semType, t:OBJECT) {
+        // SUBSET no object values
+        return cx.unimplementedErr("field access on object is not implemented", pos);
+    }
     return cx.semanticErr("can only apply field access to mapping", pos=pos);
 }
 

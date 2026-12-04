@@ -616,8 +616,8 @@ function addComplexTypeDefn(InitModuleContext cx, string symbol, t:ComplexSemTyp
     int someBits = 0;
     llvm:ConstValue[] llSubtypes = [];
     foreach var [code, subtype] in some {
-        if code == t:BT_TABLE {
-            // this cannot occur for now, so ignore them
+        if code == t:BT_TABLE || code == t:BT_OBJECT {
+            // SUBSET no table or object values exist, so this part of the type test is always false
             continue;
         }
         someBits |= 1 << code;

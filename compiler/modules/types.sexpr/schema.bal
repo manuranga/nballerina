@@ -53,7 +53,7 @@ public type Mapping "mapping";
 public type Table "table";
 public type TableSubtype ["table", Type];
 public type Object "object";
-public type ObjectSubtype ["object", Atom];
+public type ObjectSubtype ["object", AtomRef];
 public type Xml "xml";
 // XXX: _rw and _ro are temporary placeholders until we support readonly in type sexpr
 public type XmlBuiltinSubtypeNames "text"|"element_ro"|"pi_ro"|"comment_ro"|"element_rw"|"pi_rw"|"comment_rw"|"element"|"pi"|"comment";

@@ -1053,6 +1053,10 @@ function codeGenAssignToMember(StmtContext cx, bir:BasicBlock startBlock, Bindin
         indexType = t:INT;      
     }
     else {
+        if lValue is s:FieldAccessLExpr && t:isSubtypeSimple(reg.semType, t:OBJECT) {
+            // SUBSET no object values
+            return cx.unimplementedErr("field access on object is not implemented", lValue.opPos);
+        }
         return cx.semanticErr("member access can only be applied to mapping or list", pos=lValue.opPos);
     }
     bir:Operand operand;
@@ -1113,6 +1117,10 @@ function codeGenCompoundAssignStmt(StmtContext cx, bir:BasicBlock startBlock, Bi
             }
             else if t:isSubtypeSimple(container.semType, t:MAPPING) {
                 return codeGenCompoundAssignToMappingMember(cx, nextBlock, initialBindings, lValue, container, expr, op, pos);
+            }
+            else if lValue is s:FieldAccessLExpr && t:isSubtypeSimple(container.semType, t:OBJECT) {
+                // SUBSET no object values
+                return cx.unimplementedErr("field access on object is not implemented", pos);
             }
         }
         return cx.semanticErr("can only apply member access in lvalue to list or mapping", pos=pos);

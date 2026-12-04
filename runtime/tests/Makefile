@@ -42,8 +42,9 @@ inlinert_%.bc: inlinert_unlinked_%.bc
 inlinert_%: inlinert_%.bc
 	$(CLANG) $(CFLAGS) -o ./$@ $< ../$(LIB)
 
+# XXX DWARF 4, because the vendored libbacktrace reads no __debug_addr from Mach-O, which DWARF 5 needs
 $(filter error%, $(TESTPROGS)): error%: error%.c
-	$(CLANG) -g -o ./$@ $< $(TESTLIB)
+	$(CLANG) -gdwarf-4 -o ./$@ $< $(TESTLIB)
 
 $(filter-out error%, $(TESTPROGS)): %: %.c
 	$(CLANG) $(CFLAGS) -o ./$@ $< $(TESTLIB)

@@ -638,13 +638,9 @@ function semTypeRepr(t:SemType ty) returns Repr {
     if w == t:NEVER {
         panic err:impossible("allocate register with never type");
     }
-    int supported = t:NIL|t:BOOLEAN|t:INT|t:FLOAT|t:DECIMAL|t:STRING|t:LIST|t:MAPPING|t:ERROR|t:FUNCTION;
-    int maximized = w | supported;
-    if maximized == t:VAL || maximized == (t:NON_BEHAVIOURAL|t:ERROR|t:FUNCTION) || (w & supported) == w {
-        TaggedRepr repr = { subtype: w, alwaysImmediate: isSemTypeAlwaysImmediate(ty, w) };
-        return repr;
-    }
-    panic error("unimplemented type (" + w.toHexString() + ")");
+    // SUBSET no values of object, xml, table, handle, typedesc, stream or future exist, so a tagged representation suffices
+    TaggedRepr repr = { subtype: w, alwaysImmediate: isSemTypeAlwaysImmediate(ty, w) };
+    return repr;
 }
 
 function isSemTypeAlwaysImmediate(t:SemType ty, t:BasicTypeBitSet widenedTy) returns boolean {

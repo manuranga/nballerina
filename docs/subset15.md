@@ -160,10 +160,15 @@ tuple-member-type-desc-list :=
 tuple-rest-desc := type-desc "..."
 
 function-type-desc := "function" "(" [function-type-param-list] ")" [ "returns" type-desc ]
-function-type-param-list := function-type-param ["," function-type-param]* ["," rest-param]
+function-type-param-list :=
+   function-type-param ("," function-type-param)* ["," function-type-rest-param]
+   | function-type-rest-param
 function-type-param := type-desc [identifier]
+function-type-rest-param := type-desc "..." [identifier]
 
-param-list := param ["," param]* ["," rest-param]
+param-list :=
+   param ("," param)* ["," rest-param]
+   | rest-param
 param := type-desc identifier
 rest-param := type-desc "..." identifier
 

@@ -1,7 +1,6 @@
-declare i8 addrspace(1)* @llvm.ptrmask.p1i8.i64(i8 addrspace(1)*, i64) readnone speculatable
+declare ptr addrspace(1) @llvm.ptrmask.p1.i64(ptr addrspace(1), i64) memory(none) speculatable
 
-define i8 addrspace(1)* @_bal_ptr_mask(i8 addrspace(1)* %ptr, i64 %mask) alwaysinline readnone {
-  %result = call i8 addrspace(1)* @llvm.ptrmask.p1i8.i64(i8 addrspace(1)* %ptr, i64 %mask)
-  ret i8 addrspace(1)* %result
+define ptr addrspace(1) @_bal_ptr_mask(ptr addrspace(1) %ptr, i64 %mask) alwaysinline memory(none) {
+  %result = call ptr addrspace(1) @llvm.ptrmask.p1.i64(ptr addrspace(1) %ptr, i64 %mask)
+  ret ptr addrspace(1) %result
 }
-

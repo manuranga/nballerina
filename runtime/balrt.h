@@ -49,7 +49,7 @@ typedef int64_t CompareResult;
 #define READONLY /* as nothing */
 #define READNONE /* as nothing */
 #define ALIGNED(n) /* as nothing */
-#deifne UNUSED /* as nothing */
+#define UNUSED /* as nothing */
 #endif
 
 #define likely(x) __builtin_expect((x), 1)

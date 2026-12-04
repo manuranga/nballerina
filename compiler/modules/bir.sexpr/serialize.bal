@@ -101,8 +101,7 @@ function anonFunctionSignature(FuncSerializeContext sc, bir:FunctionCode code, S
 }
 
 function fromFunctionInner(SerializeContext sc, IdNames? parentRegNames, bir:Function func, bir:FunctionCode code, bir:File file) returns [Signature, Register[], Block[], AnonFunction[], [int, int], FuncSerializeContext]|err:Semantic|err:Unimplemented {
-    bir:BasicBlock[] blocks = code.blocks; // JBUG: NPE if destructuring is used
-    bir:Register[] registers = code.registers;
+    var { blocks, registers } = code;
     IdNames blockNames = differentiate("b", blocks.length(), i => let var { name, label } = blocks[i] in [name, label]);
     IdNames regNames = differentiate("r", registers.length(), i => let var reg = registers[i] in [bir:unnarrow(reg).name, reg.number]);
     FuncSerializeContext fsc = { ...sc, blockNames, regNames, parentRegNames };
@@ -117,9 +116,8 @@ function fromFunctionInner(SerializeContext sc, IdNames? parentRegNames, bir:Fun
 }
 
 function functionChildren(bir:Module mod, bir:Function func) returns bir:AnonFunction[] {
-    // JBUG: cast
     return from var child in mod.getFunctions() where child is bir:AnonFunction && child.parent.index == func.index 
-                select <bir:AnonFunction>child;
+                select child;
 }
 
 function basename(string path) returns string {
@@ -295,7 +293,7 @@ function fromSignature(FuncSerializeContext sc, t:FunctionSignature sig) returns
 function formModuleId(bir:ModuleId id) returns ModuleId & readonly {
     // JBUG: can't use destructuring. var { org, names: [first, ...rest] } = id; returns [{ s: org }, { s: first }, ...from var s in rest select { s }];
     return [{ s: id.org }, { s: id.names[0] },
-            ...from var i in 1 ..< id.names.length() select <sexpr:String>{ s: id.names[i] }]; // JBUG: can't infer sexpr:String
+            ...from var i in 1 ..< id.names.length() select { s: id.names[i] }];
 }
 
 // Given a list of maybe names and ids, return a table of distinct names, by
@@ -328,5 +326,5 @@ function formLabel(FuncSerializeContext sc, bir:Label label) returns Label {
 }
 
 function fromType(FuncSerializeContext sc, t:SemType ty) returns ts:Type & readonly {
-    return checkpanic t:toSexpr(sc.tc, ty, sc.atoms).cloneWithType(); // JBUG: can't make ts:Type readonly,  cloneReadOnly() doesn't work
+    return t:toSexpr(sc.tc, ty, sc.atoms).cloneReadOnly();
 }

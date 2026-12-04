@@ -44,14 +44,14 @@ function finishDeferredEmptinessChecks(ModuleSymbols mod) returns ResolveTypeErr
     }
 }
 
-function nonEmptyTypeNoDefer(ModuleSymbols mod, t:SemType semType, s:ModuleLevelDefn modDefn, s:TypeDesc td) returns ResolveTypeError? {
+function nonEmptyTypeNoDefer(ModuleSymbols mod, t:SemType semType, s:ModuleLevelDefn modDefn, s:TypeDesc typeDesc) returns ResolveTypeError? {
     if !t:isEmpty(mod.tc, semType) {
         return;
     }
-    d:Position startPos = td.startPos;
-    d:Position endPos = td.endPos;
+    d:Position startPos = typeDesc.startPos;
+    d:Position endPos = typeDesc.endPos;
     d:Location loc = s:locationInDefn(modDefn, { startPos, endPos });
-    if (td is s:BinaryTypeDesc && td.op is "&") || t:isMemberNever(mod.tc, semType) {
+    if (typeDesc is s:BinaryTypeDesc && typeDesc.op is "&") || t:isMemberNever(mod.tc, semType) {
         return err:semantic("intersection must not be empty", loc);
     }
     if t:isCyclic(mod.tc, semType) {
@@ -94,11 +94,11 @@ function resolveFunctionSignature(ModuleSymbols mod, s:FunctionDefn defn, s:Func
     return { paramTypes: paramTypes.cloneReadOnly(), returnType: ret, restParamType };
 }
 
-function resolveSubsetTypeDesc(ModuleSymbols mod, s:ModuleLevelDefn defn, s:TypeDesc td) returns t:SemType|ResolveTypeError {
-    t:SemType ty = check resolveTypeDesc(mod, defn, 0, td);
+function resolveSubsetTypeDesc(ModuleSymbols mod, s:ModuleLevelDefn defn, s:TypeDesc typeDesc) returns t:SemType|ResolveTypeError {
+    t:SemType ty = check resolveTypeDesc(mod, defn, 0, typeDesc);
     if t:isEmpty(mod.tc, ty) {
         // SUBSET never disallowed
-        return err:semantic("intersection must not be empty", s:locationInDefn(defn, td.startPos));
+        return err:semantic("intersection must not be empty", s:locationInDefn(defn, typeDesc.startPos));
     }
     return ty;
 }
@@ -135,9 +135,9 @@ function resolveTypeDefn(ModuleSymbols mod, s:TypeDefn defn, int depth) returns 
     }
 }
 
-function resolveTypeDesc(ModuleSymbols mod, s:ModuleLevelDefn modDefn, int depth, s:TypeDesc td) returns t:SemType|ResolveTypeError {
-    if td is s:BuiltinTypeDesc {
-        match td.builtinTypeName {
+function resolveTypeDesc(ModuleSymbols mod, s:ModuleLevelDefn modDefn, int depth, s:TypeDesc typeDesc) returns t:SemType|ResolveTypeError {
+    if typeDesc is s:BuiltinTypeDesc {
+        match typeDesc.builtinTypeName {
             // These are easy
             "any" => { return t:ANY; }
             "anydata" => { return t:createAnydata(mod.tc); }
@@ -152,9 +152,9 @@ function resolveTypeDesc(ModuleSymbols mod, s:ModuleLevelDefn modDefn, int depth
             "function" => { return t:FUNCTION; }
         }
         if !mod.allowAllTypes {
-            return err:unimplemented(`type ${td.builtinTypeName} is not implemented`, s:locationInDefn(modDefn, td.startPos));
+            return err:unimplemented(`type ${typeDesc.builtinTypeName} is not implemented`, s:locationInDefn(modDefn, typeDesc.startPos));
         }
-        match td.builtinTypeName {
+        match typeDesc.builtinTypeName {
             "handle" => { return t:HANDLE; }
             "json" => { return t:createJson(mod.tc); }
             "never" => { return t:NEVER; }
@@ -164,12 +164,12 @@ function resolveTypeDesc(ModuleSymbols mod, s:ModuleLevelDefn modDefn, int depth
         }
     }
     final t:Env env = mod.tc.env;
-    if td is s:BinaryTypeDesc {
+    if typeDesc is s:BinaryTypeDesc {
         // NB depth does not increase here
-        t:SemType accumType = check resolveTypeDesc(mod, modDefn, depth, td.tds[0]);
-        foreach int i in 1 ..< td.tds.length() {
-            t:SemType next = check resolveTypeDesc(mod, modDefn, depth, td.tds[i]);
-            if td.op == "|" {
+        t:SemType accumType = check resolveTypeDesc(mod, modDefn, depth, typeDesc.tds[0]);
+        foreach int i in 1 ..< typeDesc.tds.length() {
+            t:SemType next = check resolveTypeDesc(mod, modDefn, depth, typeDesc.tds[i]);
+            if typeDesc.op == "|" {
                 accumType = t:union(accumType, next);
             }
             else {
@@ -180,38 +180,38 @@ function resolveTypeDesc(ModuleSymbols mod, s:ModuleLevelDefn modDefn, int depth
                 // But this is very unlikely to be a problem in practice.
                 if accumType == t:NEVER
                    || (accumType !is t:BasicTypeBitSet && env.isReady() && t:isEmpty(mod.tc, accumType)) {
-                    return err:semantic("intersection must not be empty", s:locationInDefn(modDefn, td.opPos[i - 1]));
+                    return err:semantic("intersection must not be empty", s:locationInDefn(modDefn, typeDesc.opPos[i - 1]));
                 }
             }
         }
-        return check nonEmptyType(mod, modDefn, td, accumType);
+        return check nonEmptyType(mod, modDefn, typeDesc, accumType);
     }
     // JBUG would like to use match patterns here. This cannot be done properly without fixing #33309
-    if td is s:TupleTypeDesc {
-        t:ListDefinition? defn = td.defn;
+    if typeDesc is s:TupleTypeDesc {
+        t:ListDefinition? defn = typeDesc.defn;
         if defn == () {
             t:ListDefinition d = new;
-            td.defn = d;
-            t:SemType[] members = from var x in td.members select check resolveTypeDesc(mod, modDefn, depth + 1, x);
+            typeDesc.defn = d;
+            t:SemType[] members = from var x in typeDesc.members select check resolveTypeDesc(mod, modDefn, depth + 1, x);
             t:SemType rest = t:NEVER;
-            s:TypeDesc? restTd = td.rest;
+            s:TypeDesc? restTd = typeDesc.rest;
             if restTd != () {
                 rest = check resolveTypeDesc(mod, modDefn, depth + 1, restTd);
             }
-            return check nonEmptyType(mod, modDefn, td, t:defineListTypeWrapped(d, env, initial = members, rest = rest));
+            return check nonEmptyType(mod, modDefn, typeDesc, t:defineListTypeWrapped(d, env, initial = members, rest = rest));
         }
         else {
-            return check nonEmptyType(mod, modDefn, td, defn.getSemType(env));
+            return check nonEmptyType(mod, modDefn, typeDesc, defn.getSemType(env));
         }
     } 
-    if td is s:ObjectTypeDesc {
-        t:ObjectDefinition? defn = td.defn;
+    if typeDesc is s:ObjectTypeDesc {
+        t:ObjectDefinition? defn = typeDesc.defn;
         if defn == () {
             t:ObjectDefinition d = new;
-            td.defn = d;
+            typeDesc.defn = d;
             t:Member[] members = [];
             string[] memberNames = [];
-            foreach s:MemberDesc memberDesc in td.members {
+            foreach s:MemberDesc memberDesc in typeDesc.members {
                 if memberNames.indexOf(memberDesc.name) != () {
                     return err:semantic(`duplicate member ${memberDesc.name}`, s:locationInDefn(modDefn, memberDesc.namePos));
                 }
@@ -220,17 +220,17 @@ function resolveTypeDesc(ModuleSymbols mod, s:ModuleLevelDefn modDefn, int depth
                 "field"|"method" kind = memberDesc is s:FieldMemberDesc ? "field" : "method";
                 members.push({ name: memberDesc.name, valueTy, kind });
             }
-            return nonEmptyType(mod, modDefn, td, d.define(env, members));
+            return nonEmptyType(mod, modDefn, typeDesc, d.define(env, members));
         }
-        return nonEmptyType(mod, modDefn, td, defn.getSemType(env));
+        return nonEmptyType(mod, modDefn, typeDesc, defn.getSemType(env));
     }
-    if td is s:ArrayTypeDesc {
-        t:ListDefinition? defn = td.defn;
+    if typeDesc is s:ArrayTypeDesc {
+        t:ListDefinition? defn = typeDesc.defn;
         if defn == () {
             t:ListDefinition d = new;
-            td.defn = d;
-            t:SemType t = check resolveTypeDesc(mod, modDefn, depth + 1, td.member);
-            foreach s:SimpleConstExpr? len in td.dimensions.reverse() {
+            typeDesc.defn = d;
+            t:SemType t = check resolveTypeDesc(mod, modDefn, depth + 1, typeDesc.member);
+            foreach s:SimpleConstExpr? len in typeDesc.dimensions.reverse() {
                 if len == () {
                     t = t:defineListTypeWrapped(d, env, rest = t);
                 }
@@ -239,25 +239,25 @@ function resolveTypeDesc(ModuleSymbols mod, s:ModuleLevelDefn modDefn, int depth
                     t = t:defineListTypeWrapped(d, env, [t], length);
                 }
             }
-            return check nonEmptyType(mod, modDefn, td, t);
+            return check nonEmptyType(mod, modDefn, typeDesc, t);
         }
         else {
-            return check nonEmptyType(mod, modDefn, td, defn.getSemType(env));
+            return check nonEmptyType(mod, modDefn, typeDesc, defn.getSemType(env));
         }
     }
-    if td is s:MappingTypeDesc {
-        t:MappingDefinition? defn = td.defn;
+    if typeDesc is s:MappingTypeDesc {
+        t:MappingDefinition? defn = typeDesc.defn;
         if defn == () {
             t:MappingDefinition d = new;
-            td.defn = d;
+            typeDesc.defn = d;
             // JBUG this panics if done with `from` and there's an error is resolveTypeDesc
             t:Field[] fields = [];
-            s:FieldDesc[]? fieldDescs = td.fields;
+            s:FieldDesc[]? fieldDescs = typeDesc.fields;
             if fieldDescs != () {
-                foreach var { name, typeDesc, ro, opt } in fieldDescs {
-                    t:SemType ty = check resolveTypeDesc(mod, modDefn, depth + 1, typeDesc);
+                foreach var { name, typeDesc: fieldTypeDesc, ro, opt } in fieldDescs {
+                    t:SemType ty = check resolveTypeDesc(mod, modDefn, depth + 1, fieldTypeDesc);
                     if ty == t:NEVER {
-                        return err:semantic("record field can't be never", s:locationInDefn(modDefn, { startPos: typeDesc.startPos, endPos: typeDesc.endPos }));
+                        return err:semantic("record field can't be never", s:locationInDefn(modDefn, { startPos: fieldTypeDesc.startPos, endPos: fieldTypeDesc.endPos }));
                     }
                     fields.push({ name, ty, ro, opt });
                 }
@@ -269,7 +269,7 @@ function resolveTypeDesc(ModuleSymbols mod, s:ModuleLevelDefn modDefn, int depth
                     fieldsByName[fd.name] = fd;
                 }
             }
-            s:TypeDesc|s:INCLUSIVE_RECORD_TYPE_DESC? restTd = td.rest;
+            s:TypeDesc|s:INCLUSIVE_RECORD_TYPE_DESC? restTd = typeDesc.rest;
             t:SemType rest;
             if restTd is s:TypeDesc {
                 rest = check resolveTypeDesc(mod, modDefn, depth + 1, restTd);
@@ -280,18 +280,18 @@ function resolveTypeDesc(ModuleSymbols mod, s:ModuleLevelDefn modDefn, int depth
             else {
                 rest = t:NEVER;
             }
-            return check nonEmptyType(mod, modDefn, td, t:defineMappingTypeWrapped(d, env, fields, rest));
+            return check nonEmptyType(mod, modDefn, typeDesc, t:defineMappingTypeWrapped(d, env, fields, rest));
         }
         else {
-            return check nonEmptyType(mod, modDefn, td, defn.getSemType(env));
+            return check nonEmptyType(mod, modDefn, typeDesc, defn.getSemType(env));
         }
     }
-    if td is s:TypeDescRef {
-        string? prefix = td.prefix;
+    if typeDesc is s:TypeDescRef {
+        string? prefix = typeDesc.prefix;
         if prefix == () {
-            s:ModuleLevelDefn? defn = mod.defns[td.typeName];
+            s:ModuleLevelDefn? defn = mod.defns[typeDesc.typeName];
             if defn == () {
-                return err:semantic(`reference to undefined type ${td.typeName}`, s:qNameLocationInDefn(modDefn, td.qNamePos));
+                return err:semantic(`reference to undefined type ${typeDesc.typeName}`, s:qNameLocationInDefn(modDefn, typeDesc.qNamePos));
             }
             else if defn is s:TypeDefn {
                 return check resolveTypeDefn(mod, defn, depth);
@@ -300,10 +300,10 @@ function resolveTypeDesc(ModuleSymbols mod, s:ModuleLevelDefn modDefn, int depth
                 var [t, _] = check resolveConstDefn(mod, defn);
                 return t;
             }
-            return err:semantic(`reference to non-type ${td.typeName} in type-descriptor`, s:qNameLocationInDefn(modDefn, td.qNamePos));
+            return err:semantic(`reference to non-type ${typeDesc.typeName} in type-descriptor`, s:qNameLocationInDefn(modDefn, typeDesc.qNamePos));
         }
         else {
-            ExportedDefn? defn = (check lookupPrefix(mod, modDefn, prefix, td.startPos)).defns[td.typeName];
+            ExportedDefn? defn = (check lookupPrefix(mod, modDefn, prefix, typeDesc.startPos)).defns[typeDesc.typeName];
             if defn is t:SemType {
                 if mod.allowAllTypes || !t:isSubtypeSimple(defn, t:XML) {
                     return defn;
@@ -313,8 +313,8 @@ function resolveTypeDesc(ModuleSymbols mod, s:ModuleLevelDefn modDefn, int depth
                 return defn[0];
             }
             else {
-                string qName = prefix + ":" + td.typeName;
-                d:Location loc = s:qNameLocationInDefn(modDefn, td.qNamePos);
+                string qName = prefix + ":" + typeDesc.typeName;
+                d:Location loc = s:qNameLocationInDefn(modDefn, typeDesc.qNamePos);
                 if defn == () {
                     return err:semantic(`no public definition of ${qName}`, loc=loc);
                 }
@@ -324,25 +324,25 @@ function resolveTypeDesc(ModuleSymbols mod, s:ModuleLevelDefn modDefn, int depth
             }
         }
     }
-    if td is s:SingletonTypeDesc {
-        var  [ty, _] =  check resolveConstExpr(mod, modDefn, td.valueExpr, ());
+    if typeDesc is s:SingletonTypeDesc {
+        var  [ty, _] =  check resolveConstExpr(mod, modDefn, typeDesc.valueExpr, ());
         return ty;
     }
-    if td is s:UnaryTypeDesc && td.op != "!" {
-        if td.op == "?" {
-            t:SemType ty = check resolveTypeDesc(mod, modDefn, depth, td.td);
+    if typeDesc is s:UnaryTypeDesc && typeDesc.op != "!" {
+        if typeDesc.op == "?" {
+            t:SemType ty = check resolveTypeDesc(mod, modDefn, depth, typeDesc.td);
             return t:union(ty, t:NIL);
         }
-        return resolveTypeDesc(mod, modDefn, depth + 1, td.td);
+        return resolveTypeDesc(mod, modDefn, depth + 1, typeDesc.td);
     }
-    if td is s:FunctionTypeDesc {
-        t:FunctionDefinition? defn = td.defn;
+    if typeDesc is s:FunctionTypeDesc {
+        t:FunctionDefinition? defn = typeDesc.defn;
         if defn == () {
             t:FunctionDefinition d = new;
-            td.defn = d;
+            typeDesc.defn = d;
             s:TypeDesc[] a = [];
             t:SemType rest = t:NEVER;
-            foreach var arg in td.params {
+            foreach var arg in typeDesc.params {
                 if arg.isRest {
                     rest = check resolveTypeDesc(mod, modDefn, depth + 1, arg.td);
                 }
@@ -351,7 +351,7 @@ function resolveTypeDesc(ModuleSymbols mod, s:ModuleLevelDefn modDefn, int depth
                 }
             }
             t:SemType[] args = from var x in a select check resolveTypeDesc(mod, modDefn, depth + 1, x);
-            s:TypeDesc? retTy = td.ret;
+            s:TypeDesc? retTy = typeDesc.ret;
             t:SemType ret = retTy != () ? check resolveTypeDesc(mod, modDefn, depth + 1, retTy) : t:NIL;
             return d.define(env, t:defineListTypeWrapped(new(), env, args, rest=rest, mut=t:CELL_MUT_NONE), ret);
         }
@@ -360,30 +360,30 @@ function resolveTypeDesc(ModuleSymbols mod, s:ModuleLevelDefn modDefn, int depth
         }
     }
     if !mod.allowAllTypes {
-        return err:unimplemented("unimplemented type descriptor", s:locationInDefn(modDefn, s:range(td)));
+        return err:unimplemented("unimplemented type descriptor", s:locationInDefn(modDefn, s:range(typeDesc)));
     }
-    if td is s:ErrorTypeDesc {
-        return t:errorDetail(check resolveTypeDesc(mod, modDefn, depth, td.detail));
+    if typeDesc is s:ErrorTypeDesc {
+        return t:errorDetail(check resolveTypeDesc(mod, modDefn, depth, typeDesc.detail));
     }
-    if td is s:UnaryTypeDesc && td.op == "!" {
-        t:SemType ty = check resolveTypeDesc(mod, modDefn, depth, td.td);
+    if typeDesc is s:UnaryTypeDesc && typeDesc.op == "!" {
+        t:SemType ty = check resolveTypeDesc(mod, modDefn, depth, typeDesc.td);
         return t:complement(ty);
     }
-    if td is s:XmlSequenceTypeDesc {
-        t:SemType t = check resolveTypeDesc(mod, modDefn, depth, td.constituent);
+    if typeDesc is s:XmlSequenceTypeDesc {
+        t:SemType t = check resolveTypeDesc(mod, modDefn, depth, typeDesc.constituent);
         
         if !t:isSubtypeSimple(t, t:XML) {
-            d:Location loc =  d:location(modDefn.part.file, td.pos);
+            d:Location loc =  d:location(modDefn.part.file, typeDesc.pos);
             return err:semantic("type parameter for xml is not a subtype of xml", loc=loc);
         }
         return t:xmlSequence(t);
     }
-    if td is s:TableTypeDesc {
-        t:SemType t = check resolveTypeDesc(mod, modDefn, depth, td.row);
+    if typeDesc is s:TableTypeDesc {
+        t:SemType t = check resolveTypeDesc(mod, modDefn, depth, typeDesc.row);
         
         // Ensure the parameter type of table is a subtype of MAPPING
         if !t:isSubtypeSimple(t, t:MAPPING) {
-            d:Location loc =  d:location(modDefn.part.file, { startPos: td.startPos, endPos: td.endPos });
+            d:Location loc =  d:location(modDefn.part.file, { startPos: typeDesc.startPos, endPos: typeDesc.endPos });
             return err:semantic("type parameter for table is not a record", loc=loc);
         }
         return t:tableContaining(env, t);
@@ -391,18 +391,18 @@ function resolveTypeDesc(ModuleSymbols mod, s:ModuleLevelDefn modDefn, int depth
     panic error("unimplemented type-descriptor");
 }
 
-function nonEmptyType(ModuleSymbols mod, s:ModuleLevelDefn modDefn, s:TypeDesc td, t:SemType semType) returns t:SemType|ResolveTypeError {
+function nonEmptyType(ModuleSymbols mod, s:ModuleLevelDefn modDefn, s:TypeDesc typeDesc, t:SemType semType) returns t:SemType|ResolveTypeError {
     if !mod.tc.env.isReady() {
-        mod.deferredEmptinessChecks.push({ semType, modDefn, td });
+        mod.deferredEmptinessChecks.push({ semType, modDefn, td: typeDesc });
     }
     else {
-        check nonEmptyTypeNoDefer(mod, semType, modDefn, td);
+        check nonEmptyTypeNoDefer(mod, semType, modDefn, typeDesc);
     }
     return semType;
 }
 
-function resolveBuiltinTypeDesc(t:Context tc, s:SubsetBuiltinTypeDesc td) returns t:SemType {
-    match td.builtinTypeName {
+function resolveBuiltinTypeDesc(t:Context tc, s:SubsetBuiltinTypeDesc typeDesc) returns t:SemType {
+    match typeDesc.builtinTypeName {
         "any" => { return t:ANY; }
         "anydata" => { return t:createAnydata(tc); }
         "boolean" => { return t:BOOLEAN; }

@@ -145,8 +145,8 @@ class ExprContext {
         return self.file.qNameRange(startPos);
     }
 
-    function resolveTypeDesc(s:TypeDesc td) returns t:SemType|ResolveTypeError {
-        return resolveSubsetTypeDesc(self.mod, self.defn, td);
+    function resolveTypeDesc(s:TypeDesc typeDesc) returns t:SemType|ResolveTypeError {
+        return resolveSubsetTypeDesc(self.mod, self.defn, typeDesc);
     }
 
     function createTmpRegister(bir:SemType t, Position? pos = ()) returns bir:TmpRegister {
@@ -203,8 +203,7 @@ class ExprContext {
     }
 
     function discardBasicBlocksFromDummy(bir:BasicBlock dummy) {
-        // JBUG #34944 can't use `is readonly`
-        if dummy !== constBasicBlock {
+        if dummy !is readonly {
              bir:discardBasicBlocksFrom(self.code, dummy);
         }
     }
@@ -1198,7 +1197,7 @@ function codeGenEqualityExpr(ExprContext cx, bir:BasicBlock nextBlock, s:BinaryE
             return constBooleanExprEffect(cx, nextBlock, value, resultFlags);
         }
         else if (resultFlags & VALUE_CONST) != 0 {
-            boolean value = negated == (leftValue !== rightValue);
+            boolean value = negated == !singleValueExactEqual(leftValue, rightValue);
             return { result: { value, semType: t:BOOLEAN }, block: nextBlock };
         }
     }
@@ -1402,8 +1401,8 @@ function createMerger(ExprContext cx, bir:Label originLabel, TypeMerger? merger)
     return createMergerWithBindings(cx, cx.bindings, originLabel, merger);
 }
 
-function codeGenTypeTest(ExprContext cx, bir:BasicBlock bb, t:SemType? expected, s:TypeDesc td, s:Expr left, boolean negated, Position pos) returns CodeGenError|ExprEffect {
-    t:SemType semType = check cx.resolveTypeDesc(td);
+function codeGenTypeTest(ExprContext cx, bir:BasicBlock bb, t:SemType? expected, s:TypeDesc typeDesc, s:Expr left, boolean negated, Position pos) returns CodeGenError|ExprEffect {
+    t:SemType semType = check cx.resolveTypeDesc(typeDesc);
     var { result, block: nextBlock } = check codeGenExpr(cx, bb, expected, left);
     return finishCodeGenTypeTest(cx, semType, result, nextBlock, negated, pos);
 }
@@ -1951,8 +1950,7 @@ function constifyRegister(bir:Register reg) returns bir:Operand {
     t:SingleValue shape = wrapped.value;
     // for decimal, we need the register to preserve precision
     // for 0f, we need the register to preserve the sign
-    // JBUG when written as shape is decimal|0f this succeeds with integer 0
-    if shape is decimal || shape == 0f {
+    if shape is decimal|0f {
         return reg;
     }
     else {
@@ -1975,6 +1973,14 @@ function constSemType(ExprContext cx, t:SingleValue value, ValueFlags flags) ret
 const VALUE_CONST = 1;
 const VALUE_SINGLE_SHAPE = 2;
 type ValueFlags int;
+
+// JBUG natural code is `v1 === v2`, but jBallerina 2201.12 and later make that false for equal decimals once the shape of only one has been computed
+function singleValueExactEqual(t:SingleValue v1, t:SingleValue v2) returns boolean {
+    if v1 is decimal && v2 is decimal {
+        return v1 === v2;
+    }
+    return v1 === v2;
+}
 
 function operandValue(bir:Operand operand) returns [t:SingleValue, ValueFlags] {
     if operand is bir:SingleValueConstOperand {

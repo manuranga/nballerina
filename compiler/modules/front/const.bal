@@ -3,9 +3,8 @@ import wso2/nballerina.front.syntax as s;
 import wso2/nballerina.types as t;
 import wso2/nballerina.bir;
 
-// JBUG runtime InherentTypeViolation if initializer used without cloneReadOnly
-final readonly & bir:BasicBlock constBasicBlock = (<bir:BasicBlock>{ label: 0 }).cloneReadOnly();
-final readonly & bir:FunctionCode constCode = (<bir:FunctionCode>{}).cloneReadOnly();
+final readonly & bir:BasicBlock constBasicBlock = { label: 0 };
+final readonly & bir:FunctionCode constCode = {};
 
 function resolveConstDefn(ModuleSymbols mod, s:ConstDefn defn) returns s:ResolvedConst|ResolveTypeError {
     var resolved = defn.resolved;

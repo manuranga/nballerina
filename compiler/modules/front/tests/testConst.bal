@@ -17,7 +17,6 @@ function testConstExpr(string src, t:SingleValue expected) {
         part: {
             file,
             importDecls: [],
-            // JBUG I wrote `defns: table []` and got a crash at runtime rather than a compile-time error 
             defns: [],
             partIndex: 0
         },

@@ -157,10 +157,9 @@ function invalidTokenSourceFragments() returns map<TokenizerTestCase>|error {
         ["E", string`"${ "\r" }"`],
         ["E", string`"\\`],
         ["E", string`"\u{}"`],
-        // JBUG #33390 using template string complains about invalid unicodes
-        ["E", "\"\\" + "u{D800}\""],
-        ["E", "\"\\" + "u{DFFF}\""],
-        ["E", "\"\\" + "u{110000}\""],
+        ["E", string`"\u{D800}"`],
+        ["E", string`"\u{DFFF}"`],
+        ["E", string`"\u{110000}"`],
         ["E", string`"\u{X}"`],
         ["E", string`"\u{-6A}"`],
         ["E", string`"\u"`],

@@ -2,7 +2,7 @@
 Compiler for the [Ballerina language](https://ballerina.io/) that can generate native executables.
 
 ## Requirements
-+ Make sure you have Java 17 or later and `java` command is working.
++ Make sure you have Java 21 or later and `java` command is working.
 + Compiler uses the operating system's C compiler (`cc`) for linking.
 
 ## Usage

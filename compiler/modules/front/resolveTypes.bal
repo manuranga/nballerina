@@ -131,31 +131,10 @@ function resolveTypeDefn(ModuleSymbols mod, s:TypeDefn defn, int depth) returns 
 
 function resolveTypeDesc(ModuleSymbols mod, s:ModuleLevelDefn modDefn, int depth, s:TypeDesc typeDesc) returns t:SemType|ResolveTypeError {
     if typeDesc is s:BuiltinTypeDesc {
-        match typeDesc.builtinTypeName {
-            // These are easy
-            "any" => { return t:ANY; }
-            "anydata" => { return t:createAnydata(mod.tc); }
-            "boolean" => { return t:BOOLEAN; }
-            "byte" => { return t:BYTE; }
-            "error" => { return t:ERROR; }
-            "float" => { return t:FLOAT; }
-            "decimal" => { return t:DECIMAL; }
-            "int" => { return t:INT; }
-            "null" => { return t:NIL; }
-            "string" => { return t:STRING; }
-            "function" => { return t:FUNCTION; }
-        }
-        if !mod.allowAllTypes {
+        if !mod.allowAllTypes && typeDesc.builtinTypeName !is s:SubsetBuiltinTypeName|"null" {
             return err:unimplemented(`type ${typeDesc.builtinTypeName} is not implemented`, s:locationInDefn(modDefn, typeDesc.startPos));
         }
-        match typeDesc.builtinTypeName {
-            "handle" => { return t:HANDLE; }
-            "json" => { return t:createJson(mod.tc); }
-            "never" => { return t:NEVER; }
-            "readonly" => { return t:VAL_READONLY; }
-            "typedesc" => { return t:TYPEDESC; }
-            "xml" => { return t:XML; }
-        }
+        return resolveBuiltinTypeDesc(mod.tc, typeDesc);
     }
     final t:Env env = mod.tc.env;
     if typeDesc is s:BinaryTypeDesc {
@@ -395,18 +374,25 @@ function nonEmptyType(ModuleSymbols mod, s:ModuleLevelDefn modDefn, s:TypeDesc t
     return semType;
 }
 
-function resolveBuiltinTypeDesc(t:Context tc, s:SubsetBuiltinTypeDesc typeDesc) returns t:SemType {
+function resolveBuiltinTypeDesc(t:Context tc, s:BuiltinTypeDesc typeDesc) returns t:SemType {
     match typeDesc.builtinTypeName {
         "any" => { return t:ANY; }
         "anydata" => { return t:createAnydata(tc); }
         "boolean" => { return t:BOOLEAN; }
         "byte" => { return t:BYTE; }
-        "int" => { return t:INT; }
-        "float" => { return t:FLOAT; }
         "decimal" => { return t:DECIMAL; }
-        "string" => { return t:STRING; }
         "error" => { return t:ERROR; }
+        "float" => { return t:FLOAT; }
         "function" => { return t:FUNCTION; }
+        "handle" => { return t:HANDLE; }
+        "int" => { return t:INT; }
+        "json" => { return t:createJson(tc); }
+        "never" => { return t:NEVER; }
+        "null" => { return t:NIL; }
+        "readonly" => { return t:VAL_READONLY; }
+        "string" => { return t:STRING; }
+        "typedesc" => { return t:TYPEDESC; }
+        "xml" => { return t:XML; }
     }
-    panic err:impossible("unreachable in resolveInlineBuiltinTypeDesc");
+    panic err:impossible("unreachable in resolveBuiltinTypeDesc");
 }

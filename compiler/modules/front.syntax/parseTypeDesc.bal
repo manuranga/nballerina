@@ -67,9 +67,8 @@ function parsePostfixTypeDesc(Tokenizer tok) returns TypeDesc|err:Syntax {
         }
         else if tok.current() == "[" {
             SimpleConstExpr?[] dimensions = [];
-            Position? endPos = ();
-            // JBUG #34331 can re-write this to a `while true` and make `Position endPos;`  
-            while tok.current() == "[" {
+            Position endPos;
+            while true {
                 check tok.advance();
                 if tok.current() == "]" {
                     dimensions.push(());
@@ -78,8 +77,11 @@ function parsePostfixTypeDesc(Tokenizer tok) returns TypeDesc|err:Syntax {
                     dimensions.push(check parseArrayLengthExpr(tok));
                 }
                 endPos = check tok.expectEnd("]");
+                if tok.current() != "[" {
+                    break;
+                }
             }
-            ArrayTypeDesc array = { startPos, endPos: <Position>endPos, member: td , dimensions };
+            ArrayTypeDesc array = { startPos, endPos, member: td , dimensions };
             td = array;
         }
         else {

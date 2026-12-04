@@ -250,9 +250,7 @@ function unicodeEscapeValue(string fragment) returns string|error {
 }
 
 function scanLines(string[] lines) returns readonly & ScannedLine[] {
-    ScannedLine[] result = from var l in lines select scanLine(l);
-    //JBUG #33355 shouldn't clone, query syntax should produce readonly arrays
-    return result.cloneReadOnly();
+    return from var l in lines select scanLine(l);
 }
 
 function scanLine(string line) returns ScannedLine {

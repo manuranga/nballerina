@@ -528,11 +528,9 @@ function syntaxNodeFromMappingTypeDesc(MappingTypeDesc typeDesc) returns NonTerm
     TypeDesc|INCLUSIVE_RECORD_TYPE_DESC? rest = typeDesc.rest;
     FieldDesc[]? fieldDescs = typeDesc.fields;
     if fieldDescs != () {
-        SubSyntaxNode[] fields = from FieldDesc f in fieldDescs select syntaxNodeFromFieldDesc(f);
         return nonTerminalSyntaxNode(typeDesc, { token: "record", pos: typeDesc.startPos },
                                          rest == INCLUSIVE_RECORD_TYPE_DESC ? { token: "{" } : { token: "{|" },
-                                         // JBUG: can't use query expression directly
-                                         fields,
+                                         from FieldDesc f in fieldDescs select syntaxNodeFromFieldDesc(f),
                                          (rest is TypeDesc) ? [syntaxNodeFromTypeDesc(rest), { token: "..." }, { token: ";" }] : (),
                                          rest == INCLUSIVE_RECORD_TYPE_DESC ? { token: "}" } : { token: "|}" });
     }

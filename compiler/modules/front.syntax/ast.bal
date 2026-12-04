@@ -244,8 +244,7 @@ public type UnaryExpr record {|
 
 public type SimpleConstNegateExpr record {|
     *UnaryExpr;
-    // JBUG #33369 should be able to do `"-" op = "-";`
-    NegateOp op = "-";
+    "-" op = "-";
     NumericLiteralExpr|LiteralExpr operand;
 |};
 
@@ -288,23 +287,14 @@ public type ExplicitAnonymousFunctionExpr record {|
 public type CheckingKeyword "check"|"checkpanic";
 
 public type CheckingExpr record {|
-    // JBUG #32617 can't include PositionFields
-    // *PositionFields
-    Position startPos;
-    Position endPos;
+    *PositionFields;
     Position kwPos;
     CheckingKeyword checkingKeyword;
     Expr operand;
 |};
 
 public type CheckingCallExpr record {|
-    // JBUG #32617 can't include CheckingExpr
-    // *CheckingExpr;
-    // *PositionFields
-    Position startPos;
-    Position endPos;
-    Position kwPos;
-    CheckingKeyword checkingKeyword;
+    *CheckingExpr;
     CallExpr operand;
 |};
 
@@ -335,12 +325,9 @@ public type MemberAccessExpr record {|
     Expr index;
 |};
 
-// JBUG #32617 gets a bad, sad if this uses *MemberAccessExpr and overrides container
 public type MemberAccessLExpr record {|
-    *PositionFields;
-    Position opPos;
+    *MemberAccessExpr;
     LExpr container;
-    Expr index;
 |};
 
 public type FieldAccessExpr record {|

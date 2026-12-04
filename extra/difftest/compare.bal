@@ -6,19 +6,24 @@ type Outcomes readonly & record {|
     Outcome nutcracker;
 |};
 
-// Only "agree" is not a finding.
-type Category "agree"|"nballerina crash"|"nballerina differs"|"unimplemented in subset"
+// Only "agree" and "rejected" are not findings.
+type Category "agree"|"rejected"|"nballerina crash"|"nballerina differs"|"unimplemented in subset"
     |"jballerina differs"|"nutcracker differs"|"all differ"|"error kind differs";
 
 final readonly & Category[] categories = [
-    "agree", "nballerina crash", "nballerina differs", "unimplemented in subset",
+    "agree", "rejected", "nballerina crash", "nballerina differs", "unimplemented in subset",
     "jballerina differs", "nutcracker differs", "all differ", "error kind differs"
 ];
 
-function category(Outcomes o) returns Category {
+// A program outside the subset may be rejected by nBallerina with a syntax or unimplemented error;
+// otherwise it must behave as the spec says, as a program in the subset must.
+function category(Outcomes o, boolean inSubset) returns Category {
     var { nballerina: nb, jballerina: jb, nutcracker: nc } = o;
     if nb.kind == "crash" {
         return "nballerina crash";
+    }
+    if !inSubset && (nb.kind == "syntax" || nb.kind == "unimplemented") {
+        return "rejected";
     }
     boolean nbjb = same(nb, jb);
     boolean nbnc = same(nb, nc);

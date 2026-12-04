@@ -10,9 +10,10 @@ const RUN_SCRIPT = "./run.sh";
 // Shrinks a program by deleting runs of lines while its signature stays the same, as in delta debugging;
 // writes the result to dir/shrunk.bal.
 function shrink(string file, string dir) returns error? {
+    boolean inSubset = !file.endsWith(OUT_SUFFIX + ".bal");
     string[] lines = re `\n`.split(check io:fileReadString(file));
-    Signature sig = check signature(dir, lines);
-    if sig[0] == "agree" {
+    Signature sig = check signature(dir, lines, inSubset);
+    if sig[0] is "agree"|"rejected" {
         return error(string `${file} is not a finding: ${sig[0]}`);
     }
     io:println(string `${sig.toString()}: ${lines.length()} lines`);
@@ -22,7 +23,7 @@ function shrink(string file, string dir) returns error? {
         int i = 0;
         while i < lines.length() {
             string[] candidate = [...lines.slice(0, i), ...lines.slice(int:min(i + size, lines.length()))];
-            if check signature(dir, candidate) == sig {
+            if check signature(dir, candidate, inSubset) == sig {
                 lines = candidate;
                 removed = true;
                 io:println(string `${lines.length()} lines`);
@@ -40,7 +41,7 @@ function shrink(string file, string dir) returns error? {
     io:print(shrunk);
 }
 
-function signature(string dir, string[] lines) returns Signature|error {
+function signature(string dir, string[] lines, boolean inSubset) returns Signature|error {
     string file = dir + "/candidate.bal";
     check io:fileWriteString(file, "\n".'join(...lines) + "\n");
     os:Process[] processes = [];
@@ -51,5 +52,5 @@ function signature(string dir, string[] lines) returns Signature|error {
         _ = check p.waitForExit();
     }
     Outcomes o = check readOutcomes(dir);
-    return [category(o), o.nballerina.kind, o.jballerina.kind, o.nutcracker.kind];
+    return [category(o, inSubset), o.nballerina.kind, o.jballerina.kind, o.nutcracker.kind];
 }

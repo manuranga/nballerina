@@ -40,18 +40,20 @@ function testCategory() {
     Outcome p = { kind: "panic", stdout: "a\n", reason: "x" };
     Outcome syntax = { kind: "syntax" };
     Outcome unimplemented = { kind: "unimplemented" };
-    [Outcome, Outcome, Outcome, Category][] cases = [
-        [a, a, a, "agree"],
-        [p, { kind: "panic", stdout: "a\n", reason: "y" }, p, "agree"],
-        [b, a, a, "nballerina differs"],
-        [unimplemented, a, a, "unimplemented in subset"],
-        [{ kind: "crash" }, a, a, "nballerina crash"],
-        [a, b, a, "jballerina differs"],
-        [a, a, p, "nutcracker differs"],
-        [a, b, p, "all differ"],
-        [syntax, { kind: "semantic" }, syntax, "error kind differs"]
+    [Outcome, Outcome, Outcome, boolean, Category][] cases = [
+        [a, a, a, true, "agree"],
+        [p, { kind: "panic", stdout: "a\n", reason: "y" }, p, true, "agree"],
+        [b, a, a, true, "nballerina differs"],
+        [unimplemented, a, a, true, "unimplemented in subset"],
+        [unimplemented, a, a, false, "rejected"],
+        [syntax, a, b, false, "rejected"],
+        [{ kind: "crash" }, a, a, true, "nballerina crash"],
+        [a, b, a, true, "jballerina differs"],
+        [a, a, p, true, "nutcracker differs"],
+        [a, b, p, true, "all differ"],
+        [syntax, { kind: "semantic" }, syntax, true, "error kind differs"]
     ];
-    foreach var [nballerina, jballerina, nutcracker, expected] in cases {
-        test:assertEquals(category({ nballerina, jballerina, nutcracker }), expected);
+    foreach var [nballerina, jballerina, nutcracker, inSubset, expected] in cases {
+        test:assertEquals(category({ nballerina, jballerina, nutcracker }, inSubset), expected);
     }
 }

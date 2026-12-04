@@ -35,6 +35,8 @@ When the tagged pointer is immediate, then the P bits and the XYZ bits are both 
 
 Tagged pointers are represented by an LLVM i64* in address space 1.
 
+The encodings are proved sound in [runtime/proofs](../runtime/proofs/README.md).
+
 ### Nil
 
 Nil is always immediate and is represented by a tagged pointer that is all bits zero. (The tag for nil is 0.)

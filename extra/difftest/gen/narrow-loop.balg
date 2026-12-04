@@ -1,0 +1,45 @@
+// A variable is narrowed by a condition in a loop, and a match clause in the if block breaks, continues or assigns.
+// The variable is used after the if block and after the loop. Conversions to float show under sanitizers
+// if they happen on a path where the type test failed.
+// loop: foreach int i in 0 ..< 3 { k = i;
+// loop: while k < 3 { k += 1;
+// cond: v is float
+// cond: v !is float
+// cond: !(v !is float)
+// cond: v is float && b
+// cond: v is float || b
+// cond: v is int || v is float
+// act: b = !b;
+// act: continue;
+// act: break;
+// act: v = 7;
+// act: v = 2.5; continue;
+// act: v = "s"; break;
+// use?: if v is float { acc += v; }
+function case${n}() {
+    io:println(f${n}(1.5, true), " ", f${n}(1.5, false), " ", f${n}("a", true), " ", f${n}("a", false), " ", f${n}(3, true), " ", f${n}(3, false));
+}
+
+function f${n}(int|float|string x, boolean b0) returns float {
+    int|float|string v = x;
+    boolean b = b0;
+    int k = 0;
+    float acc = 0.0;
+    ${loop}
+        if ${cond} {
+            match k {
+                1 => {
+                    ${act}
+                }
+            }
+        }
+        ${use}
+    }
+    if b {
+        acc += 100.0;
+    }
+    if v is float {
+        return v + acc;
+    }
+    return -1.0 - acc;
+}

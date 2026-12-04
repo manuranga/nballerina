@@ -1,0 +1,72 @@
+// An optional int is narrowed by a test for nil or for int, written several ways, joined to a boolean;
+// the block or the else block adds to it. A case fails if the result is not that of the plain type test.
+// test: v is int
+// test: v !is ()
+// test: !(v is ())
+// test: v != ()
+// test: () != v
+// test: !(v == ())
+// absent: v is ()
+// absent: v !is int
+// absent: !(v is int)
+// absent: v == ()
+// absent: () == v
+// absent: !(v != ())
+// and?: && b
+// or?: || b
+function case${n}() {
+    foreach int i in 0 ..< 6 {
+        int? v = optional${n}(i / 2);
+        boolean b = i % 2 == 1;
+        io:println(i, " ", present${n}(v, b), " ", missing${n}(v, b));
+        if present${n}(v, b) != plain${n}(v, b) || missing${n}(v, b) != plainElse${n}(v, b) {
+            io:println("@fail not the result of the plain test");
+        }
+    }
+}
+
+function optional${n}(int i) returns int? {
+    if i == 0 {
+        return ();
+    }
+    return i * 10;
+}
+
+function plain${n}(int? v, boolean b) returns int {
+    if v is int ${and} {
+        return v + 1;
+    }
+    return unused${n}(b);
+}
+
+function plainElse${n}(int? v, boolean b) returns int {
+    if v !is int ${or} {
+        return unused${n}(b);
+    }
+    else {
+        return v + 1;
+    }
+}
+
+function present${n}(int? v, boolean b) returns int {
+    if ${test} ${and} {
+        return v + 1;
+    }
+    return unused${n}(b);
+}
+
+function missing${n}(int? v, boolean b) returns int {
+    if ${absent} ${or} {
+        return unused${n}(b);
+    }
+    else {
+        return v + 1;
+    }
+}
+
+function unused${n}(boolean b) returns int {
+    if b && !b {
+        return 0;
+    }
+    return -1;
+}

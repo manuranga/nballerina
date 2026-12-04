@@ -136,7 +136,7 @@ primary-type-desc :=
   | function-type-desc
   | object-type-desc
 
-builtin-type-name := "any" | "anydata" | "boolean" | "byte" | "int" | "float" | "string" | "error" | "function"
+builtin-type-name := "any" | "anydata" | "boolean" | "byte" | "int" | "decimal" | "float" | "string" | "error" | "function"
 
 nil-type-desc := nil-literal
 

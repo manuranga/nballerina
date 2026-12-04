@@ -19,7 +19,7 @@ declare i64 @_bal_list_generic_set_float(ptr addrspace(1), i64, double)
 declare i64 @_bal_list_generic_inexact_set_float(ptr addrspace(1), i64, double)
 declare i1 @_bal_false_subtype_contains(ptr, ptr addrspace(1))
 declare void @_B04rootmain()
-define void @_bal_main() {
+define ptr addrspace(1) @_bal_main() {
   call void @_B04rootmain()
-  ret void
+  ret ptr addrspace(1) null
 }

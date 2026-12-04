@@ -19,7 +19,7 @@ declare i1 @_bal_true_subtype_contains(ptr, ptr addrspace(1))
 declare i1 @_bal_int_subtype_contains(ptr, ptr addrspace(1))
 declare i1 @_bal_string_subtype_contains(ptr, ptr addrspace(1))
 declare void @_B04rootmain()
-define void @_bal_main() {
+define ptr addrspace(1) @_bal_main() {
   call void @_B04rootmain()
-  ret void
+  ret ptr addrspace(1) null
 }

@@ -60,7 +60,7 @@ define ptr addrspace(1) @.uniformFunction2(ptr %0, ptr %1, i64 %2, i1 %3, ptr %4
   %27 = getelementptr i8, ptr addrspace(1) null, i64 %26
   ret ptr addrspace(1) %27
 }
-define void @_bal_main() {
+define ptr addrspace(1) @_bal_main() {
   call void @_B04rootmain()
-  ret void
+  ret ptr addrspace(1) null
 }

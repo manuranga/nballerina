@@ -159,23 +159,23 @@ public function buildInitModule(t:Env env, ProgramModule[] modules, map<t:Functi
     llvm:Module llMod = llContext.createModule();
     llvm:Builder builder = llContext.createBuilder();
     buildInitTypes(llContext, llMod, builder, env, modules);
-    buildMain(modules[0].id, USER_MAIN_NAME, publicFuncs[USER_MAIN_NAME], llMod, builder);
+    buildMain(modules[0].id, USER_MAIN_NAME, publicFuncs[USER_MAIN_NAME], llContext, llMod, builder);
     return llMod;
 }
 
-function buildMain(bir:ModuleId entryModId, string userMainName, t:FunctionSignature? userMainSig, llvm:Module llMod, llvm:Builder builder) {
-    llvm:FunctionType ty = { returnType: "void", paramTypes: [] };
+// The generated `_bal_main` returns the error returned by the user's `main`, or nil.
+function buildMain(bir:ModuleId entryModId, string userMainName, t:FunctionSignature? userMainSig, llvm:Context llContext, llvm:Module llMod, llvm:Builder builder) {
+    llvm:FunctionType ty = { returnType: LLVM_TAGGED_PTR, paramTypes: [] };
     llvm:FunctionDefn func = llMod.addFunctionDefn("_bal_main", ty);
     builder.positionAtEnd(func.appendBasicBlock());
-
+    llvm:Value? result = ();
     if userMainSig != () {
         string userMainMangledName = mangleInternalSymbol(entryModId, { identifier: userMainName, isPublic: true });
         llvm:FunctionType userMainTy = buildFunctionSignature(userMainSig);
         llvm:FunctionDecl userMainDecl = llMod.addFunctionDecl(userMainMangledName, userMainTy);
-        _ = builder.call(userMainDecl, []);
+        result = builder.call(userMainDecl, []);
     }
-
-    builder.ret();
+    builder.ret(result ?: llContext.constNull(LLVM_TAGGED_PTR));
 }
 
 function buildInitTypes(llvm:Context llContext, llvm:Module llMod, llvm:Builder builder, t:Env env, ProgramModule[] modules) {

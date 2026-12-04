@@ -19,7 +19,7 @@ declare i64 @_bal_list_int_array_get_int(ptr addrspace(1), i64)
 declare i64 @_bal_list_int_array_set_int(ptr addrspace(1), i64, i64)
 declare i64 @_bal_list_int_array_set_float(ptr addrspace(1), i64, double)
 declare void @_B04rootmain()
-define void @_bal_main() {
+define ptr addrspace(1) @_bal_main() {
   call void @_B04rootmain()
-  ret void
+  ret ptr addrspace(1) null
 }

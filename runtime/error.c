@@ -141,6 +141,12 @@ static int storePCCB(void *data, PC pc) {
     return SUCCESS;
 }
 
+void _bal_error_message_print(ErrorPtr ep, FILE *fp) {
+    TaggedPtr msg = ep->message;
+    StringLength len = taggedStringLength(msg);
+    fwrite(taggedStringBytes(&msg), 1, len.nBytes, fp);
+}
+
 void _bal_error_backtrace_print(ErrorPtr ep, uint32_t start, FILE *fp) {
     uint32_t nPCs = ep->nPCs;
     BacktraceError err = { ep->backtraceErrorCode, ep->backtraceErrorMessage, fp };

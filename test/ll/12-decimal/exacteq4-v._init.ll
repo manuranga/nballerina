@@ -1,3 +1,3 @@
-define void @_bal_main() {
-  ret void
+define ptr addrspace(1) @_bal_main() {
+  ret ptr addrspace(1) null
 }

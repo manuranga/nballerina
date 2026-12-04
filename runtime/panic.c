@@ -74,11 +74,7 @@ NORETURN COLD void _bal_panic_internal(PanicCode code) {
 NORETURN COLD void _bal_panic(TaggedPtr error) {
     fputs("panic: ", stderr);
     ErrorPtr ep = taggedToPtr(error);
-    TaggedPtr msg = ep->message;
-    StringLength len = taggedStringLength(msg);
-    int64_t nBytes = len.nBytes;
-    char *bytes = taggedStringBytes(&msg);            
-    fwrite(bytes, 1, nBytes, stderr);
+    _bal_error_message_print(ep, stderr);
     putc('\n', stderr);
     fflush(stderr);
     _bal_error_backtrace_print(ep, BACKTRACE_START_INDEX, stderr);

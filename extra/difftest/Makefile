@@ -18,7 +18,7 @@ SUITE_PATTERN=[0-9][0-9]-*/*-[vp].bal
 SINGLE_MODULE=$(foreach f,$(1),$(if $(wildcard $(basename $(f)).modules),,$(f)))
 IMPLS=nballerina jballerina nutcracker
 export JAVA CLANG LLVM_LINK JBALLERINA NUTCRACKER TIMEOUT NBALLERINA_JAR RUNTIME
-TARGETS=all clean test baseline report
+TARGETS=all clean test baseline shrink report
 
 all: $(DIFFTEST_JAR)
 
@@ -31,6 +31,11 @@ clean:
 # Runs the valid and panic tests of the compiler
 baseline:
 	$(MAKE) SRC_DIR=$(SUITE) PATTERN='$(SUITE_PATTERN)' RESULT_DIR=$(BUILD_DIR)/baseline report
+
+# Shrinks the program in FILE, e.g. make shrink FILE=../../compiler/testSuite/01-int/add3-v.bal
+shrink: $(DIFFTEST_JAR) $(NBALLERINA_DEPS)
+	mkdir -p $(BUILD_DIR)/shrink/$(basename $(notdir $(FILE)))
+	$(DIFFTEST) shrink $(FILE) $(BUILD_DIR)/shrink/$(basename $(notdir $(FILE)))
 
 # Runs each program matching PATTERN in SRC_DIR on each implementation, and reports the findings
 PROGRAMS=$(patsubst $(SRC_DIR)/%.bal,%,$(call SINGLE_MODULE,$(wildcard $(SRC_DIR)/$(PATTERN))))

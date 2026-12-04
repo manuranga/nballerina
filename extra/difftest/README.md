@@ -47,5 +47,6 @@ and set `NUTCRACKER` to the path of the `bal` it built.
 Then, in this directory:
 
 * `make baseline` runs the valid and panic tests in `compiler/testSuite`, except those that import modules of their own, and writes the report to `build/difftest/baseline.txt`;
+* `make shrink FILE=...` shrinks a program to one with the same category and outcome kinds, by deleting runs of lines, and writes it to `build/difftest/shrink`.
 
 Use `make -j` to run programs in parallel. Results are kept, so a rerun only runs what changed; nBallerina's results are redone when the compiler or runtime changes. `JBALLERINA` is the `bal` command of jBallerina, by default `bal`.

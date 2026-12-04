@@ -1,12 +1,15 @@
 import ballerina/file;
 import ballerina/io;
 
-const USAGE = "usage: difftest compare DIR";
+const USAGE = "usage: difftest compare DIR | shrink FILE DIR";
 
 public function main(string command, string... args) returns error? {
     match [command, args.length()] {
         ["compare", 1] => {
             check compareResults(args[0]);
+        }
+        ["shrink", 2] => {
+            check shrink(args[0], args[1]);
         }
         _ => {
             return error(USAGE);

@@ -195,7 +195,8 @@ class Tokenizer {
                     return;
                 }
                 FRAG_INVALID => {
-                    // XXX position not right within string
+                    self.tokenStartCodePointIndex = self.codePointIndex;
+                    _ = self.getFragment();
                     return self.err("invalid token");
                 }
                 FRAG_WHITESPACE => {

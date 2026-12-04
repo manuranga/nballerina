@@ -608,7 +608,7 @@ function subtypeGenMap(PropositionGenContext cx, PropositionPath path) returns S
 function subtypeGenMapUnion(PropositionGenContext cx, PropositionPath path) returns SubtypeProposition {
     SubtypeProposition p1 = generateSubtypeProposition(cx, propositionBranch(path));
     SubtypeProposition p2 = generateSubtypeProposition(cx, propositionBranch(path));
-    int left = cx.types.union(cx.types.mapping(rest = p2.left), cx.types.mapping(rest = p2.left));
+    int left = cx.types.union(cx.types.mapping(rest = p1.left), cx.types.mapping(rest = p2.left));
     int right = cx.types.mapping(rest = cx.types.union(p1.right, p2.right));
     return { left, right };
 }

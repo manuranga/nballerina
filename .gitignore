@@ -57,3 +57,6 @@ heap-dump.hprof
 
 # nballerina is to use the latest versions of dependencies at this stage
 compiler/Dependencies.toml
+
+# Ballerina dependencies of the grammar tool
+extra/grammar/Dependencies.toml

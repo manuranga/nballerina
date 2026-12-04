@@ -1,0 +1,194 @@
+// A grammar is turned into BNF for recognition and generation.
+// Each nonterminal is either lexical, matched against the characters of a token,
+// or syntactic, matched against tokens; a reference from a syntactic production to a
+// lexical nonterminal is a TokenClass.
+
+type Bnf record {|
+    map<Symbol[][]> rules = {};
+    // A nonterminal maps to the nonterminal that it must not match (from `but not`)
+    map<string> exceptions = {};
+    map<true> lexical;
+    map<true> nullable = {};
+    map<true> reserved;
+    int freshCount = 0;
+|};
+
+type Symbol string|Scan;
+
+type Scan Terminal|CharSet|TokenClass;
+
+const CHAR_SET = "charSet";
+const TOKEN_CLASS = "tokenClass";
+
+type CharSet readonly & record {|
+    CHAR_SET kind = CHAR_SET;
+    Range[] ranges;
+    boolean negated = false;
+|};
+
+type Range readonly & [int, int];
+
+type TokenClass readonly & record {|
+    TOKEN_CLASS kind = TOKEN_CLASS;
+    string name;
+|};
+
+function bnf(map<Rhs> defs) returns Bnf|error {
+    Bnf b = { lexical: lexicalNames(defs), reserved: reservedKeywords(defs) };
+    foreach var [name, rhs] in defs.entries() {
+        check addRules(b, defs, name, rhs);
+    }
+    b.nullable = nullableNames(b.rules);
+    return b;
+}
+
+function addRules(Bnf b, map<Rhs> defs, string name, Rhs rhs) returns error? {
+    if rhs is Difference {
+        string except = freshName(b, name);
+        check addRules(b, defs, except, rhs.except);
+        b.exceptions[name] = except;
+        return addRules(b, defs, name, rhs.body);
+    }
+    Rhs[] alternatives = rhs is Choice ? rhs.alternatives : [rhs];
+    Symbol[][] rules = [];
+    foreach Rhs a in alternatives {
+        rules.push(check symbols(b, defs, name, a));
+    }
+    b.rules[name] = rules;
+}
+
+function symbols(Bnf b, map<Rhs> defs, string name, Rhs rhs) returns Symbol[]|error {
+    if rhs is Seq {
+        Symbol[] syms = [];
+        foreach Rhs m in rhs.members {
+            syms.push(check symbol(b, defs, name, m));
+        }
+        return syms;
+    }
+    return [check symbol(b, defs, name, rhs)];
+}
+
+function symbol(Bnf b, map<Rhs> defs, string name, Rhs rhs) returns Symbol|error {
+    if rhs is Terminal {
+        return rhs;
+    }
+    if rhs is CharRange {
+        return <CharSet>{ ranges: [[rhs.min, rhs.max]] };
+    }
+    if rhs is Complement {
+        return <CharSet>{ ranges: (check charRanges(defs, rhs.body)).cloneReadOnly(), negated: true };
+    }
+    if rhs is Ref {
+        return b.lexical.hasKey(rhs.name) && !b.lexical.hasKey(name) ? <TokenClass>{ name: rhs.name } : rhs.name;
+    }
+    if rhs is Difference {
+        return error(string `${"but not"} must be at the top level of ${name}`);
+    }
+    string fresh = freshName(b, name);
+    if rhs is Option {
+        check addRules(b, defs, fresh, rhs.body);
+        b.rules.get(fresh).push([]);
+    }
+    else if rhs is Repeat {
+        Symbol[] body = check symbols(b, defs, fresh, rhs.body);
+        // Left recursion, since right recursion takes quadratic time in Earley
+        b.rules[fresh] = [rhs.min == 0 ? [] : body, [fresh, ...body]];
+    }
+    else {
+        check addRules(b, defs, fresh, rhs);
+    }
+    return fresh;
+}
+
+// A fresh name keeps the name of its production before the `#`.
+function freshName(Bnf b, string name) returns string {
+    b.freshCount += 1;
+    string base = productionName(name);
+    if b.lexical.hasKey(base) {
+        b.lexical[base + "#" + b.freshCount.toString()] = true;
+    }
+    return base + "#" + b.freshCount.toString();
+}
+
+function productionName(string name) returns string {
+    int? i = name.indexOf("#");
+    return i == () ? name : name.substring(0, i);
+}
+
+function charRanges(map<Rhs> defs, Rhs rhs) returns Range[]|error {
+    if rhs is Terminal && rhs.text.length() == 1 {
+        int c = rhs.text.toCodePointInts()[0];
+        return [[c, c]];
+    }
+    if rhs is CharRange {
+        return [[rhs.min, rhs.max]];
+    }
+    if rhs is Choice {
+        Range[] ranges = [];
+        foreach Rhs a in rhs.alternatives {
+            ranges.push(...check charRanges(defs, a));
+        }
+        return ranges;
+    }
+    if rhs is Ref && defs.hasKey(rhs.name) {
+        return charRanges(defs, defs.get(rhs.name));
+    }
+    return error("operand of ^ must be a character set");
+}
+
+// Upper-case nonterminals are lexical, as are lower-case ones defined only by lexical ones and characters.
+function lexicalNames(map<Rhs> defs) returns map<true> {
+    map<true> names = {};
+    foreach var [name, rhs] in defs.entries() {
+        Rhs[] terms = subterms(rhs);
+        boolean lexical = isUpperCase(name);
+        if !lexical && !terms.some(t => t is Ref && !isUpperCase(t.name)) {
+            lexical = terms.some(t => t is Ref|CharRange|Complement);
+        }
+        if lexical {
+            names[name] = true;
+        }
+    }
+    return names;
+}
+
+// Reserved keywords are the words used as terminals in syntactic productions, and never as NR.
+// (The spec has `"join"NR`, but also `"join"` in special-method-name.)
+function reservedKeywords(map<Rhs> defs) returns map<true> {
+    map<true> lexical = lexicalNames(defs);
+    map<boolean> words = {};
+    foreach var [name, rhs] in defs.entries() {
+        if !lexical.hasKey(name) {
+            foreach Rhs t in subterms(rhs) {
+                if t is Terminal && isWord(t.text) {
+                    words[t.text] = (words[t.text] ?: true) && !t.nr;
+                }
+            }
+        }
+    }
+    return map from var [word, reserved] in words.entries() where reserved select [word, true];
+}
+
+function nullableNames(map<Symbol[][]> rules) returns map<true> {
+    map<true> nullable = {};
+    boolean changed = true;
+    while changed {
+        changed = false;
+        foreach var [name, alternatives] in rules.entries() {
+            if !nullable.hasKey(name) && alternatives.some(a => a.every(s => s is string && nullable.hasKey(s))) {
+                nullable[name] = true;
+                changed = true;
+            }
+        }
+    }
+    return nullable;
+}
+
+function isUpperCase(string name) returns boolean {
+    int c = name.toCodePointInts()[0];
+    return c >= 0x41 && c <= 0x5A;
+}
+
+function isWord(string s) returns boolean {
+    return s.toCodePointInts().every(c => isAsciiLetter(c) || c == 0x5F);
+}

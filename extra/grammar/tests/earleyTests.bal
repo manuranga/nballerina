@@ -1,0 +1,40 @@
+import ballerina/io;
+import ballerina/test;
+
+@test:Config {}
+function testSpecSentences() returns error? {
+    Bnf b = check bnf(definitions(check parseGrammar(check io:fileReadString("spec-2024R1.txt"))));
+    [string, string, boolean][] cases = [
+        ["module-part", "function main() { int x = 1; }", true],
+        ["module-part", "function main() { int x = 1 }", false],
+        ["expression", "a + b * c", true],
+        ["expression", "x >> 2 >>> 3", true],
+        ["expression", "x > > 2", false],
+        ["type-descriptor", "map<map<int>>", true],
+        ["type-descriptor", "int[][]", true],
+        ["type-descriptor", "int|string[]?", true],
+        ["statement", "x >>= 1;", true],
+        ["statement", "x > >= 1;", false],
+        ["expression", "1.5e10", true],
+        ["expression", "0x1p3", true],
+        ["expression", "\"a\\tb\"", true],
+        ["expression", "int:MAX_VALUE", true],
+        ["expression", "'int", true],
+        ["expression", "int", false],
+        ["identifier", "foo", true],
+        ["floating-point-literal", "0x1.8p1", true],
+        ["floating-point-literal", "1.", false]
+    ];
+    foreach var [root, src, expected] in cases {
+        Token[] tokens = b.lexical.hasKey(root) ? charTokens(src) : sourceTokens(src);
+        test:assertEquals(recognizes(b, root, tokens), expected, src);
+    }
+}
+
+@test:Config {}
+function testReservedKeywords() returns error? {
+    Bnf b = check bnf(definitions(check parseGrammar(string `s := "a" | "b" "c"NR | "c" | d
+d := "e"NR | identifier
+identifier := "A" .. "z"+`)));
+    test:assertEquals(b.reserved, { a: true, b: true });
+}

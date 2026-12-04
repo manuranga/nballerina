@@ -1,0 +1,101 @@
+import ballerina/io;
+
+const USAGE = "usage: grammar spec SPEC.html | lint GRAMMAR | check SUBSET SUPERSET, where a GRAMMAR is files separated by `:`, each overriding the ones before";
+
+public function main(string command, string... args) returns error? {
+    match [command, args.length()] {
+        ["spec", 1] => {
+            io:print(check specGrammar(check io:fileReadString(args[0])));
+        }
+        ["lint", 1] => {
+            check lintGrammar(args[0]);
+        }
+        ["check", 2] => {
+            check checkInclusion(args[0], args[1]);
+        }
+        _ => {
+            return error(USAGE);
+        }
+    }
+}
+
+function lintGrammar(string paths) returns error? {
+    Layer[] layers = check readGrammar(paths);
+    Layer top = layers.pop();
+    map<Rhs> base = layersDefinitions(layers);
+    Diagnostic[] diags = lint(top.prods, base);
+    foreach Diagnostic d in diags {
+        io:println(string `${top.path}:${d.line}: ${d.message}`);
+    }
+    string[] names = inherited(top.prods, base);
+    if names.length() > 0 {
+        io:println(string `${top.path}: inherited: ${" ".'join(...names)}`);
+    }
+    if diags.length() > 0 {
+        return error(string `${diags.length()} lint errors`);
+    }
+}
+
+const MAX_REPORTED = 3;
+
+function checkInclusion(string subsetPaths, string supersetPaths) returns error? {
+    Layer[] subset = check readGrammar(subsetPaths);
+    map<Rhs> supersetDefs = layersDefinitions(check readGrammar(supersetPaths));
+    map<true> names = {};
+    foreach Production p in subset[subset.length() - 1].prods {
+        if supersetDefs.hasKey(p.name) {
+            names[p.name] = true;
+        }
+    }
+    Inclusion result = inclusion(check bnf(layersDefinitions(subset)), check bnf(supersetDefs), names.keys());
+    map<int> counts = {};
+    foreach Counterexample c in result.counterexamples {
+        int count = counts[c.name] ?: 0;
+        counts[c.name] = count + 1;
+        if count < MAX_REPORTED {
+            var { production, alt, text } = c.sentence;
+            io:println(string `${c.name}: ${production} alternative ${alt + 1}: ${text}`);
+        }
+    }
+    foreach var [name, count] in counts.entries() {
+        if count > MAX_REPORTED {
+            io:println(string `${name}: ${count - MAX_REPORTED} more counterexamples`);
+        }
+    }
+    int n = result.counterexamples.length();
+    io:println(string `${names.length()} nonterminals, ${result.sentences} sentences, ${n} counterexamples`);
+    // Other nonterminals can differ, as when a subset restructures a production
+    string root = subset[subset.length() - 1].prods[0].name;
+    if counts.hasKey(root) {
+        return error(string `${root} of ${subsetPaths} is not included in ${supersetPaths}`);
+    }
+}
+
+type Layer record {|
+    string path;
+    Production[] prods;
+|};
+
+function readGrammar(string paths) returns Layer[]|error {
+    Layer[] layers = [];
+    foreach string path in re `:`.split(paths) {
+        string text = check io:fileReadString(path);
+        Production[]|SyntaxError prods = parseGrammar(path.endsWith(".md") ? markdownGrammar(text) : text);
+        if prods is SyntaxError {
+            return error(string `${path}:${prods.detail().line}: ${prods.message()}`);
+        }
+        if prods.length() == 0 {
+            return error(string `${path}: no productions`);
+        }
+        layers.push({ path, prods });
+    }
+    return layers;
+}
+
+function layersDefinitions(Layer[] layers) returns map<Rhs> {
+    map<Rhs> defs = {};
+    foreach Layer layer in layers {
+        defs = definitions(layer.prods, defs);
+    }
+    return defs;
+}

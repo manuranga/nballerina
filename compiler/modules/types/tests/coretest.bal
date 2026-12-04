@@ -404,3 +404,22 @@ function assertXmlPrimitive(SemType xmlType) {
     test:assertEquals(properSubtype.sequence, false);
     test:assertNotEquals(properSubtype.primitives, 0);
 }
+
+@test:Config{}
+function testSharedBdd() {
+    Env env = new;
+    Context cx = typeContext(env);
+    SemType t = sharedBddType(env, 30);
+    test:assertFalse(isEmpty(cx, t));
+    test:assertTrue(isSubtype(cx, tupleTypeWrapped(env, t), tupleTypeWrapped(env, LIST)));
+}
+
+// Returns ([0|2]|[0|3]) & ([0|4]|[0|5]) & ... with n conjuncts.
+// Its Bdd has 2^n paths, but only 2n nodes, since each node shares its children.
+function sharedBddType(Env env, int n) returns SemType {
+    SemType[] alternatives = from int i in 1 ... n
+        select union(tupleTypeWrapped(env, union(intConst(0), intConst(2 * i))),
+                     tupleTypeWrapped(env, union(intConst(0), intConst(2 * i + 1))));
+    // Intersect starting from the last atoms, so that each step adds the nodes at the root
+    return alternatives.reverse().reduce(intersect, LIST);
+}

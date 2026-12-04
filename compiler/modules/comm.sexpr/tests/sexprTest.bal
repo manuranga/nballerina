@@ -5,7 +5,7 @@ enum TestKind {
     LOSSY
 }
 
-final map<[TestKind, string, Data[]]> testCases = { // JBUG: doesn't run if type is readonly
+final readonly & map<[TestKind, string, Data[]]> testCases = {
     "empty"              : [CANON, "", []],
     "singleton"          : [CANON, "()", [[]]],
     "strings"            : [CANON, string`("hello" "world")`, [[{ s: "hello" },{ s: "world" }]]],

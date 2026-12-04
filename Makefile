@@ -1,5 +1,5 @@
 BAL?=bal
-LLVM_SUFFIX?=-16
+LLVM_SUFFIX?=
 CLANG?=clang$(LLVM_SUFFIX)
 CFLAGS=-O2
 JAVA?=$(shell test/findJava.sh)

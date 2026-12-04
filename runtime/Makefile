@@ -1,4 +1,4 @@
-LLVM_SUFFIX?=-16
+LLVM_SUFFIX?=
 export CLANG ?= clang$(LLVM_SUFFIX)
 LLVM_AS ?= llvm-as$(LLVM_SUFFIX)
 OPT ?= opt$(LLVM_SUFFIX)

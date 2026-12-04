@@ -87,7 +87,7 @@ function parseStmt(Tokenizer tok) returns Stmt|err:Syntax {
         "check"|"checkpanic" => {
             return parseCheckingStmt(tok, startPos);
         }
-        var td if td is SubsetBuiltinTypeName|"map"|"record" => {
+        var td if td is SubsetBuiltinTypeName|"map"|"record"|"object" => {
             return parseVarDeclStmt(tok, startPos);
         }
         "(" => {

@@ -25,6 +25,8 @@ final readonly & [string, string][] specErrata = [
     ],
     // Leading `|` in other-type-descriptor
     ["other-type-descriptor :=\n   | type-reference", "other-type-descriptor :=\n   type-reference"],
+    // A method, like a field, need not have a visibility qualifier
+    ["method-defn :=\n   metadata object-visibility-qual", "method-defn :=\n   metadata [object-visibility-qual]"],
     // Pattern_Syntax is immutable (Unicode UAX #31); these are its characters outside ASCII
     [
         "<em>character with Unicode property Pattern_Syntax=True</em>",

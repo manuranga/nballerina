@@ -499,7 +499,7 @@ object-field :=
 field-initializer := expression
 
 method-defn :=
-   metadata object-visibility-qual method-quals
+   metadata [object-visibility-qual] method-quals
    "function" method-name function-signature method-defn-body
 
 method-defn-body := function-defn-body

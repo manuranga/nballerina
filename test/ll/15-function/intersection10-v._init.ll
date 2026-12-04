@@ -58,7 +58,7 @@ define ptr addrspace(1) @.uniformFunction1(ptr %0, ptr %1, i64 %2, i1 %3, ptr %4
   %25 = call ptr addrspace(1) %24(ptr addrspace(1) %17, i64 %18, i64 %19)
   ret ptr addrspace(1) %25
 }
-define void @_bal_main() {
+define ptr addrspace(1) @_bal_main() {
   call void @_B04rootmain()
-  ret void
+  ret ptr addrspace(1) null
 }

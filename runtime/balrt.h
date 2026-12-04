@@ -515,6 +515,7 @@ extern READNONE TaggedPtr _bal_tagged_clear_exact(TaggedPtr p);
 extern READNONE UntypedPtr _bal_ptr_mask(TaggedPtr ptr, uint64_t mask);
 
 extern TaggedPtr _bal_error_construct(TaggedPtr message, int64_t lineNumber);
+extern void _bal_error_message_print(ErrorPtr ep, FILE *fp);
 extern void _bal_error_backtrace_print(ErrorPtr ep, uint32_t start, FILE *fp);
 extern void _bal_print_mangled_name(const char *mangledName, FILE *fp);
 // Returns an error value

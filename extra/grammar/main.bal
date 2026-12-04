@@ -1,6 +1,6 @@
 import ballerina/io;
 
-const USAGE = "usage: grammar spec SPEC.html | lint GRAMMAR | check SUBSET SUPERSET | classify GRAMMAR FILE..., where a GRAMMAR is files separated by `:`, each overriding the ones before";
+const USAGE = "usage: grammar spec SPEC.html | lint GRAMMAR | check SUBSET SUPERSET | classify GRAMMAR FILE... | generate SUBSET SUPERSET SEED COUNT DIR FILE..., where a GRAMMAR is files separated by `:`, each overriding the ones before";
 
 public function main(string command, string... args) returns error? {
     match [command, args.length()] {
@@ -15,6 +15,9 @@ public function main(string command, string... args) returns error? {
         }
         ["classify", var n] if n > 1 => {
             check classifyFiles(args[0], args.slice(1));
+        }
+        ["generate", var n] if n > 5 => {
+            check generate(args[0], args[1], check int:fromString(args[2]), check int:fromString(args[3]), args[4], args.slice(5));
         }
         _ => {
             return error(USAGE);

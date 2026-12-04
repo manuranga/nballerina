@@ -1,6 +1,6 @@
 import ballerina/io;
 
-const USAGE = "usage: grammar spec SPEC.html | lint GRAMMAR, where a GRAMMAR is files separated by `:`, each overriding the ones before";
+const USAGE = "usage: grammar spec SPEC.html | lint GRAMMAR | check SUBSET SUPERSET, where a GRAMMAR is files separated by `:`, each overriding the ones before";
 
 public function main(string command, string... args) returns error? {
     match [command, args.length()] {
@@ -9,6 +9,9 @@ public function main(string command, string... args) returns error? {
         }
         ["lint", 1] => {
             check lintGrammar(args[0]);
+        }
+        ["check", 2] => {
+            check checkInclusion(args[0], args[1]);
         }
         _ => {
             return error(USAGE);
@@ -30,6 +33,39 @@ function lintGrammar(string paths) returns error? {
     }
     if diags.length() > 0 {
         return error(string `${diags.length()} lint errors`);
+    }
+}
+
+const MAX_REPORTED = 3;
+
+function checkInclusion(string subsetPaths, string supersetPaths) returns error? {
+    Layer[] subset = check readGrammar(subsetPaths);
+    map<Rhs> supersetDefs = layersDefinitions(check readGrammar(supersetPaths));
+    map<true> names = {};
+    foreach Production p in subset[subset.length() - 1].prods {
+        if supersetDefs.hasKey(p.name) {
+            names[p.name] = true;
+        }
+    }
+    Inclusion result = inclusion(check bnf(layersDefinitions(subset)), check bnf(supersetDefs), names.keys());
+    map<int> counts = {};
+    foreach Counterexample c in result.counterexamples {
+        int count = counts[c.name] ?: 0;
+        counts[c.name] = count + 1;
+        if count < MAX_REPORTED {
+            var { production, alt, text } = c.sentence;
+            io:println(string `${c.name}: ${production} alternative ${alt + 1}: ${text}`);
+        }
+    }
+    foreach var [name, count] in counts.entries() {
+        if count > MAX_REPORTED {
+            io:println(string `${name}: ${count - MAX_REPORTED} more counterexamples`);
+        }
+    }
+    int n = result.counterexamples.length();
+    io:println(string `${names.length()} nonterminals, ${result.sentences} sentences, ${n} counterexamples`);
+    if n > 0 {
+        return error(string `${subsetPaths} is not included in ${supersetPaths}`);
     }
 }
 

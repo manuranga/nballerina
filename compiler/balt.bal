@@ -76,7 +76,7 @@ function baltFailure(BaltTestCase t, CompileError? err) returns string? {
 function errorString(CompileError err) returns string {
     if err is err:Diagnostic {
         d:Diagnostic diag = err.detail();
-        return string `${diag.category} error at line ${d:locationLineColumn(diag.location)[0]}: ${diag.message}`;
+        return string `${d:errorKind(diag)} at line ${d:locationLineColumn(diag.location)[0]}: ${diag.message}`;
     }
     return err.message();
 }

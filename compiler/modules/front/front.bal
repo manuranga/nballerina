@@ -233,7 +233,7 @@ function importPartPrefixes(ScannedModule scanned, (ModuleExports|string?)[] res
         foreach var decl in importsById[i].imports {
             if resolved == () {
                 d:Message msg = `unsupported module ${moduleIdToString(moduleId)}`;
-                return err:unimplemented(msg, loc=d:location(files[decl.partIndex], decl.namePos));
+                return err:unimplemented("module", msg, loc=d:location(files[decl.partIndex], decl.namePos));
             }
             else if resolved is string {
                 return err:semantic(resolved, loc=d:location(files[decl.partIndex], decl.namePos));
@@ -255,10 +255,10 @@ function validEntryPoint(ModuleDefns mod) returns err:Diagnostic? {
         }
         check validInitReturnType(defn);
         if defn.params.length() > 0 {
-            return err:unimplemented(`parameters for ${"main"} not yet implemented`, s:defnLocation(defn));
+            return err:unimplemented("main-params", `parameters for ${"main"} not yet implemented`, s:defnLocation(defn));
         }
         if t:intersect((<t:FunctionSignature>defn.signature).returnType, t:ERROR) != t:NEVER {
-            return err:unimplemented(`returning an error from ${"main"} function is not implemented`, s:defnLocation(defn));
+            return err:unimplemented("main-error", `returning an error from ${"main"} function is not implemented`, s:defnLocation(defn));
         }
     }
 }
@@ -273,7 +273,7 @@ function validInit(ModuleDefns defns) returns err:Diagnostic? {
             return err:semantic(`${"init"} function must not have parameters`, s:defnLocation(defn));
         }
         check validInitReturnType(defn);
-        return err:unimplemented(`${"init"} function is not implemented`, s:defnLocation(defn));
+        return err:unimplemented("init-function", `${"init"} function is not implemented`, s:defnLocation(defn));
     }
 }
 

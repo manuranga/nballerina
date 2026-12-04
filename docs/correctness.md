@@ -22,6 +22,11 @@ of three kinds of error:
 2. semantic error
 3. unimplemented error
 
+An unimplemented error also has an id, such as `method-call`, that names
+what is not implemented, so that tools can count them; the diagnostic
+shows it after the kind, as in `unimplemented error[method-call]`. The
+ids are listed by `UnimplementedId` in `comm.diagnostic`.
+
 Correctness means that for every input:
 
 * if the input is a module that conforms to the subset, the compiler must compile it

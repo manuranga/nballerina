@@ -136,8 +136,8 @@ class ExprContext {
         return err:semantic(msg, loc=self.location(pos), cause=cause, defnName=self.defn.name);
     }
 
-    function unimplementedErr(d:Message msg, Position|Range pos, error? cause = ()) returns err:Unimplemented {
-        return err:unimplemented(msg, loc=self.location(pos), cause=cause, defnName=self.defn.name);
+    function unimplementedErr(d:UnimplementedId id, d:Message msg, Position|Range pos, error? cause = ()) returns err:Unimplemented {
+        return err:unimplemented(id, msg, loc=self.location(pos), cause=cause, defnName=self.defn.name);
     }
 
     private function location(Position|Range pos) returns d:Location {
@@ -633,7 +633,7 @@ function codeGenFieldAccessExpr(ExprContext cx, bir:BasicBlock nextBlock, Positi
     }
     if l is bir:Register && t:isSubtypeSimple(l.semType, t:OBJECT) {
         // SUBSET no object values
-        return cx.unimplementedErr("field access on object is not implemented", pos);
+        return cx.unimplementedErr("object-field-access", "field access on object is not implemented", pos);
     }
     return cx.semanticErr("can only apply field access to mapping", pos=pos);
 }
@@ -657,7 +657,7 @@ function codeGenMemberAccessExpr(ExprContext cx, bir:BasicBlock block1, Position
             return codeGenMappingGet(cx, nextBlock, l, fill ? "fill" : "[", r, pos);
         }
         else if t:isSubtypeSimple(l.semType, t:STRING) {
-            return cx.unimplementedErr("not implemented: member access on string", pos=pos);
+            return cx.unimplementedErr("string-member-access", "not implemented: member access on string", pos=pos);
         }
     }
     return cx.semanticErr("can only apply member access to list or mapping", pos=pos);     
@@ -1768,7 +1768,7 @@ function genImportedFunction(ExprContext cx, string prefix, string identifier, P
     else {
         Import mod = check lookupPrefix(cx.mod, cx.defn, prefix, pos);
         if mod.partial {
-            return cx.unimplementedErr(`unsupported library function ${prefix + ":" + identifier}`, cx.qNameRange(pos));
+            return cx.unimplementedErr("library-function", `unsupported library function ${prefix + ":" + identifier}`, cx.qNameRange(pos));
         }
         return cx.semanticErr("reference to non-function where function required", cx.qNameRange(pos));
     }
@@ -1779,7 +1779,7 @@ function getLangLibFunctionRef(ExprContext cx, bir:Operand target, string method
     if moduleName != () {
         t:FunctionSignature? erasedSignature = getLangLibFunction(moduleName, methodName);
         if erasedSignature == () {
-            return cx.unimplementedErr(`unrecognized lang library function ${moduleName + ":" + methodName}`, nameRange);
+            return cx.unimplementedErr("langlib-function", `unrecognized lang library function ${moduleName + ":" + methodName}`, nameRange);
         }
         else {
             bir:ExternalSymbol symbol = {
@@ -1793,7 +1793,7 @@ function getLangLibFunctionRef(ExprContext cx, bir:Operand target, string method
             return { symbol, signature, erasedSignature }; 
         }
     }
-    return cx.unimplementedErr(`cannot resolve ${methodName} to lang lib function`, nameRange);
+    return cx.unimplementedErr("method-call", `cannot resolve ${methodName} to lang lib function`, nameRange);
 }
 
 type Counter record {|

@@ -211,8 +211,8 @@ class StmtContext {
         return err:semantic(msg, loc=self.location(pos), cause=cause, defnName=self.moduleLevelDefn.name);
     }
 
-    function unimplementedErr(d:Message msg, Position|Range pos, error? cause = ()) returns err:Unimplemented {
-        return err:unimplemented(msg, loc=self.location(pos), cause=cause, defnName=self.moduleLevelDefn.name);
+    function unimplementedErr(d:UnimplementedId id, d:Message msg, Position|Range pos, error? cause = ()) returns err:Unimplemented {
+        return err:unimplemented(id, msg, loc=self.location(pos), cause=cause, defnName=self.moduleLevelDefn.name);
     }
 
     private function location(Position|Range pos) returns d:Location {
@@ -1051,7 +1051,7 @@ function codeGenAssignToMember(StmtContext cx, bir:BasicBlock startBlock, Bindin
     else {
         if lValue is s:FieldAccessLExpr && t:isSubtypeSimple(reg.semType, t:OBJECT) {
             // SUBSET no object values
-            return cx.unimplementedErr("field access on object is not implemented", lValue.opPos);
+            return cx.unimplementedErr("object-field-access", "field access on object is not implemented", lValue.opPos);
         }
         return cx.semanticErr("member access can only be applied to mapping or list", pos=lValue.opPos);
     }
@@ -1116,7 +1116,7 @@ function codeGenCompoundAssignStmt(StmtContext cx, bir:BasicBlock startBlock, Bi
             }
             else if lValue is s:FieldAccessLExpr && t:isSubtypeSimple(container.semType, t:OBJECT) {
                 // SUBSET no object values
-                return cx.unimplementedErr("field access on object is not implemented", pos);
+                return cx.unimplementedErr("object-field-access", "field access on object is not implemented", pos);
             }
         }
         return cx.semanticErr("can only apply member access in lvalue to list or mapping", pos=pos);

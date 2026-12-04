@@ -141,20 +141,20 @@ function resolveTypeDesc(ModuleSymbols mod, s:ModuleLevelDefn modDefn, int depth
 function validSubsetTypeDesc(s:ModuleLevelDefn modDefn, s:TypeDesc typeDesc, t:SemType ty) returns err:Unimplemented? {
     if typeDesc is s:BuiltinTypeDesc {
         if typeDesc.builtinTypeName !is s:SubsetBuiltinTypeName|"null" {
-            return err:unimplemented(`type ${typeDesc.builtinTypeName} is not implemented`, s:locationInDefn(modDefn, typeDesc.startPos));
+            return err:unimplemented("builtin-type", `type ${typeDesc.builtinTypeName} is not implemented`, s:locationInDefn(modDefn, typeDesc.startPos));
         }
     }
     else if typeDesc is s:MappingTypeDesc {
         foreach var { ro, opt, startPos, endPos } in typeDesc.fields ?: [] {
             if ro || opt {
-                return err:unimplemented((opt ? "optional" : "readonly") + " record field is not implemented", s:locationInDefn(modDefn, { startPos, endPos }));
+                return err:unimplemented(opt ? "optional-field" : "readonly-field", (opt ? "optional" : "readonly") + " record field is not implemented", s:locationInDefn(modDefn, { startPos, endPos }));
             }
         }
     }
     else if typeDesc is s:ErrorTypeDesc|s:XmlSequenceTypeDesc|s:TableTypeDesc
             || (typeDesc is s:UnaryTypeDesc && typeDesc.op == "!")
             || (typeDesc is s:TypeDescRef && typeDesc.prefix != () && t:isSubtypeSimple(ty, t:XML)) {
-        return err:unimplemented("unimplemented type descriptor", s:locationInDefn(modDefn, s:range(typeDesc)));
+        return err:unimplemented("type-desc", "unimplemented type descriptor", s:locationInDefn(modDefn, s:range(typeDesc)));
     }
 }
 

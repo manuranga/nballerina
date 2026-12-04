@@ -81,7 +81,11 @@ public function main(string[] filenames, *Options opts) returns error? {
             }
         }
         else if ext == TEST_EXTENSION {
-            check compileBaltFile(filename, basename, opts.outDir ?: check file:parentPath(filename), nbackOptions, opts);
+            error? err = compileBaltFile(filename, basename, opts.outDir ?: check file:parentPath(filename), nbackOptions, opts);
+            if err != () {
+                errorFileCount += 1;
+                io:println(err.message());
+            }
         }
         else if ext == () {
             return error("input filename must have a .bal or .balt extension");

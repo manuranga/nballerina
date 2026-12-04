@@ -9,7 +9,11 @@ SPEC=spec-2024R1.txt
 SUBSET=$(SPEC):$(DOCS)/subset15.md
 PREVIOUS_SUBSET=$(SPEC):$(BUILD_DIR)/subset14.txt
 VALID_TESTS=$(wildcard ../../compiler/testSuite/[0-9][0-9]-*/*-v.bal)
-TARGETS=all clean test check-spec frontier
+CONFORMANCE_TESTS=$(sort $(shell find ../../conformance/ballerina-spec/conformance/lang -name '*.balt' 2>/dev/null))
+PROFILES=$(BUILD_DIR)/conformance.profile $(BUILD_DIR)/nutcracker.profile
+UNLOCK_DIR=$(BUILD_DIR)/unlock
+NBALLERINA_JAR=../../build/compiler/bin/nballerina.jar
+TARGETS=all clean test check-spec frontier unlock unlock-results
 
 all: $(GRAMMAR_JAR)
 
@@ -28,8 +32,35 @@ check-spec: $(GRAMMAR_JAR)
 frontier: $(BUILD_DIR)/subset15.profile
 	$(GRAMMAR) frontier $(SUBSET) $(SPEC) $<
 
-$(BUILD_DIR)/subset15.profile: $(GRAMMAR_JAR) $(VALID_TESTS)
+$(BUILD_DIR)/subset15.profile: $(GRAMMAR_JAR) $(SPEC) $(VALID_TESTS)
 	$(GRAMMAR) profile $(SPEC) $(VALID_TESTS) >$@
+
+# Reports the tests that the alternatives listed in FEATURES unlock, and how nBallerina compiles them
+unlock: $(BUILD_DIR)/subset15.profile $(PROFILES) $(NBALLERINA_JAR)
+	rm -rf $(UNLOCK_DIR)
+	mkdir -p $(UNLOCK_DIR)
+	$(GRAMMAR) unlock $(SUBSET) $(SPEC) $(BUILD_DIR)/subset15.profile $(FEATURES) $(UNLOCK_DIR) $(PROFILES)
+	$(MAKE) unlock-results
+
+unlock-results: $(patsubst %.bal,%.result,$(wildcard $(UNLOCK_DIR)/*.bal))
+	@for p in $(basename $(notdir $(PROFILES))); do \
+		echo "$$p: nBallerina on the unlocked tests"; \
+		cat /dev/null $(UNLOCK_DIR)/$$p-[0-9]*.result | sort | uniq -c | sort -rn; \
+		echo "$$p: nBallerina on the tests outside the subset that use only its alternatives"; \
+		cat /dev/null $(UNLOCK_DIR)/$$p-outside-*.result | sort | uniq -c | sort -rn; \
+	done
+
+# The kind of the first error, `compiled`, or `crash`
+$(UNLOCK_DIR)/%.result: $(UNLOCK_DIR)/%.bal
+	@if $(JAVA) -jar $(NBALLERINA_JAR) --outDir $(UNLOCK_DIR) $< >/dev/null 2>$(@:.result=.err); then echo compiled; \
+	else sed -n -e 's/^[^ ]*:[0-9]*:[0-9]*: \([a-z]* error[^:]*\): .*/\1/p' -e 's/^error: .*/crash/p' $(@:.result=.err) | head -1; fi >$@
+
+$(BUILD_DIR)/conformance.profile: $(GRAMMAR_JAR) $(SPEC) $(CONFORMANCE_TESTS)
+	$(GRAMMAR) profile $(SPEC) $(CONFORMANCE_TESTS) >$@
+
+$(BUILD_DIR)/nutcracker.profile: $(GRAMMAR_JAR) $(SPEC)
+	@test -n "$(NUTCRACKER_CORPUS)" || { echo "set NUTCRACKER_CORPUS to the corpus/bal directory of Nutcracker" >&2; exit 1; }
+	$(GRAMMAR) profile $(SPEC) $(sort $(shell find $(NUTCRACKER_CORPUS) -name '*.bal')) >$@
 
 clean:
 	rm -rf $(BUILD_DIR)

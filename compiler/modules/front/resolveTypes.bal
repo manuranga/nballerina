@@ -130,10 +130,29 @@ function resolveTypeDefn(ModuleSymbols mod, s:TypeDefn defn, int depth) returns 
 }
 
 function resolveTypeDesc(ModuleSymbols mod, s:ModuleLevelDefn modDefn, int depth, s:TypeDesc typeDesc) returns t:SemType|ResolveTypeError {
+    t:SemType ty = check resolveTypeSubsetTypeDesc(mod, modDefn, depth, typeDesc);
+    if !mod.allowAllTypes {
+        check validSubsetTypeDesc(modDefn, typeDesc, ty);
+    }
+    return ty;
+}
+
+// SUBSET compilation accepts only the type descriptors in the grammar of the subset
+function validSubsetTypeDesc(s:ModuleLevelDefn modDefn, s:TypeDesc typeDesc, t:SemType ty) returns err:Unimplemented? {
     if typeDesc is s:BuiltinTypeDesc {
-        if !mod.allowAllTypes && typeDesc.builtinTypeName !is s:SubsetBuiltinTypeName|"null" {
+        if typeDesc.builtinTypeName !is s:SubsetBuiltinTypeName|"null" {
             return err:unimplemented(`type ${typeDesc.builtinTypeName} is not implemented`, s:locationInDefn(modDefn, typeDesc.startPos));
         }
+    }
+    else if typeDesc is s:ErrorTypeDesc|s:XmlSequenceTypeDesc|s:TableTypeDesc
+            || (typeDesc is s:UnaryTypeDesc && typeDesc.op == "!")
+            || (typeDesc is s:TypeDescRef && typeDesc.prefix != () && t:isSubtypeSimple(ty, t:XML)) {
+        return err:unimplemented("unimplemented type descriptor", s:locationInDefn(modDefn, s:range(typeDesc)));
+    }
+}
+
+function resolveTypeSubsetTypeDesc(ModuleSymbols mod, s:ModuleLevelDefn modDefn, int depth, s:TypeDesc typeDesc) returns t:SemType|ResolveTypeError {
+    if typeDesc is s:BuiltinTypeDesc {
         return resolveBuiltinTypeDesc(mod.tc, typeDesc);
     }
     final t:Env env = mod.tc.env;
@@ -278,9 +297,7 @@ function resolveTypeDesc(ModuleSymbols mod, s:ModuleLevelDefn modDefn, int depth
         else {
             ExportedDefn? defn = (check lookupPrefix(mod, modDefn, prefix, typeDesc.startPos)).defns[typeDesc.typeName];
             if defn is t:SemType {
-                if mod.allowAllTypes || !t:isSubtypeSimple(defn, t:XML) {
-                    return defn;
-                }
+                return defn;
             }
             else if defn is s:ResolvedConst {
                 return defn[0];
@@ -331,9 +348,6 @@ function resolveTypeDesc(ModuleSymbols mod, s:ModuleLevelDefn modDefn, int depth
         else {
             return defn.getSemType(env);
         }
-    }
-    if !mod.allowAllTypes {
-        return err:unimplemented("unimplemented type descriptor", s:locationInDefn(modDefn, s:range(typeDesc)));
     }
     if typeDesc is s:ErrorTypeDesc {
         return t:errorDetail(check resolveTypeDesc(mod, modDefn, depth, typeDesc.detail));

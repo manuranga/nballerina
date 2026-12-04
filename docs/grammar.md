@@ -40,6 +40,7 @@ A grammar can be layered on others: a nonterminal that it references but does no
 
 * a missing `|` between the alternatives of `shift-expr`;
 * a leading `|` in `other-type-descriptor`;
+* `object-visibility-qual` is required in `method-defn`; it is made optional, as in `object-field`, since a method without one has module-level visibility, and jBallerina accepts it;
 * `UnicodePatternSyntaxChar` is defined in prose; it is replaced by the characters outside ASCII with the Unicode property `Pattern_Syntax`, which is immutable.
 
 ## Tool

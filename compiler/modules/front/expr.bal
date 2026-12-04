@@ -571,31 +571,35 @@ function codeGenNilLift(ExprContext cx, t:SemType? expected, s:Expr[] operands, 
         currentBlock = block;
         newOperands.push(operand);
     }
-    bir:BasicBlock nextBlock = currentBlock;
     foreach int i in 0 ..< newOperands.length() {
         bir:Operand operand = newOperands[i];
         if operand is bir:Register && t:containsNil(operand.semType) {
-            nextBlock = cx.createBasicBlock();
-            t:SemType baseType = t:diff(operand.semType, t:NIL);
-            bir:NarrowRegister ifTrueRegister = cx.createNarrowRegister(t:NIL, operand);
-            bir:NarrowRegister ifFalseRegister = cx.createNarrowRegister(baseType, operand);
-            newOperands[i] = ifFalseRegister;
-            bir:BasicBlock ifTrueBlock = cx.createBasicBlock();
-            ifNilBlocks.push(ifTrueBlock);
-            bir:TypeCondBranchInsn branchInsn = {
-                operand,
-                semType: t:NIL,
-                ifTrue: ifTrueBlock.label,
-                ifFalse: nextBlock.label,
-                ifTrueRegister,
-                ifFalseRegister,
-                pos
-            };
-            currentBlock.insns.push(branchInsn);
+            var [nonNil, nextBlock, ifNilBlock] = codeGenNilBranch(cx, currentBlock, operand, pos);
+            newOperands[i] = nonNil;
             currentBlock = nextBlock;
+            ifNilBlocks.push(ifNilBlock);
         }
     }
-    return { operands: newOperands, nextBlock, ifNilBlocks };
+    return { operands: newOperands, nextBlock: currentBlock, ifNilBlocks };
+}
+
+// Returns the operand narrowed to non-nil, the block where it is not nil, and the block where it is nil
+function codeGenNilBranch(ExprContext cx, bir:BasicBlock block, bir:Register operand, Position pos) returns [bir:NarrowRegister, bir:BasicBlock, bir:BasicBlock] {
+    bir:BasicBlock nextBlock = cx.createBasicBlock();
+    bir:NarrowRegister ifTrueRegister = cx.createNarrowRegister(t:NIL, operand);
+    bir:NarrowRegister ifFalseRegister = cx.createNarrowRegister(t:diff(operand.semType, t:NIL), operand);
+    bir:BasicBlock ifNilBlock = cx.createBasicBlock();
+    bir:TypeCondBranchInsn branchInsn = {
+        operand,
+        semType: t:NIL,
+        ifTrue: ifNilBlock.label,
+        ifFalse: nextBlock.label,
+        ifTrueRegister,
+        ifFalseRegister,
+        pos
+    };
+    block.insns.push(branchInsn);
+    return [ifFalseRegister, nextBlock, ifNilBlock];
 }
 
 type MappingAccessType "."|"["|"fill";

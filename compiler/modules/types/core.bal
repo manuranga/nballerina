@@ -489,7 +489,8 @@ public final ComplexSemType VAL_READONLY = createComplexSemType(
     [BT_XML, XML_SUBTYPE_RO]
 ]);
 
-final SemType INNER_READONLY = union(VAL_READONLY, UNDEF);
+// JBUG this and CELL_ATOMIC_INNER_MAPPING(_RO) avoid union, which makes an illegal cyclic reference via ops and Env
+final SemType INNER_READONLY = createComplexSemType(VAL_READONLY.all | UNDEF, unpackComplexSemType(VAL_READONLY));
 
 // Need this type to workaround slalpha4 bug.
 // It has to be public to workaround another bug.
@@ -1353,8 +1354,8 @@ function cellContainingInnerVal(Env env, CellSemType t) returns CellSemType {
 final CellAtomicType CELL_ATOMIC_VAL = { ty: VAL, mut: CELL_MUT_LIMITED }; // TODO: Revisit with match patterns
 final CellAtomicType CELL_ATOMIC_INNER = { ty: INNER, mut: CELL_MUT_LIMITED };
 final CellAtomicType CELL_ATOMIC_NEVER = { ty: NEVER, mut: CELL_MUT_LIMITED };
-final CellAtomicType CELL_ATOMIC_INNER_MAPPING = { ty: union(MAPPING, UNDEF), mut: CELL_MUT_LIMITED };
-final CellAtomicType CELL_ATOMIC_INNER_MAPPING_RO = { ty: union(MAPPING_RO, UNDEF), mut: CELL_MUT_NONE };
+final CellAtomicType CELL_ATOMIC_INNER_MAPPING = { ty: MAPPING | UNDEF, mut: CELL_MUT_LIMITED };
+final CellAtomicType CELL_ATOMIC_INNER_MAPPING_RO = { ty: createComplexSemType(UNDEF, [[BT_MAPPING, BDD_SUBTYPE_RO]]), mut: CELL_MUT_NONE };
 final CellAtomicType CELL_ATOMIC_INNER_RO = { ty: INNER_READONLY, mut: CELL_MUT_NONE };
 
 final MappingAtomicType MAPPING_ATOMIC_INNER = { names: [], types: [], rest: CELL_SEMTYPE_INNER };

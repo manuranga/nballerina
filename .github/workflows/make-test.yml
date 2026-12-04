@@ -128,6 +128,33 @@ jobs:
           path: |
             test/out
 
+  proofs:
+    env:
+      Z3_VERSION: '5.4.1'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check tag.h is generated from tag.bal
+        run: |
+          cd runtime && ./gentag.sh
+          git diff --exit-code tag.h || { echo "::error::runtime/tag.h differs from tag.bal; run runtime/gentag.sh"; exit 1; }
+      - name: Cache Z3
+        id: cache-z3
+        uses: actions/cache@v6
+        with:
+          path: ~/z3-${{ env.Z3_VERSION }}-x64-glibc-2.39
+          key: z3-${{ env.Z3_VERSION }}
+      # Ubuntu's Z3 4.8 times out on some of the proofs
+      - name: Download Z3
+        if: steps.cache-z3.outputs.cache-hit != 'true'
+        run: |
+          curl -sSL -o z3.zip "https://github.com/Z3Prover/z3/releases/download/z3-$Z3_VERSION/z3-$Z3_VERSION-x64-glibc-2.39.zip"
+          unzip -q z3.zip -d $HOME
+      - name: Install Z3
+        run: echo "$HOME/z3-$Z3_VERSION-x64-glibc-2.39/bin" >> $GITHUB_PATH
+      - name: Prove the value encodings
+        run: make -C runtime/proofs test
+
   test-jni:
     env:
       JBAL_VERSION: '2201.14.2'

@@ -27,7 +27,7 @@ define void @_B04rootmain() !dbg !5 {
   %7 = alloca i8
   %8 = load ptr, ptr @_bal_stack_guard
   %9 = icmp ult ptr %7, %8
-  br i1 %9, label %55, label %10
+  br i1 %9, label %57, label %10
 10:
   %11 = call ptr addrspace(1) @_bal_mapping_construct(ptr @_Bi04root0, i64 2), !dbg !9
   %12 = call ptr addrspace(1) @_bal_float_to_tagged(double 1.5), !dbg !10
@@ -66,7 +66,7 @@ define void @_B04rootmain() !dbg !5 {
 34:
   %35 = load ptr addrspace(1), ptr %x
   store ptr addrspace(1) %35, ptr %x.2
-  ret void
+  br label %56
 36:
   %37 = load ptr addrspace(1), ptr %y
   %38 = call double @_bal_tagged_to_float(ptr addrspace(1) %37), !dbg !17
@@ -91,14 +91,18 @@ define void @_B04rootmain() !dbg !5 {
   %52 = load ptr addrspace(1), ptr %5
   call void @_Bb02ioprintln(ptr addrspace(1) %52), !dbg !20
   store ptr addrspace(1) null, ptr %6
-  br label %53
+  br label %55
 53:
   %54 = load ptr addrspace(1), ptr %y
   store ptr addrspace(1) %54, ptr %y.2
-  br label %34
+  br label %55
 55:
-  %56 = call ptr addrspace(1) @_bal_panic_construct(i64 1028), !dbg !7
-  call void @_bal_panic(ptr addrspace(1) %56), !dbg !8
+  br label %56
+56:
+  ret void
+57:
+  %58 = call ptr addrspace(1) @_bal_panic_construct(i64 1028), !dbg !7
+  call void @_bal_panic(ptr addrspace(1) %58), !dbg !8
   unreachable
 }
 !llvm.module.flags = !{!0}
@@ -119,8 +123,8 @@ define void @_B04rootmain() !dbg !5 {
 !13 = !DILocation(line: 5, column: 19, scope: !5)
 !14 = !DILocation(line: 6, column: 16, scope: !5)
 !15 = !DILocation(line: 7, column: 16, scope: !5)
-!16 = !DILocation(line: 8, column: 9, scope: !5)
-!17 = !DILocation(line: 9, column: 13, scope: !5)
+!16 = !DILocation(line: 12, column: 5, scope: !5)
+!17 = !DILocation(line: 11, column: 9, scope: !5)
 !18 = !DILocation(line: 10, column: 23, scope: !5)
 !19 = !DILocation(line: 10, column: 23, scope: !5)
 !20 = !DILocation(line: 10, column: 12, scope: !5)

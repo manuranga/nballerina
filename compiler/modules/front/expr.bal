@@ -57,18 +57,24 @@ type BindingChain record {|
     BindingChain? prev;
 |};
 
-// Linked list of incoming branches to a TypeMerger
+// Linked list of incoming branches to a TypeMergeInsn
 type TypeMergerOrigin record {|
     TypeMergerOrigin? prev;
     bir:Label label;
     BindingChain? bindings;
 |};
 
-// A partially constructed potential TypeMergeInsn
-type TypeMerger record {|
-    TypeMergerOrigin? origins = ();
-    bir:BasicBlock dest;
+// A block through which control leaves a condition
+type CondExit record {|
+    // Not yet terminated
+    bir:BasicBlock block;
+    BindingChain? bindings;
+    // The only predecessor of `block`, when `block` is empty and other blocks may branch to it
+    bir:Label? pred = ();
 |};
+
+// Exits to be joined into one block, with a potential TypeMergeInsn
+type TypeMerger CondExit[];
 
 type TypeMergerPair record {|
     TypeMerger? trueMerger = ();
@@ -77,9 +83,6 @@ type TypeMergerPair record {|
 
 // At least one TypeMerger is non-nil
 type CondExprEffect TypeMergerPair;
-
-// One and only one TypeMerger is non-nil
-type PrevTypeMergers TypeMergerPair;
 
 type BooleanExprEffect record {|
     *ExprEffect;
@@ -388,43 +391,45 @@ function booleanEffectFromCondEffect(ExprContext cx, CondExprEffect effect, Posi
     var { trueMerger, falseMerger } = effect;
     if trueMerger == () || falseMerger == () {
         var [constCond, merger] = typeMergerPairSingleton(effect);
-        return constBooleanExprEffect(cx, merger.dest, constCond, VALUE_CONST | VALUE_SINGLE_SHAPE);
+        return constBooleanExprEffect(cx, codeGenTypeMergeFromMerger(cx, merger, pos).block, constCond, VALUE_CONST | VALUE_SINGLE_SHAPE);
     }
     else {
         bir:AssignTmpRegister result = cx.createAssignTmpRegister(t:BOOLEAN, pos);
         bir:BasicBlock contBlock = cx.createBasicBlock();
-        addAssignAndBranch(cx, true, trueMerger.dest, result, contBlock.label, pos);
-        addAssignAndBranch(cx, false, falseMerger.dest, result, contBlock.label, pos);
+        addAssignAndBranch(cx, true, trueMerger, result, contBlock.label, pos);
+        addAssignAndBranch(cx, false, falseMerger, result, contBlock.label, pos);
         return { block: contBlock, result };
     }
 }
 
-function addAssignAndBranch(ExprContext cx, boolean value, bir:BasicBlock block, bir:AssignTmpRegister result, bir:Label contBlock, Position pos) {
+function addAssignAndBranch(ExprContext cx, boolean value, TypeMerger merger, bir:AssignTmpRegister result, bir:Label contBlock, Position pos) {
     bir:AssignInsn assignInsn = { operand: singletonOperand(cx, value), pos, result };
     bir:BranchInsn brInsn = { dest: contBlock, pos };
-    block.insns.push(assignInsn, brInsn);
+    foreach var exit in merger {
+        exit.block.insns.push(assignInsn, brInsn);
+    }
 }
 
-function codeGenExprForCond(ExprContext cx, bir:BasicBlock bb, s:Expr expr, PrevTypeMergers? prevs = ()) returns CodeGenError|CondExprEffect {
+function codeGenExprForCond(ExprContext cx, bir:BasicBlock bb, s:Expr expr) returns CodeGenError|CondExprEffect {
     bir:BooleanOperand operand;
     bir:BasicBlock block;
 
     match expr {
         var { expr: groupedExpr } => {
-            return codeGenExprForCond(cx, bb, groupedExpr, prevs);
+            return codeGenExprForCond(cx, bb, groupedExpr);
         }
         var { td, left, negated, kwPos: pos } => {
             t:SemType semType = check cx.resolveTypeDesc(td);
             var { result , block: nextBlock, binding } = check codeGenExpr(cx, bb, (), left);
             if binding != () {
-                return codeGenTypeTestForCond(cx, nextBlock, semType, binding, negated, pos, prevs);
+                return codeGenTypeTestForCond(cx, nextBlock, semType, binding, negated, pos);
             }
             else {
                 { result: operand, block } = check finishCodeGenTypeTest(cx, semType, result, nextBlock, negated, pos);
             }
         }
         var { opPos: pos, logicalOp: op, left, right } => {
-            return codeGenLogicalBinaryExpr(cx, bb, op, pos, left, right, prevs);
+            return codeGenLogicalBinaryExpr(cx, bb, op, pos, left, right);
         }
         var { opPos: pos, equalityOp: op, left, right } => {
             var { result: l, block: block1, binding: lBinding } = check codeGenExpr(cx, bb, (), left);
@@ -449,7 +454,7 @@ function codeGenExprForCond(ExprContext cx, bir:BasicBlock bb, s:Expr expr, Prev
                 t:Context tc = cx.mod.tc;
                 var [binding, value] = narrowingCompare;
                 t:SemType ty = t:singleton(tc, value);
-                CondExprEffect result = check codeGenTypeTestForCond(cx, nextBlock, ty, binding, negated, pos, prevs);
+                CondExprEffect result = check codeGenTypeTestForCond(cx, nextBlock, ty, binding, negated, pos);
                 TypeMerger? taken = negated ? result.falseMerger : result.trueMerger;
                 if taken == () {
                     return cx.semanticErr(`intersection of operands of operator ${op} is empty`, pos);
@@ -458,7 +463,7 @@ function codeGenExprForCond(ExprContext cx, bir:BasicBlock bb, s:Expr expr, Prev
             }
         }
         { opPos: var pos, op: "!",  operand: var o } => {
-            return codeGenLogicalNotExprForCond(cx, bb, pos, o, prevs);
+            return codeGenLogicalNotExprForCond(cx, bb, pos, o);
         }
         _ => {
             { result: operand, block } = check codeGenExprForBoolean(cx, bb, expr);
@@ -466,7 +471,7 @@ function codeGenExprForCond(ExprContext cx, bir:BasicBlock bb, s:Expr expr, Prev
     }
     var [value, flags] = booleanOperandValue(operand);
     if (flags & VALUE_SINGLE_SHAPE) != 0 {
-        return codeGenConstCond(cx, block, value, prevs, expr.startPos);
+        return codeGenConstCond(cx, block, value);
     }
     bir:Register result;
     if flags != 0 {
@@ -495,11 +500,14 @@ function codeGenExprForCond(ExprContext cx, bir:BasicBlock bb, s:Expr expr, Prev
     else {
         result = <bir:Register>operand;
     }
-    TypeMerger trueMerger = createMerger(cx, block.label, prevs?.trueMerger);
-    TypeMerger falseMerger = createMerger(cx, block.label, prevs?.falseMerger);
-    bir:CondBranchInsn condBranch = { operand: result, ifTrue: trueMerger.dest.label, ifFalse: falseMerger.dest.label, pos: expr.startPos };
+    bir:BasicBlock ifTrue = cx.createBasicBlock();
+    bir:BasicBlock ifFalse = cx.createBasicBlock();
+    bir:CondBranchInsn condBranch = { operand: result, ifTrue: ifTrue.label, ifFalse: ifFalse.label, pos: expr.startPos };
     block.insns.push(condBranch);
-    return { trueMerger, falseMerger };
+    return {
+        trueMerger: [{ block: ifTrue, bindings: cx.bindings, pred: block.label }],
+        falseMerger: [{ block: ifFalse, bindings: cx.bindings, pred: block.label }]
+    };
 }
 
 function codeGenNilLiftResult(ExprContext cx, ExprEffect nonNilEffect, bir:BasicBlock? ifNilBlock, Position pos) returns ExprEffect {
@@ -878,36 +886,36 @@ function codeGenLogicalNotExpr(ExprContext cx, bir:BasicBlock bb, Position pos, 
     return { result, block: nextBlock };
 }
 
-function codeGenLogicalNotExprForCond(ExprContext cx, bir:BasicBlock bb, Position pos, s:Expr expr, PrevTypeMergers? prevs) returns CodeGenError|CondExprEffect {
-    PrevTypeMergers? flipped = prevs == () ? () : { trueMerger: prevs.falseMerger, falseMerger: prevs.trueMerger };
-    var { trueMerger, falseMerger } = check codeGenExprForCond(cx, bb, expr, flipped);
+function codeGenLogicalNotExprForCond(ExprContext cx, bir:BasicBlock bb, Position pos, s:Expr expr) returns CodeGenError|CondExprEffect {
+    var { trueMerger, falseMerger } = check codeGenExprForCond(cx, bb, expr);
     return { trueMerger: falseMerger, falseMerger: trueMerger };
 }
 
-function codeGenLogicalBinaryExpr(ExprContext cx, bir:BasicBlock bb, s:BinaryLogicalOp op, Position pos, s:Expr left, s:Expr right, PrevTypeMergers? prevs = ()) returns CodeGenError|CondExprEffect {
+function codeGenLogicalBinaryExpr(ExprContext cx, bir:BasicBlock bb, s:BinaryLogicalOp op, Position pos, s:Expr left, s:Expr right) returns CodeGenError|CondExprEffect {
     boolean isOr = op == "||";
-    var lhsEffect = check codeGenExprForCond(cx, bb, left, prevs);
+    var lhsEffect = check codeGenExprForCond(cx, bb, left);
     var { trueMerger: lhsTrueMerger, falseMerger: lhsFalseMerger } = lhsEffect;
-    if lhsTrueMerger == () || lhsFalseMerger == () {
-        var [constCond, merger] = typeMergerPairSingleton(lhsEffect);
-        if constCond == isOr {
-            // Only to check errors on rhs, result is discarded.
-            bir:BasicBlock dummyBlock = cx.createDummyBasicBlock(merger.dest);
-            _ = check codeGenExprForBoolean(cx, dummyBlock, right);
-            cx.discardBasicBlocksFromDummy(dummyBlock);
-            return lhsEffect;
-        }
-        else {
-            return check codeGenExprForCond(cx, merger.dest, right, prevs);
-        }
+    TypeMerger? rhsMerger = isOr ? lhsFalseMerger : lhsTrueMerger;
+    if rhsMerger == () {
+        // Only to check errors on rhs, result is discarded.
+        bir:BasicBlock dummyBlock = cx.createDummyBasicBlock(bb);
+        _ = check codeGenExprForBoolean(cx, dummyBlock, right);
+        cx.discardBasicBlocksFromDummy(dummyBlock);
+        return lhsEffect;
     }
-    else {
-        // When compiling a chain of && or chain of ||, keep growing falseMerger or trueMerger respectively
-        [TypeMerger?, TypeMerger?, TypeMerger] [trueMerger, falseMerger, rhsMerger] = isOr ? [lhsTrueMerger, (), lhsFalseMerger] : [(), lhsFalseMerger, lhsTrueMerger];
-        // When switching from a chain of && to chain of || or vice versa we may need a type merge insn
-        var { block: rhsBlock, bindings: rhsBindings } = codeGenTypeMergeFromMerger(cx, rhsMerger, pos);
-        return codeGenExprForCond(cx.exprContext(rhsBindings), rhsBlock, right, { trueMerger, falseMerger });
+    var { block: rhsBlock, bindings: rhsBindings } = codeGenTypeMergeFromMerger(cx, rhsMerger, pos);
+    var { trueMerger, falseMerger } = check codeGenExprForCond(cx.exprContext(rhsBindings), rhsBlock, right);
+    if isOr {
+        return { trueMerger: joinMergers(lhsTrueMerger, trueMerger), falseMerger };
     }
+    return { trueMerger, falseMerger: joinMergers(lhsFalseMerger, falseMerger) };
+}
+
+function joinMergers(TypeMerger? m1, TypeMerger? m2) returns TypeMerger? {
+    if m1 == () || m2 == () {
+        return m1 ?: m2;
+    }
+    return [...m1, ...m2];
 }
 
 function codeGenBitwiseBinaryExpr(ExprContext cx, bir:BasicBlock bb, s:BinaryBitwiseOp op, Position pos, bir:IntOperand lhs, bir:IntOperand rhs) returns CodeGenError|ExprEffect {
@@ -1372,13 +1380,13 @@ function codeGenNumericConvert(ExprContext cx, bir:BasicBlock nextBlock, bir:Ope
     return { result: operand, block: nextBlock };
 }
 
-function codeGenTypeTestForCond(ExprContext cx, bir:BasicBlock nextBlock, t:SemType semType, Binding opBinding, boolean negated, Position pos, PrevTypeMergers? prevs) returns CodeGenError|CondExprEffect {
+function codeGenTypeTestForCond(ExprContext cx, bir:BasicBlock nextBlock, t:SemType semType, Binding opBinding, boolean negated, Position pos) returns CodeGenError|CondExprEffect {
     bir:Register reg = opBinding.reg;
     t:Context tc = cx.mod.tc;
     t:SemType curSemType = reg.semType;
     t:SemType diff = t:diff(curSemType, semType);
     if t:isEmpty(tc, diff) {
-        return codeGenConstCond(cx, nextBlock, !negated, prevs, pos);
+        return codeGenConstCond(cx, nextBlock, !negated);
     }
     t:SemType intersect;
     if t:isSubtype(tc, semType, curSemType) {
@@ -1388,7 +1396,7 @@ function codeGenTypeTestForCond(ExprContext cx, bir:BasicBlock nextBlock, t:SemT
         intersect = t:intersect(curSemType, semType);
     }
     if t:isEmpty(tc, intersect) {
-        return codeGenConstCond(cx, nextBlock, negated, prevs, pos);
+        return codeGenConstCond(cx, nextBlock, negated);
     }
     if negated {
         [intersect, diff] = [diff, intersect];
@@ -1396,39 +1404,20 @@ function codeGenTypeTestForCond(ExprContext cx, bir:BasicBlock nextBlock, t:SemT
 
     bir:NarrowRegister ifTrueRegister = cx.createNarrowRegister(intersect, reg);
     bir:NarrowRegister ifFalseRegister = cx.createNarrowRegister(diff, reg);
-    TypeMerger trueMerger = createNarrowMerger(cx, opBinding, ifTrueRegister, pos, nextBlock.label, prevs?.trueMerger);
-    TypeMerger falseMerger = createNarrowMerger(cx, opBinding, ifFalseRegister, pos, nextBlock.label, prevs?.falseMerger);
-    bir:TypeCondBranchInsn insn = { operand: reg, semType: intersect, ifTrue: trueMerger.dest.label, ifFalse: falseMerger.dest.label, ifTrueRegister, ifFalseRegister, pos };
+    bir:BasicBlock ifTrue = cx.createBasicBlock();
+    bir:BasicBlock ifFalse = cx.createBasicBlock();
+    bir:TypeCondBranchInsn insn = { operand: reg, semType: intersect, ifTrue: ifTrue.label, ifFalse: ifFalse.label, ifTrueRegister, ifFalseRegister, pos };
     nextBlock.insns.push(insn);
-    return { trueMerger, falseMerger };
+    // No `pred`: a TypeCondBranchInsn must be the only predecessor of its destinations, where its narrowed registers are defined
+    return {
+        trueMerger: [{ block: ifTrue, bindings: narrow(cx.bindings, opBinding, ifTrueRegister, pos) }],
+        falseMerger: [{ block: ifFalse, bindings: narrow(cx.bindings, opBinding, ifFalseRegister, pos) }]
+    };
 }
 
-function createNarrowMerger(ExprContext cx, Binding binding, bir:NarrowRegister reg, Position pos, bir:Label originLabel, TypeMerger? merger) returns TypeMerger {
-    return createMergerWithBindings(cx, narrow(cx.bindings, binding, reg, pos), originLabel, merger);
-}
-
-function codeGenConstCond(ExprContext cx, bir:BasicBlock block, boolean constCond, PrevTypeMergers? prevs, Position pos) returns CondExprEffect {
-    if prevs == () {
-        return constCond ? { trueMerger: { dest: block } } : { falseMerger: { dest: block } };
-    }
-    var [takenSide, merger] = typeMergerPairSingleton(prevs);
-    if takenSide == constCond {
-        // `b && false` or `b || true`. Only need one merger, i.e. the previously created merger. Divert current branch into it.
-        bir:BranchInsn branch = { dest: merger.dest.label, pos };
-        block.insns.push(branch);
-        return constCond ? { trueMerger: merger } : { falseMerger: merger };
-    }
-    else {
-        // `b && true` or `b || false`. Need two mergers. Only one previously created mergers are available. Other might have been used to evaluate const true/false. Create a new merger.
-        TypeMerger newMerger = createMerger(cx, block.label, ());
-        bir:BranchInsn branch = { dest: newMerger.dest.label, pos };
-        block.insns.push(branch);
-        return constCond ? { trueMerger: newMerger, falseMerger: merger } : { trueMerger: merger, falseMerger: newMerger };
-    }
-}
-
-function createMerger(ExprContext cx, bir:Label originLabel, TypeMerger? merger) returns TypeMerger {
-    return createMergerWithBindings(cx, cx.bindings, originLabel, merger);
+function codeGenConstCond(ExprContext cx, bir:BasicBlock block, boolean constCond) returns CondExprEffect {
+    TypeMerger merger = [{ block, bindings: cx.bindings }];
+    return constCond ? { trueMerger: merger } : { falseMerger: merger };
 }
 
 function codeGenTypeTest(ExprContext cx, bir:BasicBlock bb, t:SemType? expected, s:TypeDesc typeDesc, s:Expr left, boolean negated, Position pos) returns CodeGenError|ExprEffect {
@@ -1662,8 +1651,37 @@ function sufficientArguments(ExprContext cx, t:FunctionSignature signature, s:Me
 }
 
 function codeGenTypeMergeFromMerger(ExprContext cx, TypeMerger merger, Position pos) returns record {| bir:BasicBlock block; BindingChain? bindings; |} {
-    BindingChain? trueBindings = codeGenTypeMerge(cx, merger.dest, cx.bindings, merger.origins, pos);
-    return { block: merger.dest, bindings: trueBindings };
+    if merger.length() == 1 {
+        return { block: merger[0].block, bindings: merger[0].bindings };
+    }
+    var [block, origins] = codeGenJoin(cx, merger, pos);
+    return { block, bindings: codeGenTypeMerge(cx, block, cx.bindings, origins, pos) };
+}
+
+// Returns an empty block, which all exits reach and other blocks may branch to.
+function codeGenJoin(ExprContext cx, TypeMerger merger, Position pos) returns [bir:BasicBlock, TypeMergerOrigin] {
+    CondExit? joinable = ();
+    foreach var exit in merger {
+        if exit.pred != () {
+            joinable = exit;
+            break;
+        }
+    }
+    bir:BasicBlock block = joinable?.block ?: cx.createBasicBlock();
+    TypeMergerOrigin? origins = ();
+    foreach var exit in merger {
+        bir:Label label;
+        if exit === joinable {
+            label = <bir:Label>exit.pred;
+        }
+        else {
+            bir:BranchInsn branch = { dest: block.label, pos };
+            exit.block.insns.push(branch);
+            label = exit.block.label;
+        }
+        origins = { label, bindings: exit.bindings, prev: origins };
+    }
+    return [block, <TypeMergerOrigin>origins];
 }
 
 // Multiple bindings form multiple TypeMergeOrigins grouped by the underling reg.
@@ -2162,11 +2180,6 @@ function typeMergerPairSingleton(TypeMergerPair pair) returns [boolean, TypeMerg
         panic err:impossible("empty type merger pair");
     }
     return [constCond, merger];
-}
-
-function createMergerWithBindings(ExprContext cx, BindingChain? bindings, bir:Label originLabel, TypeMerger? merger) returns TypeMerger {
-    TypeMergerOrigin origins = { bindings, label: originLabel, prev: merger?.origins };
-    return { dest: maybeCreateBasicBlock(cx, merger?.dest), origins };
 }
 
 // Narrow `binding` with `reg` and add it to `bindings` chain.

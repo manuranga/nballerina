@@ -32,7 +32,7 @@ define void @_B04rootfoo(ptr addrspace(1) %0) !dbg !7 {
   %6 = alloca i8
   %7 = load ptr, ptr @_bal_stack_guard
   %8 = icmp ult ptr %6, %7
-  br i1 %8, label %33, label %9
+  br i1 %8, label %34, label %9
 9:
   store ptr addrspace(1) %0, ptr %x
   %10 = load ptr addrspace(1), ptr %x
@@ -50,7 +50,7 @@ clause.0:
 gard.0:
   %18 = load ptr addrspace(1), ptr %x
   store ptr addrspace(1) %18, ptr %x.2
-  br label %32
+  br label %33
 19:
   %20 = load ptr addrspace(1), ptr %x.1
   store ptr addrspace(1) %20, ptr %2
@@ -68,16 +68,18 @@ gard.0:
   %29 = load ptr addrspace(1), ptr %4
   call void @_Bb02ioprintln(ptr addrspace(1) %29), !dbg !16
   store ptr addrspace(1) null, ptr %5
-  br label %30
+  br label %32
 30:
   %31 = load ptr addrspace(1), ptr %x.1
   store ptr addrspace(1) %31, ptr %3
   br label %32
 32:
-  ret void
+  br label %33
 33:
-  %34 = call ptr addrspace(1) @_bal_panic_construct(i64 2052), !dbg !12
-  call void @_bal_panic(ptr addrspace(1) %34), !dbg !13
+  ret void
+34:
+  %35 = call ptr addrspace(1) @_bal_panic_construct(i64 2052), !dbg !12
+  call void @_bal_panic(ptr addrspace(1) %35), !dbg !13
   unreachable
 }
 !llvm.module.flags = !{!0}

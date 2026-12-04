@@ -12,7 +12,7 @@ define void @_B04rootmain() !dbg !5 {
   %1 = alloca i8
   %2 = load ptr, ptr @_bal_stack_guard
   %3 = icmp ult ptr %1, %2
-  br i1 %3, label %22, label %4
+  br i1 %3, label %23, label %4
 4:
   store i1 1, ptr %b
   %5 = and i64 72057594037927935, 1
@@ -20,30 +20,32 @@ define void @_B04rootmain() !dbg !5 {
   %7 = getelementptr i8, ptr addrspace(1) null, i64 %6
   store ptr addrspace(1) %7, ptr %x
   %8 = load i1, ptr %b
-  br i1 %8, label %9, label %12
+  br i1 %8, label %9, label %11
 9:
   %10 = load ptr addrspace(1), ptr %x
-  store ptr addrspace(1) %10, ptr %x.1
-  %11 = load ptr addrspace(1), ptr %x
-  store ptr addrspace(1) %11, ptr %_
+  store ptr addrspace(1) %10, ptr %_
   ret void
-12:
-  %13 = load ptr addrspace(1), ptr %x
-  %14 = addrspacecast ptr addrspace(1) %13 to ptr
-  %15 = ptrtoint ptr %14 to i64
-  %16 = and i64 %15, 2233785415175766016
-  %17 = icmp eq i64 %16, 360287970189639680
-  br i1 %17, label %9, label %18
-18:
-  %19 = load ptr addrspace(1), ptr %x
-  %20 = call i64 @_bal_tagged_to_int(ptr addrspace(1) %19), !dbg !9
-  store i64 %20, ptr %x.2
-  %21 = load i64, ptr %x.2
-  store i64 %21, ptr %_.1
+11:
+  %12 = load ptr addrspace(1), ptr %x
+  %13 = addrspacecast ptr addrspace(1) %12 to ptr
+  %14 = ptrtoint ptr %13 to i64
+  %15 = and i64 %14, 2233785415175766016
+  %16 = icmp eq i64 %15, 360287970189639680
+  br i1 %16, label %17, label %19
+17:
+  %18 = load ptr addrspace(1), ptr %x
+  store ptr addrspace(1) %18, ptr %x.1
+  br label %9
+19:
+  %20 = load ptr addrspace(1), ptr %x
+  %21 = call i64 @_bal_tagged_to_int(ptr addrspace(1) %20), !dbg !9
+  store i64 %21, ptr %x.2
+  %22 = load i64, ptr %x.2
+  store i64 %22, ptr %_.1
   ret void
-22:
-  %23 = call ptr addrspace(1) @_bal_panic_construct(i64 260), !dbg !7
-  call void @_bal_panic(ptr addrspace(1) %23), !dbg !8
+23:
+  %24 = call ptr addrspace(1) @_bal_panic_construct(i64 260), !dbg !7
+  call void @_bal_panic(ptr addrspace(1) %24), !dbg !8
   unreachable
 }
 !llvm.module.flags = !{!0}

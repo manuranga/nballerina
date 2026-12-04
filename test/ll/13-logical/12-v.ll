@@ -12,7 +12,7 @@ define void @_B04rootmain() !dbg !5 {
   %1 = alloca i8
   %2 = load ptr, ptr @_bal_stack_guard
   %3 = icmp ult ptr %1, %2
-  br i1 %3, label %22, label %4
+  br i1 %3, label %23, label %4
 4:
   store i1 1, ptr %b
   %5 = and i64 72057594037927935, 1
@@ -24,26 +24,28 @@ define void @_B04rootmain() !dbg !5 {
   %10 = ptrtoint ptr %9 to i64
   %11 = and i64 %10, 2233785415175766016
   %12 = icmp eq i64 %11, 360287970189639680
-  br i1 %12, label %13, label %16
+  br i1 %12, label %13, label %15
 13:
   %14 = load ptr addrspace(1), ptr %x
   store ptr addrspace(1) %14, ptr %x.1
-  %15 = load ptr addrspace(1), ptr %x
-  store ptr addrspace(1) %15, ptr %_
+  br label %19
+15:
+  %16 = load ptr addrspace(1), ptr %x
+  %17 = call i64 @_bal_tagged_to_int(ptr addrspace(1) %16), !dbg !9
+  store i64 %17, ptr %x.2
+  %18 = load i1, ptr %b
+  br i1 %18, label %19, label %21
+19:
+  %20 = load ptr addrspace(1), ptr %x
+  store ptr addrspace(1) %20, ptr %_
   ret void
-16:
-  %17 = load ptr addrspace(1), ptr %x
-  %18 = call i64 @_bal_tagged_to_int(ptr addrspace(1) %17), !dbg !9
-  store i64 %18, ptr %x.2
-  %19 = load i1, ptr %b
-  br i1 %19, label %13, label %20
-20:
-  %21 = load i64, ptr %x.2
-  store i64 %21, ptr %_.1
+21:
+  %22 = load i64, ptr %x.2
+  store i64 %22, ptr %_.1
   ret void
-22:
-  %23 = call ptr addrspace(1) @_bal_panic_construct(i64 260), !dbg !7
-  call void @_bal_panic(ptr addrspace(1) %23), !dbg !8
+23:
+  %24 = call ptr addrspace(1) @_bal_panic_construct(i64 260), !dbg !7
+  call void @_bal_panic(ptr addrspace(1) %24), !dbg !8
   unreachable
 }
 !llvm.module.flags = !{!0}

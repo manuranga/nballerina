@@ -24,7 +24,7 @@ define void @_B04rootmain() !dbg !5 {
   %6 = alloca i8
   %7 = load ptr, ptr @_bal_stack_guard
   %8 = icmp ult ptr %6, %7
-  br i1 %8, label %45, label %9
+  br i1 %8, label %46, label %9
 9:
   %10 = call ptr addrspace(1) @_bal_list_construct_8(ptr @_Bi04root0, i64 0), !dbg !9
   %11 = bitcast ptr addrspace(1) %10 to ptr addrspace(1)
@@ -67,26 +67,28 @@ define void @_B04rootmain() !dbg !5 {
   %38 = load ptr, ptr %37, align 8
   %39 = call i64 %38(ptr addrspace(1) %32, i64 0, double 1.0)
   %40 = icmp eq i64 %39, 0
-  br i1 %40, label %47, label %48
+  br i1 %40, label %48, label %49
 41:
   %42 = load ptr addrspace(1), ptr %x
   store ptr addrspace(1) %42, ptr %x.2
-  ret void
-43:
-  %44 = load ptr addrspace(1), ptr %5
-  call void @_bal_panic(ptr addrspace(1) %44), !dbg !18
-  unreachable
-45:
-  %46 = call ptr addrspace(1) @_bal_panic_construct(i64 1540), !dbg !7
-  call void @_bal_panic(ptr addrspace(1) %46), !dbg !8
-  unreachable
-47:
-  br label %41
-48:
-  %49 = or i64 %39, 2560
-  %50 = call ptr addrspace(1) @_bal_panic_construct(i64 %49), !dbg !7
-  store ptr addrspace(1) %50, ptr %5
   br label %43
+43:
+  ret void
+44:
+  %45 = load ptr addrspace(1), ptr %5
+  call void @_bal_panic(ptr addrspace(1) %45), !dbg !18
+  unreachable
+46:
+  %47 = call ptr addrspace(1) @_bal_panic_construct(i64 1540), !dbg !7
+  call void @_bal_panic(ptr addrspace(1) %47), !dbg !8
+  unreachable
+48:
+  br label %43
+49:
+  %50 = or i64 %39, 2560
+  %51 = call ptr addrspace(1) @_bal_panic_construct(i64 %50), !dbg !7
+  store ptr addrspace(1) %51, ptr %5
+  br label %44
 }
 !llvm.module.flags = !{!0}
 !llvm.dbg.cu = !{!2}

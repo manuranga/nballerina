@@ -562,7 +562,7 @@ function codeGenWhileStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChai
         return finishCodeGenWhileStmt(cx, initialBindings, stmt, loopHead, trueMerger, startRegister);
     }
     else if trueMerger is TypeMerger && falseMerger is TypeMerger {
-        var { block: exit, binding: _ } = codeGenTypeMergeFromMerger(ec, falseMerger, stmt.body.endPos); // binding is ignored, see: #ballerina-spec/1019
+        var [exit, _] = codeGenJoin(ec, falseMerger, stmt.body.endPos); // bindings are ignored, see: #ballerina-spec/1019
         return finishCodeGenWhileStmt(cx, initialBindings, stmt, loopHead, trueMerger, startRegister, exit);
     }
     panic err:impossible();
@@ -830,7 +830,7 @@ function codeGenIfElseStmt(StmtContext cx, bir:BasicBlock startBlock, BindingCha
         }
         else {
             // `if false` without `else` block.
-            return { block: merger.dest };
+            return { block: codeGenTypeMergeFromMerger(ec, merger, stmt.ifTrue.endPos).block };
         }
     }
     else {
@@ -838,14 +838,10 @@ function codeGenIfElseStmt(StmtContext cx, bir:BasicBlock startBlock, BindingCha
         var { block: ifContBlock, bindings: ifBindings } = check codeGenScopeWithTypeMerger(cx, trueMerger, initialBindings, ifTrue);
         if ifFalse == () {
             // Just an if branch
-            TypeMerger contMerger = falseMerger;
-            if ifBindings != () && ifContBlock != () { // ifContBlock != () is redundant
-                bir:BranchInsn branch = { dest: falseMerger.dest.label, pos: stmt.condition.startPos };
-                ifContBlock.insns.push(branch);
-                contMerger = { dest: falseMerger.dest, origins: { bindings: ifBindings, label: ifContBlock.label, prev: falseMerger.origins } };
-            }
-            cx.closeRegion(contMerger.dest.label);
-            return codeGenTypeMergeFromMerger(ec, contMerger, ifTrue.endPos);
+            TypeMerger contMerger = ifContBlock == () ? falseMerger : [...falseMerger, { block: ifContBlock, bindings: ifBindings }];
+            var effect = codeGenTypeMergeFromMerger(ec, contMerger, ifTrue.endPos);
+            cx.closeRegion(effect.block.label);
+            return effect;
         }
         else {
             // An if and an else
@@ -875,8 +871,8 @@ function codeGenIfElseStmt(StmtContext cx, bir:BasicBlock startBlock, BindingCha
 
 // code gen a scope that might start with a TypeMergeInsn, ie might have multiple branches coming in.
 function codeGenScopeWithTypeMerger(StmtContext cx, TypeMerger merger, BindingChain? initialBindings, Scope scope) returns CodeGenError|StmtEffect {
-    var { bindings } = codeGenTypeMergeFromMerger(cx.exprContext(initialBindings), merger, scope.startPos);
-    return codeGenScope(cx, merger.dest, bindings, scope);
+    var { block, bindings } = codeGenTypeMergeFromMerger(cx.exprContext(initialBindings), merger, scope.startPos);
+    return codeGenScope(cx, block, bindings, scope);
 }
 
 function codeGenUnreachableScope(StmtContext cx, BindingChain? bindings, Scope? scope) returns CodeGenError? {

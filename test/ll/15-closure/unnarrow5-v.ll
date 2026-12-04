@@ -110,7 +110,7 @@ define void @_B04rootmain() !dbg !7 {
   %8 = alloca i8
   %9 = load ptr, ptr @_bal_stack_guard
   %10 = icmp ult ptr %8, %9
-  br i1 %10, label %46, label %11
+  br i1 %10, label %47, label %11
 11:
   %12 = and i64 72057594037927935, 10
   %13 = or i64 2449958197289549824, %12
@@ -148,48 +148,50 @@ define void @_B04rootmain() !dbg !7 {
   %36 = load i64, ptr %3
   %37 = call {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64 %35, i64 %36)
   %38 = extractvalue {i64, i1} %37, 1
-  br i1 %38, label %62, label %48
+  br i1 %38, label %63, label %49
 39:
   %40 = load ptr addrspace(1), ptr addrspace(1) %v1
   %41 = addrspacecast ptr addrspace(1) %40 to ptr
   %42 = ptrtoint ptr %41 to i64
   %43 = trunc i64 %42 to i1
   store i1 %43, ptr %v1.2
-  ret void
-44:
-  %45 = load ptr addrspace(1), ptr %7
-  call void @_bal_panic(ptr addrspace(1) %45), !dbg !33
-  unreachable
-46:
-  %47 = call ptr addrspace(1) @_bal_panic_construct(i64 2052), !dbg !25
-  call void @_bal_panic(ptr addrspace(1) %47), !dbg !26
-  unreachable
-48:
-  %49 = extractvalue {i64, i1} %37, 0
-  store i64 %49, ptr %4
-  %50 = load i64, ptr %4
-  store i64 %50, ptr %res
-  %51 = call ptr addrspace(1) @_bal_list_construct_8(ptr @_Bi04root1, i64 1), !dbg !30
-  %52 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %51, i64 0, i32 3
-  %53 = load ptr addrspace(1), ptr addrspace(1) %52, align 8
-  %54 = bitcast ptr addrspace(1) %53 to ptr addrspace(1)
-  %55 = load i64, ptr %res
-  %56 = call ptr addrspace(1) @_bal_int_to_tagged(i64 %55), !dbg !31
-  %57 = getelementptr inbounds [0 x ptr addrspace(1)], ptr addrspace(1) %54, i64 0, i64 0
-  store ptr addrspace(1) %56, ptr addrspace(1) %57
-  %58 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %51, i64 0, i32 1
-  store i64 1, ptr addrspace(1) %58
-  %59 = bitcast ptr addrspace(1) %51 to ptr addrspace(1)
-  %60 = getelementptr i8, ptr addrspace(1) %59, i64 864691128455135236
-  store ptr addrspace(1) %60, ptr %5
-  %61 = load ptr addrspace(1), ptr %5
-  call void @_Bb02ioprintln(ptr addrspace(1) %61), !dbg !32
-  store ptr addrspace(1) null, ptr %6
-  br label %39
-62:
-  %63 = call ptr addrspace(1) @_bal_panic_construct(i64 2817), !dbg !25
-  store ptr addrspace(1) %63, ptr %7
   br label %44
+44:
+  ret void
+45:
+  %46 = load ptr addrspace(1), ptr %7
+  call void @_bal_panic(ptr addrspace(1) %46), !dbg !33
+  unreachable
+47:
+  %48 = call ptr addrspace(1) @_bal_panic_construct(i64 2052), !dbg !25
+  call void @_bal_panic(ptr addrspace(1) %48), !dbg !26
+  unreachable
+49:
+  %50 = extractvalue {i64, i1} %37, 0
+  store i64 %50, ptr %4
+  %51 = load i64, ptr %4
+  store i64 %51, ptr %res
+  %52 = call ptr addrspace(1) @_bal_list_construct_8(ptr @_Bi04root1, i64 1), !dbg !30
+  %53 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %52, i64 0, i32 3
+  %54 = load ptr addrspace(1), ptr addrspace(1) %53, align 8
+  %55 = bitcast ptr addrspace(1) %54 to ptr addrspace(1)
+  %56 = load i64, ptr %res
+  %57 = call ptr addrspace(1) @_bal_int_to_tagged(i64 %56), !dbg !31
+  %58 = getelementptr inbounds [0 x ptr addrspace(1)], ptr addrspace(1) %55, i64 0, i64 0
+  store ptr addrspace(1) %57, ptr addrspace(1) %58
+  %59 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %52, i64 0, i32 1
+  store i64 1, ptr addrspace(1) %59
+  %60 = bitcast ptr addrspace(1) %52 to ptr addrspace(1)
+  %61 = getelementptr i8, ptr addrspace(1) %60, i64 864691128455135236
+  store ptr addrspace(1) %61, ptr %5
+  %62 = load ptr addrspace(1), ptr %5
+  call void @_Bb02ioprintln(ptr addrspace(1) %62), !dbg !32
+  store ptr addrspace(1) null, ptr %6
+  br label %44
+63:
+  %64 = call ptr addrspace(1) @_bal_panic_construct(i64 2817), !dbg !25
+  store ptr addrspace(1) %64, ptr %7
+  br label %45
 }
 define internal i64 @.anonFunction2(ptr addrspace(1) %0, i64 %1) !dbg !9 {
   %a = alloca i64
@@ -240,7 +242,7 @@ define internal i64 @.anonFunction2(ptr addrspace(1) %0, i64 %1) !dbg !9 {
 !24 = !DILocation(line: 8, column: 16, scope: !7)
 !25 = !DILocation(line: 0, column: 0, scope: !7)
 !26 = !DILocation(line: 8, column: 16, scope: !7)
-!27 = !DILocation(line: 10, column: 10, scope: !7)
+!27 = !DILocation(line: 16, column: 5, scope: !7)
 !28 = !DILocation(line: 11, column: 30, scope: !7)
 !29 = !DILocation(line: 11, column: 23, scope: !7)
 !30 = !DILocation(line: 15, column: 19, scope: !7)

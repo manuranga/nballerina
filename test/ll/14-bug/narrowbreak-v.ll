@@ -37,7 +37,7 @@ define internal void @_B_test(ptr addrspace(1) %0) !dbg !7 {
   %4 = alloca i8
   %5 = load ptr, ptr @_bal_stack_guard
   %6 = icmp ult ptr %4, %5
-  br i1 %6, label %32, label %7
+  br i1 %6, label %33, label %7
 7:
   store ptr addrspace(1) %0, ptr %x
   br label %8
@@ -54,30 +54,32 @@ define internal void @_B_test(ptr addrspace(1) %0) !dbg !7 {
   %17 = ptrtoint ptr %16 to i64
   %18 = trunc i64 %17 to i1
   store i1 %18, ptr %x.1
-  br label %19
+  br label %22
 19:
   %20 = load ptr addrspace(1), ptr %x
   %21 = call double @_bal_tagged_to_float(ptr addrspace(1) %20), !dbg !16
   store double %21, ptr %x.2
-  %22 = call ptr addrspace(1) @_bal_list_construct_8(ptr @_Bi04root0, i64 1), !dbg !17
-  %23 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %22, i64 0, i32 3
-  %24 = load ptr addrspace(1), ptr addrspace(1) %23, align 8
-  %25 = bitcast ptr addrspace(1) %24 to ptr addrspace(1)
-  %26 = load ptr addrspace(1), ptr %x
-  %27 = getelementptr inbounds [0 x ptr addrspace(1)], ptr addrspace(1) %25, i64 0, i64 0
-  store ptr addrspace(1) %26, ptr addrspace(1) %27
-  %28 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %22, i64 0, i32 1
-  store i64 1, ptr addrspace(1) %28
-  %29 = bitcast ptr addrspace(1) %22 to ptr addrspace(1)
-  %30 = getelementptr i8, ptr addrspace(1) %29, i64 864691128455135236
-  store ptr addrspace(1) %30, ptr %2
-  %31 = load ptr addrspace(1), ptr %2
-  call void @_Bb02ioprintln(ptr addrspace(1) %31), !dbg !18
+  br label %22
+22:
+  %23 = call ptr addrspace(1) @_bal_list_construct_8(ptr @_Bi04root0, i64 1), !dbg !17
+  %24 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %23, i64 0, i32 3
+  %25 = load ptr addrspace(1), ptr addrspace(1) %24, align 8
+  %26 = bitcast ptr addrspace(1) %25 to ptr addrspace(1)
+  %27 = load ptr addrspace(1), ptr %x
+  %28 = getelementptr inbounds [0 x ptr addrspace(1)], ptr addrspace(1) %26, i64 0, i64 0
+  store ptr addrspace(1) %27, ptr addrspace(1) %28
+  %29 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %23, i64 0, i32 1
+  store i64 1, ptr addrspace(1) %29
+  %30 = bitcast ptr addrspace(1) %23 to ptr addrspace(1)
+  %31 = getelementptr i8, ptr addrspace(1) %30, i64 864691128455135236
+  store ptr addrspace(1) %31, ptr %2
+  %32 = load ptr addrspace(1), ptr %2
+  call void @_Bb02ioprintln(ptr addrspace(1) %32), !dbg !18
   store ptr addrspace(1) null, ptr %3
   ret void
-32:
-  %33 = call ptr addrspace(1) @_bal_panic_construct(i64 2052), !dbg !14
-  call void @_bal_panic(ptr addrspace(1) %33), !dbg !15
+33:
+  %34 = call ptr addrspace(1) @_bal_panic_construct(i64 2052), !dbg !14
+  call void @_bal_panic(ptr addrspace(1) %34), !dbg !15
   unreachable
 }
 !llvm.module.flags = !{!0}
@@ -98,6 +100,6 @@ define internal void @_B_test(ptr addrspace(1) %0) !dbg !7 {
 !13 = !DILocation(line: 5, column: 4, scope: !5)
 !14 = !DILocation(line: 0, column: 0, scope: !7)
 !15 = !DILocation(line: 8, column: 9, scope: !7)
-!16 = !DILocation(line: 10, column: 8, scope: !7)
+!16 = !DILocation(line: 9, column: 12, scope: !7)
 !17 = !DILocation(line: 12, column: 15, scope: !7)
 !18 = !DILocation(line: 12, column: 4, scope: !7)

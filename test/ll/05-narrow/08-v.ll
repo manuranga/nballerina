@@ -53,7 +53,7 @@ define internal i64 @_B_foo(ptr addrspace(1) %0) !dbg !7 {
   %2 = alloca i8
   %3 = load ptr, ptr @_bal_stack_guard
   %4 = icmp ult ptr %2, %3
-  br i1 %4, label %30, label %5
+  br i1 %4, label %31, label %5
 5:
   store ptr addrspace(1) %0, ptr %x
   %6 = load ptr addrspace(1), ptr %x
@@ -91,11 +91,13 @@ define internal i64 @_B_foo(ptr addrspace(1) %0) !dbg !7 {
 27:
   %28 = load i64, ptr %i
   store i64 %28, ptr %i.2
-  %29 = load i64, ptr %n.1
-  ret i64 %29
-30:
-  %31 = call ptr addrspace(1) @_bal_panic_construct(i64 2052), !dbg !15
-  call void @_bal_panic(ptr addrspace(1) %31), !dbg !16
+  br label %29
+29:
+  %30 = load i64, ptr %n.1
+  ret i64 %30
+31:
+  %32 = call ptr addrspace(1) @_bal_panic_construct(i64 2052), !dbg !15
+  call void @_bal_panic(ptr addrspace(1) %32), !dbg !16
   unreachable
 }
 !llvm.module.flags = !{!0}

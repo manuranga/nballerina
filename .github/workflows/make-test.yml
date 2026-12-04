@@ -115,8 +115,6 @@ jobs:
           # The runtime has no GC, so everything leaks
           ASAN_OPTIONS: detect_leaks=0
         run: |
-          # These call the runtime on values of the wrong type (#43)
-          rm compiler/testSuite/13-logical/18-v.bal compiler/testSuite/14-bug/loopassign-v.bal
           make -C compiler all
           make -C runtime dist
           make -C test -j4 test

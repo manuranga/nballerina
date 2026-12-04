@@ -79,7 +79,7 @@ define internal i64 @_B_sum(ptr addrspace(1) %0) !dbg !7 {
   %6 = alloca i8
   %7 = load ptr, ptr @_bal_stack_guard
   %8 = icmp ult ptr %6, %7
-  br i1 %8, label %31, label %9
+  br i1 %8, label %32, label %9
 9:
   store ptr addrspace(1) %0, ptr %intList
   %10 = load ptr addrspace(1), ptr %intList
@@ -104,36 +104,38 @@ define internal i64 @_B_sum(ptr addrspace(1) %0) !dbg !7 {
   %23 = load i64, ptr %2
   %24 = call {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64 %22, i64 %23)
   %25 = extractvalue {i64, i1} %24, 1
-  br i1 %25, label %40, label %33
+  br i1 %25, label %41, label %34
 26:
   %27 = load ptr addrspace(1), ptr %temp
   store ptr addrspace(1) %27, ptr %temp.2
-  %28 = load i64, ptr %total
-  ret i64 %28
-29:
-  %30 = load ptr addrspace(1), ptr %5
-  call void @_bal_panic(ptr addrspace(1) %30), !dbg !27
+  br label %28
+28:
+  %29 = load i64, ptr %total
+  ret i64 %29
+30:
+  %31 = load ptr addrspace(1), ptr %5
+  call void @_bal_panic(ptr addrspace(1) %31), !dbg !27
   unreachable
-31:
-  %32 = call ptr addrspace(1) @_bal_panic_construct(i64 3332), !dbg !21
-  call void @_bal_panic(ptr addrspace(1) %32), !dbg !22
+32:
+  %33 = call ptr addrspace(1) @_bal_panic_construct(i64 3332), !dbg !21
+  call void @_bal_panic(ptr addrspace(1) %33), !dbg !22
   unreachable
-33:
-  %34 = extractvalue {i64, i1} %24, 0
-  store i64 %34, ptr %3
-  %35 = load i64, ptr %3
-  store i64 %35, ptr %total
-  %36 = load ptr addrspace(1), ptr %temp.1
-  %37 = call ptr addrspace(1) @_bal_mapping_get(ptr addrspace(1) %36, ptr addrspace(1) getelementptr(i8, ptr addrspace(1) null, i64 2738188571100341614)), !dbg !25
-  %38 = call ptr addrspace(1) @_bal_tagged_member_clear_exact_ptr(ptr addrspace(1) %36, ptr addrspace(1) %37), !dbg !26
-  store ptr addrspace(1) %38, ptr %4
-  %39 = load ptr addrspace(1), ptr %4
-  store ptr addrspace(1) %39, ptr %temp
+34:
+  %35 = extractvalue {i64, i1} %24, 0
+  store i64 %35, ptr %3
+  %36 = load i64, ptr %3
+  store i64 %36, ptr %total
+  %37 = load ptr addrspace(1), ptr %temp.1
+  %38 = call ptr addrspace(1) @_bal_mapping_get(ptr addrspace(1) %37, ptr addrspace(1) getelementptr(i8, ptr addrspace(1) null, i64 2738188571100341614)), !dbg !25
+  %39 = call ptr addrspace(1) @_bal_tagged_member_clear_exact_ptr(ptr addrspace(1) %37, ptr addrspace(1) %38), !dbg !26
+  store ptr addrspace(1) %39, ptr %4
+  %40 = load ptr addrspace(1), ptr %4
+  store ptr addrspace(1) %40, ptr %temp
   br label %11
-40:
-  %41 = call ptr addrspace(1) @_bal_panic_construct(i64 4353), !dbg !21
-  store ptr addrspace(1) %41, ptr %5
-  br label %29
+41:
+  %42 = call ptr addrspace(1) @_bal_panic_construct(i64 4353), !dbg !21
+  store ptr addrspace(1) %42, ptr %5
+  br label %30
 }
 !llvm.module.flags = !{!0}
 !llvm.dbg.cu = !{!2}

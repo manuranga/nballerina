@@ -109,11 +109,11 @@ static uint64_t mediumStringHashRef(TaggedPtr tp) {
     int paddedLength = (len + 7) & ~7;
     uint64_t *mem = calloc(paddedLength, 1);
     if (len > 4) {
-        memmove(mem, s->bytes + 4, len - 4);
-        memcpy((char *)mem + len - 4, s->bytes, 4);
+        memmove(mem, (char *)s->bytes + 4, len - 4);
+        memcpy((char *)mem + len - 4, (char *)s->bytes, 4);
     }
     else {
-        memcpy(mem, s->bytes, len);
+        memcpy(mem, (char *)s->bytes, len);
     }
     HashState h;
     hashInit(&h);

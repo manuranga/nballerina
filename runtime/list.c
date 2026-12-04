@@ -232,7 +232,7 @@ PanicCode _bal_list_int_array_set_int(TaggedPtr p, int64_t index, int64_t val) {
     if (index > ap->length) {
         // we have a gap to fill
         // from length..<index
-        memset(&(ap->members[ap->length]), 0, sizeof(int64_t) * (index - ap->length));
+        memset((void *)&(ap->members[ap->length]), 0, sizeof(int64_t) * (index - ap->length));
     }
     ap->members[index] = val;
     ap->length = index + 1;
@@ -273,7 +273,7 @@ PanicCode _bal_list_byte_array_set_int(TaggedPtr p, int64_t index, int64_t valIn
     if (index > ap->length) {
         // we have a gap to fill
         // from length..<index
-        memset(&(ap->members[ap->length]), 0, index - ap->length);
+        memset((void *)&(ap->members[ap->length]), 0, index - ap->length);
     }
     ap->members[index] = val;
     ap->length = index + 1;
@@ -314,7 +314,7 @@ PanicCode _bal_list_float_array_set_float(TaggedPtr p, int64_t index, double val
     if (index > ap->length) {
         // we have a gap to fill
         // from length..<index
-        memset(&(ap->members[ap->length]), 0, sizeof(int64_t) * (index - ap->length));
+        memset((void *)&(ap->members[ap->length]), 0, sizeof(int64_t) * (index - ap->length));
     }
     ap->members[index] = val;
     ap->length = index + 1;
@@ -358,7 +358,7 @@ void _bal_array_grow(GC GenericArray *ap, int64_t min_capacity, int shift) {
     GC TaggedPtr *new_members = _bal_alloc(new_capacity << shift);
     // ap->length may be zero, but ap->members will not be null in this case
     // because we checked at the beginning that capacity was not zero
-    memcpy(new_members, ap->members, ap->length << shift);
+    memcpy((void *)new_members, (void *)ap->members, ap->length << shift);
     ap->members = new_members;
     ap->capacity = new_capacity;
 }

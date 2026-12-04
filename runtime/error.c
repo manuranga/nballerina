@@ -78,7 +78,7 @@ TaggedPtr _bal_error_construct(TaggedPtr message, int64_t lineNumber) {
     ep->nPCs = nPCs;
     PC *pcs = simpleBacktrace.pcs;
     if (pcs != NULL) {
-        memcpy(ep->pcs, pcs, sizeof(PC) * nPCs);
+        memcpy((void *)ep->pcs, pcs, sizeof(PC) * nPCs);
         free(pcs);
     }
     ep->backtraceErrorCode = simpleBacktrace.error.code;

@@ -64,8 +64,10 @@ function checkInclusion(string subsetPaths, string supersetPaths) returns error?
     }
     int n = result.counterexamples.length();
     io:println(string `${names.length()} nonterminals, ${result.sentences} sentences, ${n} counterexamples`);
-    if n > 0 {
-        return error(string `${subsetPaths} is not included in ${supersetPaths}`);
+    // Other nonterminals can differ, as when a subset restructures a production
+    string root = subset[subset.length() - 1].prods[0].name;
+    if counts.hasKey(root) {
+        return error(string `${root} of ${subsetPaths} is not included in ${supersetPaths}`);
     }
 }
 

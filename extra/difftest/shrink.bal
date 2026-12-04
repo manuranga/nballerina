@@ -1,3 +1,4 @@
+import ballerina/file;
 import ballerina/io;
 import ballerina/os;
 
@@ -47,6 +48,43 @@ function shrinkLines(string[] program, function (string[]) returns boolean|error
         }
     }
     return lines;
+}
+
+// Shrinks a case of t to one with the same signature: first by choosing simpler alternatives, one hole at a time,
+// then by deleting lines, unless the case checks itself, since deleting lines can break the check.
+// Returns the id of the case with the simplest choices, and the lines of its generator.
+function shrinkCase(string dir, Template t, string id, string sig) returns [string, string[]]|error {
+    var [choices, transform] = check caseChoices(id);
+    while true {
+        int[][] simpler = from int i in 0 ..< choices.length()
+                          from int c in 0 ..< choices[i]
+                          select [...choices.slice(0, i), c, ...choices.slice(i + 1)];
+        int[][] same = simpler.length() == 0 ? [] : check withSignature(dir, t, simpler, transform, sig);
+        if same.length() == 0 {
+            break;
+        }
+        choices = same[0];
+    }
+    string[] lines = re `\n`.split(instantiate(t, choices, "${" + NUMBER_HOLE + "}"));
+    return [caseId(t, choices, transform), sig.startsWith(CHECK_FAILED) ? lines : check shrinkLines(lines, function(string[] candidate) returns boolean|error =>
+        (check withSignature(dir, template(t.id, [], candidate), [[]], transform, sig)).length() > 0)];
+}
+
+// Runs the cases of the choices, transformed if transform is not "", and returns the choices whose case has the signature.
+function withSignature(string dir, Template t, int[][] picks, string transform, string sig) returns int[][]|error {
+    check freshDir(dir);
+    Case[] cases = check templateCases(dir, t, picks, transform == "" ? [] : [transform]);
+    map<map<Outcome>> outcomes = check runCases(dir, cases, sig.startsWith(SANITIZER));
+    return from int[] choices in picks
+           where cases.some(c => c.id == caseId(t, choices, transform) && caseSignature(c, outcomes) == sig)
+           select choices;
+}
+
+function freshDir(string dir) returns error? {
+    if check file:test(dir, file:EXISTS) {
+        check file:remove(dir, file:RECURSIVE);
+    }
+    check file:createDir(dir, file:RECURSIVE);
 }
 
 function signature(string dir, string[] lines, boolean inSubset) returns Signature|error {

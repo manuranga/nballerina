@@ -1,9 +1,12 @@
 import ballerina/file;
 import ballerina/io;
 
-const USAGE = "usage: difftest compare DIR CLASSIFIED | shrink FILE DIR";
+const USAGE = "usage: difftest compare DIR CLASSIFIED | shrink FILE DIR | gt ARG...";
 
 public function main(string command, string... args) returns error? {
+    if command == "gt" {
+        exit(gt(args));
+    }
     match [command, args.length()] {
         ["compare", 2] => {
             check compareResults(args[0], args[1]);

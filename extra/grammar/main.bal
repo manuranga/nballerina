@@ -82,6 +82,9 @@ function readGrammar(string paths) returns Layer[]|error {
         if prods is SyntaxError {
             return error(string `${path}:${prods.detail().line}: ${prods.message()}`);
         }
+        if prods.length() == 0 {
+            return error(string `${path}: no productions`);
+        }
         layers.push({ path, prods });
     }
     return layers;

@@ -531,8 +531,8 @@ function toInsn(FuncParseContext pc, Insn insnSexpr, Position? posSexpr) returns
                 insn = { name, op, pos, result: lookupRegister(pc, result), operand: toOperand(pc, operand) };
             }
             var [_, result, ...operands] => {
-                insn = { name, op, pos, result: lookupRegister(pc, checkpanic result.ensureType()), // JBUG: need ensureType
-                         operands: from var operand in operands select toOperand(pc, checkpanic operand.ensureType()) };
+                insn = { name, op, pos, result: lookupRegister(pc, result),
+                         operands: from var operand in operands select toOperand(pc, operand) };
             }
         }
     }

@@ -7,6 +7,8 @@ function testOutcome() {
         ["nballerina", { phase: "compile", status: 1, stdout: "", stderr: "a.bal:1:2: unimplemented error[method-call]: x\n  f()\nerror: compilation of 1 file failed" },
          { kind: "unimplemented", reason: "a.bal:1:2: unimplemented error[method-call]: x" }],
         ["nballerina", { phase: "compile", status: 1, stdout: "", stderr: "error: internal error: x" }, { kind: "crash", reason: "error: internal error: x" }],
+        ["nballerina-asan", { phase: "run", status: 1, stdout: "", stderr: "====\n==1==ERROR: AddressSanitizer: SEGV on unknown address\n    #0 f" },
+         { kind: "crash", reason: "==1==ERROR: AddressSanitizer: SEGV on unknown address" }],
         ["nballerina", { phase: "link", status: 1, stdout: "", stderr: "llvm-link: invalid" }, { kind: "crash", reason: "llvm-link: invalid" }],
         ["nballerina", { phase: "run", status: 134, stdout: "1\n", stderr: "panic: divide by zero\n    f 3" }, { kind: "panic", stdout: "1\n", reason: "panic: divide by zero" }],
         ["nballerina", { phase: "run", status: 139, stdout: "", stderr: "" }, { kind: "crash" }],

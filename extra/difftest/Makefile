@@ -26,8 +26,12 @@ endif
 COUNT?=200
 GENERATED_DIR=$(BUILD_DIR)/generated/$(SEED)
 IMPLS=nballerina jballerina nutcracker
+ASAN_RUNTIME=$(BUILD_DIR)/runtime-asan
+# -fno-sanitize=function until #44 is fixed
+ASAN_CFLAGS=-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize=function -fno-sanitize-recover=all \
+	-fsanitize-ignorelist=$(abspath $(RUNTIME))/sanitize-ignore.txt
 export JAVA CLANG LLVM_LINK JBALLERINA NUTCRACKER TIMEOUT NBALLERINA_JAR RUNTIME
-TARGETS=all clean test baseline generated shrink report
+TARGETS=all clean test baseline generated shrink report guided
 
 all: $(DIFFTEST_JAR)
 
@@ -54,6 +58,13 @@ generated:
 shrink: $(DIFFTEST_JAR) $(NBALLERINA_DEPS)
 	mkdir -p $(BUILD_DIR)/shrink/$(basename $(notdir $(FILE)))
 	$(DIFFTEST) shrink $(FILE) $(BUILD_DIR)/shrink/$(basename $(notdir $(FILE)))
+
+# Builds what ./gt needs: the tools, nBallerina, and a copy of its runtime with sanitizers
+guided: $(DIFFTEST_JAR) $(NBALLERINA_DEPS)
+	$(MAKE) -C ../grammar all
+	mkdir -p $(ASAN_RUNTIME)
+	rsync -a --exclude='*.o' --exclude='*.bc' --exclude='*.a' --exclude=tests $(RUNTIME)/ $(ASAN_RUNTIME)
+	$(MAKE) -C $(ASAN_RUNTIME) dist CFLAGS='$(ASAN_CFLAGS)'
 
 # Runs each program matching PATTERN in SRC_DIR on each implementation, and reports the findings
 PROGRAMS=$(patsubst $(SRC_DIR)/%.bal,%,$(call SINGLE_MODULE,$(wildcard $(SRC_DIR)/$(PATTERN))))

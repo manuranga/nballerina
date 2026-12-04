@@ -2,8 +2,10 @@ import ballerina/lang.regexp;
 
 // The outcome of running a program on an implementation, classified from what run.sh records.
 
-type Impl "nballerina"|"jballerina"|"nutcracker";
+// nballerina-asan is nBallerina with a runtime built with sanitizers; nballerina-check is its compiler alone.
+type Impl "nballerina"|"nballerina-asan"|"nballerina-check"|"jballerina"|"nutcracker";
 
+// The implementations that are compared
 final readonly & Impl[] impls = ["nballerina", "jballerina", "nutcracker"];
 
 type ErrorKind "syntax"|"semantic"|"unimplemented";
@@ -39,7 +41,7 @@ function outcome(Impl impl, Run r) returns Outcome {
     }
     string[] lines = re `\n`.split(r.stderr);
     match impl {
-        "nballerina" => {
+        "nballerina"|"nballerina-asan" => {
             return nballerinaOutcome(r, lines);
         }
         "jballerina" => {
@@ -112,7 +114,11 @@ function panicOutcome(Run r, string[] lines) returns Outcome {
     return reason == "" ? crash(lines) : { kind: "panic", stdout: r.stdout, reason };
 }
 
-function crash(string[] lines) returns Outcome => { kind: "crash", reason: lines[0] };
+// The reason is the report of a sanitizer if there is one.
+function crash(string[] lines) returns Outcome {
+    var [_, report] = firstMatch(re `.*(Sanitizer|runtime error): .*`, lines);
+    return { kind: "crash", reason: report == "" ? lines[0] : report };
+}
 
 // Returns the first group, if any, and the first line of lines that matches re.
 function firstMatch(regexp:RegExp re, string[] lines) returns [string?, string] {

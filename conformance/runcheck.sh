@@ -16,12 +16,17 @@ mkdir -p "$parent/actual"
 if test $kind == p; then
     balFile=`echo "$b" | sed -e 's/.exe/.bal/'`
     $("./$1" >/dev/null 2>"$out")
+    status=$?
+    expected=134 # SIGABRT
     # this verifies we got a panic
     if [[ -z $(grep '[^[:space:]]' "$out") ]] ; then
       echo "expected panic"
     fi
 else
     "./$1" >"$out"
+    status=$?
+    expected=0
     diff -u "$2" "$out"
 fi
+test $status == $expected || echo "exit status $status, expected $expected"
 

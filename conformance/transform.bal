@@ -1,263 +1,178 @@
+// Checks manifest.txt against the classification of the conformance cases by the subset grammar,
+// and writes the included cases, transformed for nBallerina, to tests/.
 import ballerina/io;
 import ballerina/file;
 
-type BaltTestCase record {|
+public type Options record {|
+    // Directory that the paths in the manifest are relative to
+    string base;
+    string manifest;
+    // Output of `grammar classify` for the same files
+    string classified;
+    // Where to write the manifest that agrees with the classification
+    string expectedManifest;
+    string out;
+|};
+
+type BaltCase record {|
+    string path;
+    // Line of the first line of content
+    int line;
+    string id;
     string[] header;
-    string[] labels;
     string[] content;
 |};
 
-enum State {
-    BOF,
-    HEADER,
-    LABEL,
-    CONTENT
-}
-
-public type Options record {
-    string? skipList = ();
-};
-
 public function main(string[] paths, *Options opts) returns error? {
-    string? skipList = opts.skipList;
-    string[][] skipLabels = skipList != () ? check parseSkipList(skipList) : [];
-    int skipped = 0;
-    int total = 0;
+    map<string> manifest = check readManifest(opts.manifest);
+    map<string> classified = check readClassified(opts.classified);
+    string[] expected = [];
+    string[] disagreements = [];
+    map<BaltCase[]> included = {};
     foreach string path in paths {
-        BaltTestCase[] tests = check parseTest(path);
-        total += tests.length();
+        string relPath = check file:relativePath(opts.base, path);
+        foreach BaltCase c in check readCases(path, relPath) {
+            string key = c.path + " " + c.id;
+            string? status = manifest[key];
+            string? cls = classified[path + ":" + c.line.toString()];
+            if cls == () {
+                return error(string `${path}:${c.line}: not classified`);
+            }
+            string expectedStatus = expectedCaseStatus(status, cls);
+            expected.push(key + " " + expectedStatus);
+            if status != expectedStatus {
+                disagreements.push(string `${path}:${c.line}: ${key} ${status ?: "missing"}, expected ${expectedStatus}`);
+            }
+            if status == "in" {
+                BaltCase[]? cases = included[path];
+                if cases == () {
+                    included[path] = [c];
+                }
+                else {
+                    cases.push(c);
+                }
+            }
+            _ = manifest.removeIfHasKey(key);
+        }
+    }
+    check io:fileWriteLines(opts.expectedManifest, expected);
+    foreach string key in manifest.keys() {
+        disagreements.push(string `${key}: not a case`);
+    }
+    if disagreements.length() > 0 {
+        io:println("\n".'join(...disagreements));
+        return error(string `${opts.manifest} disagrees with the classification in ${disagreements.length()} lines; ${opts.expectedManifest} agrees`);
+    }
+    foreach var [path, cases] in included.entries() {
         string[] parts = check file:splitPath(path);
-        string filename = parts[parts.length() - 1];
-        string dir = parts[parts.length() - 2];
-        skipped += check outputTest(tests, dir, filename, skipLabels);
+        string dir = check file:joinPath(opts.out, parts[parts.length() - 2]);
+        check file:createDir(dir, file:RECURSIVE);
+        check io:fileWriteLines(check file:joinPath(dir, parts[parts.length() - 1]),
+                                from BaltCase c in cases from string line in transformCase(c) select line);
     }
-    io:println("skipped: ", skipped);
-    io:println("updated: ", total - skipped);
-    io:println("total: ", total);
 }
 
-function parseTest(string path) returns BaltTestCase[]|io:Error {
-    BaltTestCase[] testCases = [];
+// The classification decides syntax exclusions; other statuses are curated by hand.
+// A parser-error case without a syntax error is mislabelled, which is a problem in the test.
+function expectedCaseStatus(string? status, string classified) returns string {
+    if classified == "in" {
+        return status == () || status.startsWith("out syntax:") ? "in" : status;
+    }
+    if status != () && status.startsWith("out test:") && classified == "no syntax error" {
+        return status;
+    }
+    return "out syntax: " + classified;
+}
+
+// Lines are `path id in` or `path id out kind: detail`, where kind is one of syntax, semantic,
+// bug and test.
+function readManifest(string path) returns map<string>|error {
+    map<string> manifest = {};
+    foreach string line in check io:fileReadLines(path) {
+        if line == "" || line.startsWith("#") {
+            continue;
+        }
+        string[] fields = re ` `.split(line);
+        if fields.length() < 3 {
+            return error(string `bad manifest line: ${line}`);
+        }
+        string key = fields[0] + " " + fields[1];
+        if manifest.hasKey(key) {
+            return error(string `duplicate manifest line: ${line}`);
+        }
+        manifest[key] = line.substring(key.length() + 1);
+    }
+    return manifest;
+}
+
+// Maps `path:line` to `in`, or to the reason a case is out, without line numbers.
+function readClassified(string path) returns map<string>|error {
+    map<string> classified = {};
+    foreach string line in check io:fileReadLines(path) {
+        int? sep = line.indexOf(": ");
+        if sep == () {
+            continue;
+        }
+        string result = line.substring(sep + 2);
+        int? out = result.indexOf("out: ");
+        string reason = out == () ? "in" : result.substring(out + "out: ".length());
+        reason = re `, but first error expected at line [0-9]+`.replace(reason, " before the first expected error");
+        classified[line.substring(0, sep)] = re ` at line [0-9]+`.replace(reason, "");
+    }
+    return classified;
+}
+
+function readCases(string path, string relPath) returns BaltCase[]|error {
     string[] lines = check io:fileReadLines(path);
-    string[] header = [];
-    string[] labels = [];
-    string[] content = [];
-    boolean useIoLib = false;
-    State s = BOF;
-    foreach string line in lines {
-        if line.startsWith("Test-Case:") {
-            if s != BOF {
-                content = addImports(content, useIoLib);
-                testCases.push({ header, labels, content });
-                header = [];
-                labels = [];
-                content = [];
-                useIoLib = false;
-            }
-            s = HEADER;
-            header.push(line);
+    BaltCase[] cases = [];
+    map<int> idCounts = {};
+    int i = 0;
+    while i < lines.length() {
+        if !lines[i].startsWith("Test-Case:") {
+            return error(string `${path}:${i + 1}: expected Test-Case`);
         }
-        else if line.startsWith("Labels:") {
-            var [_, fBody] = parseField(line);
-            labels = parseCharSeparatedList(fBody, ",");
-            s = LABEL;
+        int headerStart = i;
+        while i < lines.length() && lines[i].trim() != "" {
+            i += 1;
         }
-        else if s is HEADER|LABEL && line.trim() == "" {
-            s = CONTENT;
+        string[] header = lines.slice(headerStart, i);
+        i += 1;
+        int contentStart = i;
+        while i < lines.length() && !lines[i].startsWith("Test-Case:") {
+            i += 1;
         }
-        else {
-            match s {
-                HEADER => {
-                    header.push(line);
-                }
-                LABEL => {
-                    labels.push(...parseCharSeparatedList(line, ","));
-                }
-                CONTENT => {
-                    var [contentLine, newLabels] = transformContent(line);
-                    useIoLib = useIoLib ? useIoLib : contentLine.indexOf("io:") != ();
-                    content.push(contentLine);
-                    foreach var label in newLabels {
-                        if labels.indexOf(label) == () {
-                            labels.push(label);
-                        }
-                    }
-                }
-            }
+        string[] content = lines.slice(contentStart, i);
+        while content.length() > 0 && content[content.length() - 1].trim() == "" {
+            _ = content.pop();
         }
+        string id = caseHash(header[0] + "\n" + "\n".'join(...content));
+        int count = idCounts[id] ?: 0;
+        idCounts[id] = count + 1;
+        cases.push({ path: relPath, line: contentStart + 1, id: count == 0 ? id : id + "." + count.toString(), header, content });
     }
-    if s != BOF {
-        content = addImports(content, useIoLib);
-        testCases.push({ header, labels, content });
-    }
-    return testCases;
+    return cases;
 }
 
-function addImports(string[] content, boolean useIoLib) returns string [] {
-    if useIoLib {
-        string[] newContent = ["import ballerina/io;"];
-        newContent.push(...content);
-        return newContent;
+// 32-bit FNV-1a of the code points, so that a case keeps its ID when other cases change.
+function caseHash(string s) returns string {
+    int h = 0x811C9DC5;
+    foreach int c in s.toCodePointInts() {
+        h = ((h ^ c) * 0x01000193) & 0xFFFFFFFF;
     }
-    return content;
+    string hex = h.toHexString();
+    return "00000000".substring(hex.length()) + hex;
 }
 
-function parseSkipList(string skipListPath) returns string[][]|io:Error {
-    return from string line in check io:fileReadLines(skipListPath) select parseCharSeparatedList(line, " ");
-}
-
-function transformContent(string line) returns [string, string[]] {
-    string[] newLabels = [];
-    string initFunc = "function init()";
-    string newLine;
-    if line.startsWith(initFunc) {
-        newLine = "public function main()" + line.substring(initFunc.length());
-        if line.indexOf("returns error") != () {
-            newLabels.push("main-error");
-        }
+// nBallerina runs `main` and needs `ballerina/io` to be imported.
+function transformCase(BaltCase c) returns string[] {
+    string[] lines = [...c.header, string `Case-Id: ${c.path}:${c.line} ${c.id}`, ""];
+    if c.content.some(line => line.includes("io:")) {
+        lines.push("import ballerina/io;");
     }
-    else {
-        newLine = line;
+    foreach string line in c.content {
+        string l = line.startsWith("function init()") ? "public function main()" + line.substring("function init()".length()) : line;
+        // An empty `@output` needs the space that would separate it from the output
+        lines.push(l.endsWith("@output") ? l + " " : l);
     }
-    if line.startsWith("int") {
-        // this is sufficient to catch current cases but not all possible cases
-        newLabels.push("mod-var-decl");
-    }
-    if line.indexOf("xml") is int {
-        newLabels.push("xml");
-    }
-    if line.indexOf("toBalString()") is int {
-        newLabels.push("value:toBalString");
-    }
-    if line.indexOf("toString()") is int {
-        newLabels.push("value:toString");
-    }
-    if line.indexOf("decimal") is int && line.indexOf("10092233720368547758081009223372036854775") is int {
-        // maximum value for decimal is implementation specific and this is the max for jBallerina
-        newLabels.push("decimal-max");
-    }
-    if line.indexOf("= +") is int {
-        // this is sufficient to catch current cases but not all possible cases
-        newLabels.push("unary-plus");
-    }
-    if line.indexOf("?:") is int || line.indexOf(" ?") is int {
-        newLabels.push("ternary-conditional-expr");
-    }
-    if line.indexOf("[*]") is int {
-        newLabels.push("inferred-array-length");
-    }
-    if line.indexOf("?;") is int {
-        // this is sufficient to catch current cases but not all possible cases
-        int? starIndex = line.indexOf("{");
-        int? endIndex = line.indexOf("}");
-        int targetIndex = <int>line.indexOf("?;");
-        if starIndex is int && endIndex is int && starIndex < targetIndex && targetIndex < endIndex {
-            newLabels.push("optional-field");
-        }
-    }
-    if line.endsWith("@output") {
-        newLine = newLine + " ";
-    }
-    return [newLine, newLabels];
-}
-
-function parseField(string s) returns [string, string] {
-    int? i = s.indexOf(":");
-    if i == () {
-        panic error("Missing `:` in field : " + s);
-    } else {
-        string fieldName = s.substring(0, i);
-        string fieldValue = s.substring(i + 1);
-        return [fieldName, fieldValue.trim()];
-    }
-}
-
-function parseCharSeparatedList(string s, string:Char sep) returns string[] {
-    string[] labels = [];
-    string[] content = [];
-    foreach string:Char c in s {
-        if c == sep {
-            labels.push("".'join(...content));
-            content = [];
-        }
-        else if c == " " {
-            continue;
-        }
-        else {
-            content.push(c);
-        }
-    }
-    if content.length() != 0 {
-        labels.push("".'join(...content));
-    }
-    return labels;
-}
-
-// these are the test ids for tests we currently can't automatically fix by this script, tests are numbered starting with 1
-map<int[]> skipTest = {
-    "logical_and_expr.balt": [44, 50, 53], // JBUG, not allowed under current grammer
-    "logical_or_expr.balt": [42, 51, 54], // JBUG, not allowed under current grammer
-    "list_constructor.balt": [6, 13, 15], // #1003, JBUG, JBUG
-    "negation_is_expr.balt": [38, 39, 54, 84, 87, 88], // JBUG
-    "is_expr.balt": [38, 39, 54, 84, 87, 88], // JBUG
-    // decimal presentation JBUG #1046
-    "decimal_addition.balt": [1, 2, 11, 12],
-    "decimal_subtraction.balt": [1, 2, 11, 12],
-    "fixed_length_array_member_access_expr.balt": [14], // member access on a list constructor expr #1003
-    // not allowed under current grammar
-    "mapping_constructor_expr.balt": [8, 13, 11, 12], // unicode in the field name 8, 13; variable-name-field 11, 12
-    // unary plus
-    "shift_expression.balt": [2],
-    // unused variable
-    "signed8.balt": [2],
-    "signed32.balt": [2],
-    "right_shift.balt": [47],
-    "unsigned_right_shift.balt": [47, 146]
-};
-
-function outputTest(BaltTestCase[] tests, string dir, string filename, string[][] skipLabels) returns int|io:Error {
-    string[] body = [];
-    int skipped = 0;
-    int index = 0;
-    int[] skipIndices = skipTest.hasKey(filename) ? skipTest.get(filename) : [];
-    foreach BaltTestCase test in tests {
-        index += 1;
-        boolean skipTest = false;
-        foreach int skipIndex in skipIndices {
-            if skipIndex == index {
-                skipTest = true;
-                break;
-            }
-        }
-        if skipTest || !testValid(test, skipLabels) {
-            skipped += 1;
-            continue;
-        }
-        body.push(...test.header);
-        body.push("Labels: " + ", ".'join(...test.labels));
-        body.push("");
-        body.push(...test.content);
-    }
-    if body.length() == 0 {
-        return skipped;
-    }
-    string outputFileName = string `./tests/${dir}/${filename}`;
-    check io:fileWriteLines(outputFileName, body);
-    return skipped;
-}
-
-function testValid(BaltTestCase test, string[][] skipLabels) returns boolean {
-    foreach string[] labelGroup in skipLabels {
-        boolean invalid = true;
-        foreach string label in labelGroup {
-            if test.labels.indexOf(label, 0) == () {
-                invalid = false;
-                break;
-            }
-        }
-        if invalid {
-            return false;
-        }
-    }
-    return true;
+    return lines;
 }

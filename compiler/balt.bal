@@ -1,5 +1,6 @@
 import wso2/nballerina.comm.err;
 import wso2/nballerina.nback;
+import wso2/nballerina.comm.diagnostic as d;
 import ballerina/io;
 import ballerina/file;
 
@@ -28,31 +29,56 @@ const CONTINUATION_WS = " ";
 
 function compileBaltFile(string filename, string basename, string outDir, nback:Options nbackOptions, Options options) returns error? {
     BaltTestCase[] tests = check parseBalt(filename);
+    int failures = 0;
     foreach var [i, t] in tests.enumerate() {
-        if t.header["Fail-Issue"] != () {
-            continue;
-        }
         string outBasename = check chooseBaltCaseOutputFilename(filename, t, i);
-        string[] lines = t.content;
         LlvmEmitter emitter = new(check file:joinPath(outDir, outBasename), nbackOptions, options);
-        CompileError? err = compileBalFile({ lines }, basename, emitter);
-        TestKind kind = t.header.Test\-Case;
-        if kind == "panic" && err != () {
-            continue;
+        CompileError? err = compileBalFile({ lines: t.content }, basename, emitter);
+        string? failure = baltFailure(t, err);
+        if failure != () {
+            string id = t.header["Case-Id"] ?: string `${filename}:${t.offset}`;
+            io:println(string `${id}: ${failure}`);
+            failures += 1;
         }
-        if kind is "parser-error"|"error" {
-            if !(kind == "error" ? err is err:Semantic : err is err:Syntax) {
-                panic error("expected " + kind + " in " + filename + " test: " + (i + 1).toString());
-            }
+        else if t.header.Test\-Case is "output"|"panic" {
+            string? expectOutDir = options.expectOutDir;
+            string expectFilename = check file:joinPath(expectOutDir ?: outDir, outBasename) + ".txt";
+            check io:fileWriteLines(expectFilename, expect(t.content));
         }
-        else if err != () {
-            io:println("unexpected error in ", filename, " test: ", i + 1);
-            return err;
-        }
-        string? expectOutDir = options.expectOutDir;
-        string expectFilename = check file:joinPath(expectOutDir ?: outDir, outBasename) + ".txt";
-        check io:fileWriteLines(expectFilename, expect(t.content));
     }
+    if failures > 0 {
+        return error(string `${failures} cases in ${filename} failed to compile as expected`);
+    }
+}
+
+// An error case expects a semantic error on a line with `@error`; a parser-error case expects
+// a syntax error on the first such line.
+function baltFailure(BaltTestCase t, CompileError? err) returns string? {
+    TestKind kind = t.header.Test\-Case;
+    if kind is "output"|"panic" {
+        return err == () ? () : "unexpected " + errorString(err);
+    }
+    if err !is err:Semantic|err:Syntax {
+        return err == () ? "expected an error" : "unexpected " + errorString(err);
+    }
+    int line = d:locationLineColumn(err.detail().location)[0];
+    int[] errorLines = from var [i, l] in t.content.enumerate() where l.includes("// " + ERROR_MARKER) select i + 1;
+    boolean ok;
+    if kind == "error" {
+        ok = err is err:Semantic && errorLines.indexOf(line) != ();
+    }
+    else {
+        ok = err is err:Syntax && errorLines.length() > 0 && errorLines[0] == line;
+    }
+    return ok ? () : "unexpected " + errorString(err);
+}
+
+function errorString(CompileError err) returns string {
+    if err is err:Diagnostic {
+        d:Diagnostic diag = err.detail();
+        return string `${diag.category} error at line ${d:locationLineColumn(diag.location)[0]}: ${diag.message}`;
+    }
+    return err.message();
 }
 
 function parseBalt(string path) returns  BaltTestCase[]|io:Error|file:Error|err:Diagnostic {
@@ -164,10 +190,16 @@ function expect(string[] src) returns string[] {
     return expect;
 }
 
+// A case with a Case-Id header is named by the ID, which is its last word.
 function chooseBaltCaseOutputFilename(string filename, BaltTestCase t, int i) returns string|file:Error {
-   string basename = check file:basename(filename);
-   basename = basename.substring(0, basename.length() - 5);
-   return basename + pad4(i.toString()) + "L" + pad4(t.offset.toString()) + "-" + testKindToLetter(t.header.Test\-Case);
+    string basename = check file:basename(filename);
+    basename = basename.substring(0, basename.length() - 5);
+    string kind = testKindToLetter(t.header.Test\-Case);
+    string? caseId = t.header["Case-Id"];
+    if caseId != () {
+        return basename + "-" + caseId.substring((caseId.lastIndexOf(" ") ?: -1) + 1) + "-" + kind;
+    }
+    return basename + pad4(i.toString()) + "L" + pad4(t.offset.toString()) + "-" + kind;
 }
 
 function testKindToLetter(TestKind k) returns string:Char {

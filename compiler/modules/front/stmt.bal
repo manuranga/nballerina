@@ -548,12 +548,12 @@ function codeGenWhileStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChai
     int startRegister = cx.nextRegisterNumber();
     var { trueMerger, falseMerger } = check codeGenExprForCond(ec, loopHead, stmt.condition);
     if trueMerger is () && falseMerger is TypeMerger {
-        if stmt.body.length() == 0 {
-            return codeGenTypeMergeFromMerger(ec, falseMerger, stmt.body.startPos);
-        }
-        else {
+        if stmt.body.stmts.length() != 0 {
             return cx.semanticErr("unreachable code", stmt.body.stmts[0].startPos);
         }
+        var effect = codeGenTypeMergeFromMerger(ec, falseMerger, stmt.body.startPos);
+        cx.closeRegion(effect.block.label);
+        return effect;
     }
     else if trueMerger is TypeMerger && falseMerger is () {
         return finishCodeGenWhileStmt(cx, initialBindings, stmt, loopHead, trueMerger, startRegister);

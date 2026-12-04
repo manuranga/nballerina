@@ -165,11 +165,12 @@ function createTypeUsage(table<UsedSemType> usedSemTypes) returns TypeUsage {
         if used.constructType != () {
             use = USED_CONSTRUCT;
         }
+        // JBUG cast; natural code is `use |= USED_TYPE_TEST`
         if used.typeTest != () {
-            use |= USED_TYPE_TEST;
+            use |= <byte>USED_TYPE_TEST;
         }
         if used.exactify != () {
-            use |= USED_EXACTIFY;
+            use |= <byte>USED_EXACTIFY;
         }
         uses.push(use);
     }

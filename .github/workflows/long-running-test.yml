@@ -1,0 +1,45 @@
+name: Long running test
+
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - .github/workflows/long-running-test.yml
+      - .github/long-running-test.sh
+      - compiler/tests/propositionGenerator.bal
+      - compiler/tests/testSemtypePropositions.bal
+      - compiler/modules/types.regex/tests/regextest.bal
+  workflow_dispatch:
+
+jobs:
+  test:
+    env:
+      JBAL_VERSION: '2201.14.2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [testSubtyping, testNonEmptyTypes, testReturnTypes, testRandomRegexGeneration]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Cache jBallerina
+        id: cache-jbal
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/ballerina-${{ env.JBAL_VERSION }}-*.*
+          key: jbal-${{ env.JBAL_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+      - name: Download jBallerina deb
+        if: steps.cache-jbal.outputs.cache-hit != 'true'
+        run: |
+          curl -L "https://github.com/ballerina-platform/ballerina-distribution/releases/download/v$JBAL_VERSION/ballerina-$JBAL_VERSION-swan-lake-linux-x64.deb" > $HOME/ballerina-$JBAL_VERSION-swan-lake-linux-x64.deb
+      - name: Install jBallerina deb
+        run: |
+          sudo dpkg -i $HOME/ballerina-$JBAL_VERSION-swan-lake-linux-x64.deb
+          echo "/usr/lib/ballerina/bin" >> $GITHUB_PATH
+          echo "/usr/lib/ballerina/dependencies/jdk-25.0.5+8-jre/bin" >> $GITHUB_PATH
+      - name: Test
+        run: ./.github/long-running-test.sh ${{ matrix.test }} 30m

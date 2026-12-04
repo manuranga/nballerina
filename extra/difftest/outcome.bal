@@ -53,7 +53,7 @@ function outcome(Impl impl, Run r) returns Outcome {
 
 function nballerinaOutcome(Run r, string[] lines) returns Outcome {
     if r.phase == "compile" {
-        var [kind, reason] = firstMatch(re `^.*:[0-9]+:[0-9]+: (syntax|semantic|unimplemented) error: .*`, lines);
+        var [kind, reason] = firstMatch(re `^.*:[0-9]+:[0-9]+: (syntax|semantic|unimplemented) error(\[[a-z-]+\])?: .*`, lines);
         if kind is ErrorKind {
             return { kind, reason };
         }

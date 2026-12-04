@@ -16,13 +16,17 @@ final readonly & Category[] categories = [
 ];
 
 // A program outside the subset may be rejected by nBallerina with a syntax or unimplemented error;
-// otherwise it must behave as the spec says, as a program in the subset must.
+// otherwise it must behave as the spec says, as a program in the subset must. An unimplemented error
+// on a program in the subset is a missing restriction of the subset or a bug.
 function category(Outcomes o, boolean inSubset) returns Category {
     var { nballerina: nb, jballerina: jb, nutcracker: nc } = o;
     if nb.kind == "crash" {
         return "nballerina crash";
     }
-    if !inSubset && (nb.kind == "syntax" || nb.kind == "unimplemented") {
+    if nb.kind == "unimplemented" {
+        return inSubset ? "unimplemented in subset" : "rejected";
+    }
+    if !inSubset && nb.kind == "syntax" {
         return "rejected";
     }
     boolean nbjb = same(nb, jb);
@@ -34,7 +38,7 @@ function category(Outcomes o, boolean inSubset) returns Category {
         return "error kind differs";
     }
     if same(jb, nc) {
-        return nb.kind == "unimplemented" ? "unimplemented in subset" : "nballerina differs";
+        return "nballerina differs";
     }
     return nbjb ? "nutcracker differs" : nbnc ? "jballerina differs" : "all differ";
 }

@@ -1,12 +1,12 @@
 import ballerina/file;
 import ballerina/io;
 
-const USAGE = "usage: difftest compare DIR | shrink FILE DIR";
+const USAGE = "usage: difftest compare DIR CLASSIFIED | shrink FILE DIR";
 
 public function main(string command, string... args) returns error? {
     match [command, args.length()] {
-        ["compare", 1] => {
-            check compareResults(args[0]);
+        ["compare", 2] => {
+            check compareResults(args[0], args[1]);
         }
         ["shrink", 2] => {
             check shrink(args[0], args[1]);
@@ -18,13 +18,22 @@ public function main(string command, string... args) returns error? {
 }
 
 // Reports each program under dir whose outcomes are a finding, then the count of each category.
-function compareResults(string dir) returns error? {
+// Whether a program is in the subset is read from the output of `grammar classify` for the programs,
+// named relative to their source directory. Fails if there is an unimplemented error in the subset.
+function compareResults(string dir, string classified) returns error? {
     string root = check file:getAbsolutePath(dir);
+    map<boolean> inSubset = map from string line in check io:fileReadLines(classified)
+                            let int? sep = line.indexOf(".bal:1: ") where sep != ()
+                            select [line.substring(0, sep), line.endsWith(": in")];
     map<int> counts = {};
     foreach string path in check programDirs(root) {
         string name = path.substring(root.length() + 1);
         Outcomes o = check readOutcomes(path);
-        Category c = category(o, !name.endsWith(OUT_SUFFIX));
+        boolean? isIn = inSubset[name];
+        if isIn == () {
+            return error(string `${name}: not classified`);
+        }
+        Category c = category(o, isIn);
         counts[c] = (counts[c] ?: 0) + 1;
         if c != "agree" && c != "rejected" {
             io:println(string `${name}: ${c}`);
@@ -39,10 +48,10 @@ function compareResults(string dir) returns error? {
             io:println(string `${n} ${c}`);
         }
     }
+    if counts.hasKey("unimplemented in subset") {
+        return error("unimplemented errors in the subset");
+    }
 }
-
-// A generated program outside the subset has a name ending with this.
-const OUT_SUFFIX = "-out";
 
 // Directories under dir with results, in order.
 function programDirs(string dir) returns string[]|error {

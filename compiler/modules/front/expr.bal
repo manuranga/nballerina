@@ -717,8 +717,9 @@ function codeGenNegateExpr(ExprContext cx, bir:BasicBlock nextBlock, Position po
     return { result, block: nextBlock };
 }
 
-function codeGenArithmeticBinaryExpr(ExprContext cx, bir:BasicBlock bb, bir:ArithmeticBinaryOp op, Position pos, bir:Operand lhs, bir:Operand rhs) returns CodeGenError|ExprEffect {
-    ArithmeticOperandPair? pair = arithmeticOperandPair(lhs, rhs);
+function codeGenArithmeticBinaryExpr(ExprContext cx, bir:BasicBlock startBlock, bir:ArithmeticBinaryOp op, Position pos, bir:Operand lhs, bir:Operand rhs) returns CodeGenError|ExprEffect {
+    var [convertedLhs, convertedRhs, bb] = check codeGenMixedNumericConvert(cx, startBlock, op, pos, lhs, rhs);
+    ArithmeticOperandPair? pair = arithmeticOperandPair(convertedLhs, convertedRhs);
     bir:TmpRegister result;
     if pair is IntOperandPair {
         readonly & bir:IntOperand[2] operands = pair[1];
@@ -802,6 +803,31 @@ function codeGenArithmeticBinaryExpr(ExprContext cx, bir:BasicBlock bb, bir:Arit
         return cx.semanticErr(`${op} not supported for operand types`, pos);
     }
     return { result, block: bb };
+}
+
+// Converts an int operand to the type of a float or decimal operand: either operand for `*`, only the right one for `/` and `%`.
+function codeGenMixedNumericConvert(ExprContext cx, bir:BasicBlock bb, bir:ArithmeticBinaryOp op, Position pos, bir:Operand lhs, bir:Operand rhs) returns CodeGenError|[bir:Operand, bir:Operand, bir:BasicBlock] {
+    t:BasicTypeBitSet? lhsType = fractionalType(lhs);
+    if lhsType != () && op is "*"|"/"|"%" && t:isSubtypeSimple(rhs.semType, t:INT) {
+        var { result, block } = check codeGenNumericConvert(cx, bb, rhs, lhsType, pos);
+        return [lhs, result, block];
+    }
+    t:BasicTypeBitSet? rhsType = fractionalType(rhs);
+    if rhsType != () && op == "*" && t:isSubtypeSimple(lhs.semType, t:INT) {
+        var { result, block } = check codeGenNumericConvert(cx, bb, lhs, rhsType, pos);
+        return [result, rhs, block];
+    }
+    return [lhs, rhs, bb];
+}
+
+function fractionalType(bir:Operand operand) returns t:BasicTypeBitSet? {
+    if t:isSubtypeSimple(operand.semType, t:FLOAT) {
+        return t:FLOAT;
+    }
+    if t:isSubtypeSimple(operand.semType, t:DECIMAL) {
+        return t:DECIMAL;
+    }
+    return ();
 }
 
 function intArithmeticOpNeverPanics(bir:ArithmeticBinaryOp op, bir:Operand[] operands) returns boolean {

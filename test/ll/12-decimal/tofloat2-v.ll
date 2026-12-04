@@ -32,7 +32,7 @@
 @.dec29 = internal unnamed_addr constant [2 x i64] [i64 27017403133889750, i64 -6750543997707485184], align 8
 declare ptr addrspace(1) @_bal_panic_construct(i64) cold
 declare void @_bal_panic(ptr addrspace(1)) noreturn cold
-declare double @_bal_decimal_to_float(ptr addrspace(1)) readonly
+declare double @_bal_decimal_to_float(ptr addrspace(1) readonly)
 declare ptr addrspace(1) @_bal_list_construct_8(ptr, i64)
 declare ptr addrspace(1) @_bal_float_to_tagged(double)
 declare void @_Bb02ioprintln(ptr addrspace(1))

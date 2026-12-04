@@ -6,8 +6,8 @@ declare void @_bal_panic(ptr addrspace(1)) noreturn cold
 declare ptr addrspace(1) @_bal_mapping_construct(ptr, i64)
 declare ptr addrspace(1) @_bal_tagged_clear_exact_ptr(ptr addrspace(1)) readnone
 declare i64 @_bal_mapping_set(ptr addrspace(1), ptr addrspace(1), ptr addrspace(1))
-declare ptr addrspace(1) @_bal_mapping_get(ptr addrspace(1), ptr addrspace(1)) readonly
-declare i64 @_bal_tagged_to_int(ptr addrspace(1)) readonly
+declare ptr addrspace(1) @_bal_mapping_get(ptr addrspace(1) readonly, ptr addrspace(1))
+declare i64 @_bal_tagged_to_int(ptr addrspace(1) readonly)
 declare {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64, i64) nocallback nofree nosync nounwind readnone speculatable willreturn
 declare ptr addrspace(1) @_bal_list_construct_8(ptr, i64)
 declare ptr addrspace(1) @_bal_int_to_tagged(i64)

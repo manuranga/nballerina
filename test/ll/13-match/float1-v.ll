@@ -3,7 +3,7 @@
 @_Bi04root1 = external constant {i32}
 declare ptr addrspace(1) @_bal_panic_construct(i64) cold
 declare void @_bal_panic(ptr addrspace(1)) noreturn cold
-declare i1 @_bal_type_contains_float(ptr, double) readonly
+declare i1 @_bal_type_contains_float(ptr readonly, double)
 declare ptr addrspace(1) @_bal_list_construct_8(ptr, i64)
 declare ptr addrspace(1) @_bal_float_to_tagged(double)
 declare void @_Bb02ioprintln(ptr addrspace(1))

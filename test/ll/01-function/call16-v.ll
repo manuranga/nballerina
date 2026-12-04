@@ -7,7 +7,7 @@ declare ptr addrspace(1) @_bal_list_construct_8(ptr, i64)
 declare ptr addrspace(1) @_bal_int_to_tagged(i64)
 declare void @_Bb02ioprintln(ptr addrspace(1))
 declare {i64, i1} @llvm.ssub.with.overflow.i64.i64(i64, i64) nocallback nofree nosync nounwind readnone speculatable willreturn
-declare i1 @_bal_type_contains_int(ptr, i64) readonly
+declare i1 @_bal_type_contains_int(ptr readonly, i64)
 define void @_B04rootmain() !dbg !5 {
   %1 = alloca i64
   %2 = alloca ptr addrspace(1)

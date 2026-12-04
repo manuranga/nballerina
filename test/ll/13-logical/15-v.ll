@@ -1,7 +1,7 @@
 @_bal_stack_guard = external global ptr
 declare ptr addrspace(1) @_bal_panic_construct(i64) cold
 declare void @_bal_panic(ptr addrspace(1)) noreturn cold
-declare double @_bal_tagged_to_float(ptr addrspace(1)) readonly
+declare double @_bal_tagged_to_float(ptr addrspace(1) readonly)
 define void @_B04rootmain() !dbg !5 {
   %x = alloca ptr addrspace(1)
   %x.1 = alloca ptr addrspace(1)

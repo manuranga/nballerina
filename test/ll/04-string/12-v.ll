@@ -7,7 +7,7 @@ declare ptr addrspace(1) @_bal_list_construct_8(ptr, i64)
 declare void @_Bb02ioprintln(ptr addrspace(1))
 declare i64 @_Bb0m4lang6stringlength(ptr addrspace(1))
 declare ptr addrspace(1) @_bal_int_to_tagged(i64)
-declare zeroext i1 @_bal_string_eq(ptr addrspace(1), ptr addrspace(1)) readonly
+declare zeroext i1 @_bal_string_eq(ptr addrspace(1) readonly, ptr addrspace(1) readonly)
 define void @_B04rootmain() !dbg !5 {
   %name = alloca ptr addrspace(1)
   %1 = alloca ptr addrspace(1)

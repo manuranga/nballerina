@@ -6,10 +6,10 @@ declare void @_bal_panic(ptr addrspace(1)) noreturn cold
 declare ptr addrspace(1) @_bal_list_construct_8(ptr, i64)
 declare void @_Bb02ioprintln(ptr addrspace(1))
 declare ptr addrspace(1) @_bal_float_to_tagged(double)
-declare zeroext i1 @_bal_string_eq(ptr addrspace(1), ptr addrspace(1)) readonly
-declare double @_bal_tagged_to_float(ptr addrspace(1)) readonly
-declare zeroext i1 @_bal_float_exact_eq(double, double) readonly
-declare zeroext i1 @_bal_exact_eq(ptr addrspace(1), ptr addrspace(1)) readonly
+declare zeroext i1 @_bal_string_eq(ptr addrspace(1) readonly, ptr addrspace(1) readonly)
+declare double @_bal_tagged_to_float(ptr addrspace(1) readonly)
+declare zeroext i1 @_bal_float_exact_eq(double, double)
+declare zeroext i1 @_bal_exact_eq(ptr addrspace(1) readonly, ptr addrspace(1) readonly)
 define void @_B04rootmain() !dbg !5 {
   %nan0 = alloca double
   %nan1 = alloca double

@@ -12,7 +12,7 @@ declare ptr addrspace(1) @_bal_tagged_clear_exact_any(ptr addrspace(1)) readnone
 declare void @_Bb02ioprintln(ptr addrspace(1))
 declare ptr addrspace(1) @llvm.ptrmask.p1.i64(ptr addrspace(1), i64) nocallback nofree nosync nounwind readnone speculatable willreturn
 declare ptr addrspace(1) @_bal_tagged_member_clear_exact_any(ptr addrspace(1), ptr addrspace(1)) readnone
-declare ptr addrspace(1) @_bal_mapping_get(ptr addrspace(1), ptr addrspace(1)) readonly
+declare ptr addrspace(1) @_bal_mapping_get(ptr addrspace(1) readonly, ptr addrspace(1))
 define void @_B04rootmain() !dbg !5 {
   %j = alloca ptr addrspace(1)
   %1 = alloca ptr addrspace(1)

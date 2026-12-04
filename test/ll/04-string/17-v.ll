@@ -8,12 +8,12 @@ declare i64 @_Bb0m4lang6stringlength(ptr addrspace(1))
 declare ptr addrspace(1) @_bal_list_construct_8(ptr, i64)
 declare ptr addrspace(1) @_bal_int_to_tagged(i64)
 declare void @_Bb02ioprintln(ptr addrspace(1))
-declare zeroext i1 @_bal_string_eq(ptr addrspace(1), ptr addrspace(1)) readonly
-declare i64 @_bal_string_cmp(ptr addrspace(1), ptr addrspace(1)) readonly
+declare zeroext i1 @_bal_string_eq(ptr addrspace(1) readonly, ptr addrspace(1) readonly)
+declare i64 @_bal_string_cmp(ptr addrspace(1) readonly, ptr addrspace(1) readonly)
 declare ptr addrspace(1) @_bal_string_concat(ptr addrspace(1), ptr addrspace(1))
 declare ptr addrspace(1) @_bal_mapping_construct(ptr, i64)
 declare i64 @_bal_mapping_set(ptr addrspace(1), ptr addrspace(1), ptr addrspace(1))
-declare ptr addrspace(1) @_bal_mapping_get(ptr addrspace(1), ptr addrspace(1)) readonly
+declare ptr addrspace(1) @_bal_mapping_get(ptr addrspace(1) readonly, ptr addrspace(1))
 declare ptr addrspace(1) @_bal_tagged_member_clear_exact_any(ptr addrspace(1), ptr addrspace(1)) readnone
 define void @_B04rootmain() !dbg !5 {
   %s1 = alloca ptr addrspace(1)

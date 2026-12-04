@@ -5,7 +5,7 @@ declare ptr addrspace(1) @_bal_panic_construct(i64) cold
 declare void @_bal_panic(ptr addrspace(1)) noreturn cold
 declare ptr addrspace(1) @_bal_list_construct_8(ptr, i64)
 declare void @_Bb02ioprintln(ptr addrspace(1))
-declare i1 @_bal_type_contains_int(ptr, i64) readonly
+declare i1 @_bal_type_contains_int(ptr readonly, i64)
 define void @_B04rootmain() !dbg !5 {
   %b = alloca i1
   %1 = alloca ptr addrspace(1)

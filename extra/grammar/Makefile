@@ -8,6 +8,7 @@ DOCS=../../docs
 SPEC=spec-2024R1.txt
 SUBSET=$(SPEC):$(DOCS)/subset15.md
 PREVIOUS_SUBSET=$(SPEC):$(BUILD_DIR)/subset14.txt
+VALID_TESTS=$(wildcard ../../compiler/testSuite/[0-9][0-9]-*/*-v.bal)
 TARGETS=all clean test check-spec
 
 all: $(GRAMMAR_JAR)
@@ -17,6 +18,8 @@ test: $(GRAMMAR_JAR) $(BUILD_DIR)/subset14.txt
 	$(GRAMMAR) lint $(SUBSET)
 	$(GRAMMAR) lint $(SUBSET):$(DOCS)/type-subset.md
 	$(GRAMMAR) check $(PREVIOUS_SUBSET) $(SUBSET)
+	@echo "classify valid tests"
+	@! $(GRAMMAR) classify $(SUBSET) $(VALID_TESTS) | grep ': out'
 
 check-spec: $(GRAMMAR_JAR)
 	$(GRAMMAR) check $(SUBSET) $(SPEC)

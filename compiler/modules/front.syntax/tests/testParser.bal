@@ -94,6 +94,9 @@ function testTokenizer(string k, string[] lines) returns error? {
         else {
             if k.includes("E") {
                 test:assertTrue(t is err:Syntax, "expected a syntax error on: " + "\n".'join(...lines));
+                if t is err:Syntax {
+                    _ = d:format(t.detail());
+                }
             }
             break;
         } 
@@ -149,6 +152,9 @@ function invalidTokenSourceFragments() returns map<TokenizerTestCase>|error {
     SingleStringTokenizerTestCase[] sources = [
         ["E", string`"`],
         ["E", "'"],
+        ["E", "'_"],
+        ["E", "#"],
+        ["E", "@"],
         ["E", "`"],
         ["E", string`"\"`],
         ["E", string`"\a"`],

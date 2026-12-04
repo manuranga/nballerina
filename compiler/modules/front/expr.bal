@@ -274,19 +274,19 @@ function codeGenExpr(ExprContext cx, bir:BasicBlock bb, t:SemType? expected, s:E
             return codeGenExpr(cx, bb, expected, groupedExpr);
         }
         var { opPos: pos, arithmeticOp: op, left, right } => {
-            var { lhs, rhs, nextBlock, ifNilBlock } = check codeGenBinaryNilLift(cx, expected, left, right, bb, pos);
-            return codeGenNilLiftResult(cx, check codeGenArithmeticBinaryExpr(cx, nextBlock, op, pos, lhs, rhs), ifNilBlock, pos);
+            var { lhs, rhs, nextBlock, ifNilBlocks } = check codeGenBinaryNilLift(cx, expected, left, right, bb, pos);
+            return codeGenNilLiftResult(cx, check codeGenArithmeticBinaryExpr(cx, nextBlock, op, pos, lhs, rhs), ifNilBlocks, pos);
         }
         // Negation
         { opPos: var pos, op: "-",  operand: var o } => {
-            var { operand, nextBlock, ifNilBlock } = check codeGenUnaryNilLift(cx, expected, o, bb, pos);
-            return codeGenNilLiftResult(cx, check codeGenNegateExpr(cx, nextBlock, pos, operand), ifNilBlock, pos);
+            var { operand, nextBlock, ifNilBlocks } = check codeGenUnaryNilLift(cx, expected, o, bb, pos);
+            return codeGenNilLiftResult(cx, check codeGenNegateExpr(cx, nextBlock, pos, operand), ifNilBlocks, pos);
         }
         // Bitwise complement
         { opPos: var pos, op: "~",  operand: var o } => {
-            var { operand, nextBlock, ifNilBlock } = check codeGenUnaryNilLift(cx, expected, o, bb, pos);
+            var { operand, nextBlock, ifNilBlocks } = check codeGenUnaryNilLift(cx, expected, o, bb, pos);
             bir:IntOperand intOperand = check validIntOperand(cx, operand, o);
-            return codeGenNilLiftResult(cx, check codeGenComplementExpr(cx, nextBlock, pos, intOperand), ifNilBlock, pos);
+            return codeGenNilLiftResult(cx, check codeGenComplementExpr(cx, nextBlock, pos, intOperand), ifNilBlocks, pos);
         }
         { opPos: var pos, op: "!",  operand: var o } => {
             return codeGenLogicalNotExpr(cx, bb, pos, o);
@@ -299,10 +299,10 @@ function codeGenExpr(ExprContext cx, bir:BasicBlock bb, t:SemType? expected, s:E
             return booleanEffectFromCondEffect(cx, check codeGenLogicalBinaryExpr(cx, bb, op, pos, left, right), pos);
         }
         var { opPos: pos, bitwiseOp: op, left, right } => {
-            var { lhs, rhs, nextBlock, ifNilBlock } = check codeGenBinaryNilLift(cx, expected, left, right, bb, pos);
+            var { lhs, rhs, nextBlock, ifNilBlocks } = check codeGenBinaryNilLift(cx, expected, left, right, bb, pos);
             bir:IntOperand l = check validIntOperand(cx, lhs, left);
             bir:IntOperand r = check validIntOperand(cx, rhs, right);
-            return codeGenNilLiftResult(cx, check codeGenBitwiseBinaryExpr(cx, nextBlock, op, pos, l, r), ifNilBlock, pos);
+            return codeGenNilLiftResult(cx, check codeGenBitwiseBinaryExpr(cx, nextBlock, op, pos, l, r), ifNilBlocks, pos);
         }
         // Equality appearing in a non-conditional stmt, eg: `x = y == 1;` no narrowing is possible
         var { opPos: pos, equalityOp: op, left, right } => {
@@ -510,8 +510,8 @@ function codeGenExprForCond(ExprContext cx, bir:BasicBlock bb, s:Expr expr) retu
     };
 }
 
-function codeGenNilLiftResult(ExprContext cx, ExprEffect nonNilEffect, bir:BasicBlock? ifNilBlock, Position pos) returns ExprEffect {
-    if ifNilBlock == () {
+function codeGenNilLiftResult(ExprContext cx, ExprEffect nonNilEffect, bir:BasicBlock[] ifNilBlocks, Position pos) returns ExprEffect {
+    if ifNilBlocks.length() == 0 {
         return nonNilEffect;
     }
     else {
@@ -521,9 +521,10 @@ function codeGenNilLiftResult(ExprContext cx, ExprEffect nonNilEffect, bir:Basic
 
         bir:AssignTmpRegister result = cx.createAssignTmpRegister(t:union(operandSemType(cx.mod.tc, nonNilResult), t:NIL), pos);
         bir:AssignInsn nilAssign = { result, operand: bir:NIL_OPERAND, pos };
-        ifNilBlock.insns.push(nilAssign);
         bir:BranchInsn branchInsn = { dest: block.label, pos };
-        ifNilBlock.insns.push(branchInsn);
+        foreach var ifNilBlock in ifNilBlocks {
+            ifNilBlock.insns.push(nilAssign, branchInsn);
+        }
 
         bir:AssignInsn valAssign = { result, operand: nonNilResult, pos };
         nonNilBlock.insns.push(valAssign);
@@ -535,34 +536,34 @@ function codeGenNilLiftResult(ExprContext cx, ExprEffect nonNilEffect, bir:Basic
 type NilLiftResult record {|
     bir:Operand[] operands;
     bir:BasicBlock nextBlock;
-    bir:BasicBlock? ifNilBlock;
+    bir:BasicBlock[] ifNilBlocks;
 |};
 
 type BinaryNilLiftResult record {|
     bir:Operand lhs;
     bir:Operand rhs;
     bir:BasicBlock nextBlock;
-    bir:BasicBlock? ifNilBlock = ();
+    bir:BasicBlock[] ifNilBlocks;
 |};
 
 type UnaryNilLiftResult record {|
     bir:Operand operand;
     bir:BasicBlock nextBlock;
-    bir:BasicBlock? ifNilBlock = ();
+    bir:BasicBlock[] ifNilBlocks;
 |};
 
 function codeGenBinaryNilLift(ExprContext cx, t:SemType? expected, s:Expr left, s:Expr right, bir:BasicBlock bb, Position pos) returns BinaryNilLiftResult|CodeGenError {
-    var { operands, nextBlock, ifNilBlock } = check codeGenNilLift(cx, expected, [left, right], bb, pos);
-    return { lhs: operands[0], rhs: operands[1], nextBlock, ifNilBlock };
+    var { operands, nextBlock, ifNilBlocks } = check codeGenNilLift(cx, expected, [left, right], bb, pos);
+    return { lhs: operands[0], rhs: operands[1], nextBlock, ifNilBlocks };
 }
 
 function codeGenUnaryNilLift(ExprContext cx, t:SemType? expected, s:Expr operand, bir:BasicBlock bb, Position pos) returns UnaryNilLiftResult|CodeGenError {
-    var { operands, nextBlock, ifNilBlock } = check codeGenNilLift(cx, expected, [operand], bb, pos);
-    return { operand: operands[0], nextBlock, ifNilBlock };
+    var { operands, nextBlock, ifNilBlocks } = check codeGenNilLift(cx, expected, [operand], bb, pos);
+    return { operand: operands[0], nextBlock, ifNilBlocks };
 }
 
 function codeGenNilLift(ExprContext cx, t:SemType? expected, s:Expr[] operands, bir:BasicBlock bb, Position pos) returns NilLiftResult|CodeGenError {
-    bir:BasicBlock? ifNilBlock = ();
+    bir:BasicBlock[] ifNilBlocks = [];
     bir:BasicBlock currentBlock = bb;
     bir:Operand[] newOperands = [];
     foreach s:Expr operandExpr in operands {
@@ -579,8 +580,8 @@ function codeGenNilLift(ExprContext cx, t:SemType? expected, s:Expr[] operands, 
             bir:NarrowRegister ifTrueRegister = cx.createNarrowRegister(t:NIL, operand);
             bir:NarrowRegister ifFalseRegister = cx.createNarrowRegister(baseType, operand);
             newOperands[i] = ifFalseRegister;
-            bir:BasicBlock ifTrueBlock = maybeCreateBasicBlock(cx, ifNilBlock);
-            ifNilBlock = ifTrueBlock;
+            bir:BasicBlock ifTrueBlock = cx.createBasicBlock();
+            ifNilBlocks.push(ifTrueBlock);
             bir:TypeCondBranchInsn branchInsn = {
                 operand,
                 semType: t:NIL,
@@ -594,7 +595,7 @@ function codeGenNilLift(ExprContext cx, t:SemType? expected, s:Expr[] operands, 
             currentBlock = nextBlock;
         }
     }
-    return { operands: newOperands, nextBlock, ifNilBlock };
+    return { operands: newOperands, nextBlock, ifNilBlocks };
 }
 
 type MappingAccessType "."|"["|"fill";

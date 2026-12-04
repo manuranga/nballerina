@@ -43,6 +43,7 @@ public type FunctionDefn record {|
     Position namePos;
     Visibility vis;
     ModulePart part;
+    Position? semicolonPos = ();
 |};
 
 public type Function FunctionDefn|AnonFunction;

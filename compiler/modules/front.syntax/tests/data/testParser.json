@@ -503,6 +503,9 @@
 
     { "comment" : "module parts" },
     ["V", "mod", "type T 1;\nfunction f() {\n}"],
+    ["V", "mod", "function f() {\n};"],
+    ["E", "mod", "function f() {\n};;", ""],
+    ["E", "mod", "type R record {}", ""],
     ["V", "mod", "type ER error<map<readonly>>;"],
     ["E", "mod", "import;", ""],
     ["V", "mod", "import x;"],

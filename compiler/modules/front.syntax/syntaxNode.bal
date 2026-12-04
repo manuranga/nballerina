@@ -112,7 +112,8 @@ function syntaxNodeFromFunctionDefn(FunctionDefn defn) returns SubSyntaxNode {
                                  { token: "function" },
                                  { name: defn.name, pos: defn.namePos },
                                  syntaxNodeFromFunctionTypeDesc(defn.typeDesc, functionSignature = true),
-                                 syntaxNodeFromStmtBlock(defn.body));
+                                 syntaxNodeFromStmtBlock(defn.body),
+                                 defn.semicolonPos != () ? { token: ";", pos: defn.semicolonPos } : ());
 }
 
 function syntaxNodeFromFunctionTypeParam(FunctionTypeParam param) returns SubSyntaxNode {

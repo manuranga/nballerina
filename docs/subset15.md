@@ -32,6 +32,7 @@ For programs that are in the subset, the compiler should conform to the Ballerin
       * proper subtypes of `function` such as: `function(T1) returns T2`
    * `object` type
    * a reference to a type defined by a type definition
+   * a built-in subtype of `int` or `string`, such as `int:Unsigned8` or `string:Char`
 * Statements:
    * function/method call statement
    * `check` and `checkpanic` statements
@@ -142,7 +143,7 @@ nil-type-desc := nil-literal
 
 singleton-type-desc := simple-const-expr
 
-type-reference := identifier | qualified-identifier
+type-reference := identifier | qualified-identifier | ("int" | "string") ":" identifier
 
 map-type-desc := "map" "<" type-desc ">"
 

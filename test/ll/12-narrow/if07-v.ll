@@ -6,9 +6,9 @@ declare void @_bal_panic(ptr addrspace(1)) noreturn cold
 declare ptr addrspace(1) @_bal_mapping_construct(ptr, i64)
 declare void @_bal_mapping_init_member(ptr addrspace(1), ptr addrspace(1), ptr addrspace(1))
 declare ptr addrspace(1) @_bal_float_to_tagged(double)
-declare ptr addrspace(1) @_bal_mapping_indexed_get(ptr addrspace(1), i64) readonly
-declare i64 @_bal_tagged_to_int(ptr addrspace(1)) readonly
-declare double @_bal_tagged_to_float(ptr addrspace(1)) readonly
+declare ptr addrspace(1) @_bal_mapping_indexed_get(ptr addrspace(1) readonly, i64)
+declare i64 @_bal_tagged_to_int(ptr addrspace(1) readonly)
+declare double @_bal_tagged_to_float(ptr addrspace(1) readonly)
 declare ptr addrspace(1) @_bal_list_construct_8(ptr, i64)
 declare void @_Bb02ioprintln(ptr addrspace(1))
 define void @_B04rootmain() !dbg !5 {
@@ -204,7 +204,7 @@ define internal void @_B_func(ptr addrspace(1) %0) !dbg !7 {
 !llvm.module.flags = !{!0}
 !llvm.dbg.cu = !{!2}
 !0 = !{i32 2, !"Debug Info Version", i32 3}
-!1 = !DIFile(filename:"../../../compiler/testSuite/12-narrow/if07-v.bal", directory:"")
+!1 = !DIFile(filename:"../../../compiler/testSuite/12-narrow/if07-v.bal", directory:".")
 !2 = distinct !DICompileUnit(language: DW_LANG_C99, file: !1, isOptimized: false, runtimeVersion: 0, emissionKind: FullDebug, splitDebugInlining: false)
 !3 = !DISubroutineType(types: !4)
 !4 = !{}

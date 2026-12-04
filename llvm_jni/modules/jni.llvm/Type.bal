@@ -64,6 +64,11 @@ public readonly distinct class DataValue {
     }
 }
 
+// JBUG casting a DataValue, which has a handle field, to PointerValue throws NoSuchElementException; natural code is new DataValue(valueRef, ty)
+function dataValue(handle valueRef, Type ty) returns DataValue {
+    return ty is PointerType ? new PointerValue(valueRef, ty) : new DataValue(valueRef, ty);
+}
+
 public readonly class PointerValue {
     *DataValue;
     PointerType ty;

@@ -14,8 +14,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        # macOS arm64 runners could not be acquired, so use Intel
-        os: [ubuntu-24.04, macos-15-intel]
+        # Homebrew has no Intel bottle of LLVM 23
+        os: [ubuntu-24.04, macos-latest]
     steps:
       - uses: actions/checkout@v7
       - name: Cache brew for LLVM (macOS)
@@ -29,16 +29,13 @@ jobs:
       - name: Install LLVM (macOS)
         if: runner.os == 'macOS'
         run: |
-          brew install --overwrite python@3.12 llvm@16
-          echo "/usr/local/opt/llvm@16/bin" >> $GITHUB_PATH
-          echo "LLVM_SUFFIX=" >> $GITHUB_ENV
-          # ld-prime drops debug info of objects lacking DW_AT_comp_dir, so panic tests lose line numbers
-          echo "CFLAGS=-O2 -Wl,-ld_classic" >> $GITHUB_ENV
+          brew install --overwrite python@3.12 llvm
+          echo "$(brew --prefix llvm)/bin" >> $GITHUB_PATH
       - name: Install LLVM (linux)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y clang-16 llvm-16
+          ./.github/install-llvm.sh 23
+          echo "LLVM_SUFFIX=-23" >> $GITHUB_ENV
       - name: Cache jBallerina
         id: cache-jbal
         uses: actions/cache@v6
@@ -56,21 +53,20 @@ jobs:
           sudo dpkg -i $HOME/ballerina-$JBAL_VERSION-swan-lake-linux-x64.deb
           echo "/usr/lib/ballerina/bin" >> $GITHUB_PATH
           echo "/usr/lib/ballerina/dependencies/jdk-25.0.5+8-jre/bin" >> $GITHUB_PATH
-      - name: Download jBallerina pkg
+      - name: Download jBallerina zip
         if: steps.cache-jbal.outputs.cache-hit != 'true' && runner.os == 'macOs'
         run: |
-          curl -L "https://github.com/ballerina-platform/ballerina-distribution/releases/download/v$JBAL_VERSION/ballerina-$JBAL_VERSION-swan-lake-macos-x64.pkg" > $HOME/ballerina-$JBAL_VERSION-swan-lake-macos-x64.pkg
-      - name: Install jBallerina pkg
+          curl -L "https://github.com/ballerina-platform/ballerina-distribution/releases/download/v$JBAL_VERSION/ballerina-$JBAL_VERSION-swan-lake-macos-arm.zip" > $HOME/ballerina-$JBAL_VERSION-swan-lake-macos-arm.zip
+      - name: Install jBallerina zip
         if: runner.os == 'macOs'
         run: |
-          installer -pkg  $HOME/ballerina-$JBAL_VERSION-swan-lake-macos-x64.pkg -target CurrentUserHomeDirectory
-          chmod +x "$HOME/Library/Ballerina/bin/bal"
-          echo "$HOME/Library/Ballerina/bin" >> $GITHUB_PATH
-          echo "JAVA=$HOME/Library/Ballerina/dependencies/jdk-25.0.5+8-jre/bin/java" >> $GITHUB_ENV
+          unzip -q $HOME/ballerina-$JBAL_VERSION-swan-lake-macos-arm.zip -d $HOME/jbal
+          echo "$HOME/jbal/ballerina-$JBAL_VERSION-swan-lake-macos-arm/bin" >> $GITHUB_PATH
+          echo "JAVA=$HOME/jbal/ballerina-$JBAL_VERSION-swan-lake-macos-arm/dependencies/jdk-25.0.5+8-jre/bin/java" >> $GITHUB_ENV
       - name: Test
         run: |
           echo "useing clang=`which clang` llvm-as=`which llvm-as` bal=`which bal`"
-          make -j2 test ${CFLAGS:+CFLAGS="$CFLAGS"}
+          make -j2 test
       - name: Archive test ouput
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7
@@ -82,9 +78,11 @@ jobs:
   test-jni:
     env:
       JBAL_VERSION: '2201.14.2'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+      - name: Install LLVM for the runtime's bitcode
+        run: ./.github/install-llvm.sh 22
       - name: Cache jBallerina
         id: cache-jbal
         uses: actions/cache@v6
@@ -108,8 +106,15 @@ jobs:
         with:
           path: |
             ~/.m2/repository
-          key: maven-cache
+          key: maven-${{ hashFiles('llvm_jni/pom.xml') }}
       - name: Test JNI
         run: |
           cd llvm_jni
-          make test -j 6
+          make test -j 6 BAL_CONFIG=BallerinaLinuxAMD64.toml
+      - name: Archive test ouput
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: jni test output
+          path: |
+            test/out

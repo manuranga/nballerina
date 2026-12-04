@@ -2,7 +2,7 @@
 @_Bi04root0 = external constant {i32}
 declare ptr addrspace(1) @_bal_panic_construct(i64) cold
 declare void @_bal_panic(ptr addrspace(1)) noreturn cold
-declare i64 @_bal_tagged_to_int(ptr addrspace(1)) readonly
+declare i64 @_bal_tagged_to_int(ptr addrspace(1) readonly)
 declare ptr addrspace(1) @_bal_list_construct_8(ptr, i64)
 declare ptr addrspace(1) @_bal_int_to_tagged(i64)
 declare void @_Bb02ioprintln(ptr addrspace(1))
@@ -98,7 +98,7 @@ define ptr addrspace(1) @_B04rootf() !dbg !7 {
 !llvm.module.flags = !{!0}
 !llvm.dbg.cu = !{!2}
 !0 = !{i32 2, !"Debug Info Version", i32 3}
-!1 = !DIFile(filename:"../../../compiler/testSuite/06-typecast/10-v.bal", directory:"")
+!1 = !DIFile(filename:"../../../compiler/testSuite/06-typecast/10-v.bal", directory:".")
 !2 = distinct !DICompileUnit(language: DW_LANG_C99, file: !1, isOptimized: false, runtimeVersion: 0, emissionKind: FullDebug, splitDebugInlining: false)
 !3 = !DISubroutineType(types: !4)
 !4 = !{}

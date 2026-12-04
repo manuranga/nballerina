@@ -1,7 +1,7 @@
 #!/bin/sh
 set -e
-LLVM_LINK="llvm-link${LLVM_SUFFIX--16}"
-CLANG="clang${LLVM_SUFFIX--16}"
+LLVM_LINK="llvm-link${LLVM_SUFFIX}"
+CLANG="clang${LLVM_SUFFIX}"
 b=`basename $1 .ll`
 $LLVM_LINK $1 ../runtime/balrt_inline.bc -o $b.bc
 $LLVM_LINK $b._init.ll ../runtime/balrt_inline.bc -o $b._init.bc

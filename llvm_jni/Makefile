@@ -1,8 +1,9 @@
-LLVM_SUFFIX?=-16
+# Bytedeco's LLVM 22 can't read the runtime's bitcode if a newer LLVM makes it
+export LLVM_SUFFIX?=-22
 COMBINED_SRC_DIR=../testbuild
 COMPILER_DIR=../compiler
 SUBSET_DOC=../docs/subset15.md
-COMPILER_SRC=$(wildcard $(COMPILER_DIR)/*.bal) $(wildcard $(COMPILER_DIR)/modules/*/*.bal)
+COMPILER_SRC=$(wildcard $(COMPILER_DIR)/*.bal) $(wildcard $(COMPILER_DIR)/modules/*/*.bal) $(wildcard $(COMPILER_DIR)/tests/*.bal)
 PRINT_LLVM_SRC=$(wildcard $(COMPILER_DIR)/modules/print.llvm/*.bal) $(COMPILER_DIR)/output.bal
 COMBINED_SRC=$(subst $(COMPILER_DIR),$(COMBINED_SRC_DIR),$(filter-out $(PRINT_LLVM_SRC), $(COMPILER_SRC)))
 JNI_SRC=$(wildcard ./modules/jni.llvm/*.bal)
@@ -12,6 +13,7 @@ DEPENDECIES_DIR=$(COMBINED_SRC_DIR)/target/platform-libs
 BASE_JAR=$(COMBINED_SRC_DIR)/target/bin/nballerina_base.jar
 COMPILER_JAR=$(COMBINED_SRC_DIR)/target/bin/nballerina.jar
 COMPILER_NATIVE=$(COMBINED_SRC_DIR)/target/bin/nballerina
+TEST_JAR=$(COMBINED_SRC_DIR)/target/bin/nballerina_test.jar
 AARCH64_RUNTIME=$(COMBINED_SRC_DIR)/target/bin/balrt_aarch64.a
 AARCH64_INLINE_RUNTIME=$(COMBINED_SRC_DIR)/target/bin/balrt_inline_aarch64.bc
 BAL_CONFIG?=Ballerina.toml
@@ -78,7 +80,7 @@ $(AARCH64_RUNTIME) $(AARCH64_INLINE_RUNTIME):
 	mv $(INLINE_RUNTIME) $(AARCH64_INLINE_RUNTIME)
 	$(MAKE) -C ../runtime clean
 
-$(JNI_STAMP): $(COMPILER_STAMP) $(JNI_SRC)
+$(JNI_STAMP): $(COMPILER_STAMP) $(JNI_SRC) $(wildcard ./modules/jni.llvm/tests/*.bal)
 	cp -r ./modules/jni.llvm $(COMBINED_SRC_DIR)/modules
 	cp output.bal $(COMBINED_SRC_DIR)
 	cp $(BAL_CONFIG) $(COMBINED_SRC_DIR)/Ballerina.toml
@@ -115,8 +117,16 @@ $(RUNTIME) $(INLINE_RUNTIME):
 %.tar.xz: %
 	tar -cJf $@ -C $(@D) $(<F)
 
-test: $(DEPENDENCIES_STAMP) $(COMPILER_STAMP) $(JNI_STAMP)
+$(TEST_JAR): $(BASE_JAR) $(INLINE_RUNTIME)
+	cp $(BASE_JAR) $@
+	cd $(dir $(INLINE_RUNTIME)); zip -q $(abspath $@) $(notdir $(INLINE_RUNTIME))
+
+# Copy, because file:readDir lists nothing through a symlink
+test: $(TEST_JAR) $(RUNTIME)
+	rm -rf $(COMBINED_SRC_DIR)/testSuite
+	cp -r $(COMPILER_DIR)/testSuite $(COMBINED_SRC_DIR)
 	cd $(COMBINED_SRC_DIR); bal test --offline --tests nballerina:testCompileVPO
+	$(MAKE) -C ../test LINK_FILE_EXTENSION=.o COMPILER=$(abspath $(TEST_JAR)) test
 
 dist: $(DIST_AR)
 

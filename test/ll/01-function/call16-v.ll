@@ -7,7 +7,7 @@ declare ptr addrspace(1) @_bal_list_construct_8(ptr, i64)
 declare ptr addrspace(1) @_bal_int_to_tagged(i64)
 declare void @_Bb02ioprintln(ptr addrspace(1))
 declare {i64, i1} @llvm.ssub.with.overflow.i64.i64(i64, i64) nocallback nofree nosync nounwind readnone speculatable willreturn
-declare i1 @_bal_type_contains_int(ptr, i64) readonly
+declare i1 @_bal_type_contains_int(ptr readonly, i64)
 define void @_B04rootmain() !dbg !5 {
   %1 = alloca i64
   %2 = alloca ptr addrspace(1)
@@ -95,7 +95,7 @@ define internal i64 @_B_foo(i64 %0) !dbg !7 {
 !llvm.module.flags = !{!0}
 !llvm.dbg.cu = !{!2}
 !0 = !{i32 2, !"Debug Info Version", i32 3}
-!1 = !DIFile(filename:"../../../compiler/testSuite/01-function/call16-v.bal", directory:"")
+!1 = !DIFile(filename:"../../../compiler/testSuite/01-function/call16-v.bal", directory:".")
 !2 = distinct !DICompileUnit(language: DW_LANG_C99, file: !1, isOptimized: false, runtimeVersion: 0, emissionKind: FullDebug, splitDebugInlining: false)
 !3 = !DISubroutineType(types: !4)
 !4 = !{}

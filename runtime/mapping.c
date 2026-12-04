@@ -101,7 +101,7 @@ static void allocTable(MappingPtr m) {
     uint64_t size = (uint64_t)1 << (m->tableLengthShift + m->tableElementShift);
     m->table = _bal_alloc(size);
     // Mark all slots as empty
-    memset(m->table, 0xFF, size);
+    memset((void *)m->table, 0xFF, size);
 }
 
 static void initTable(MappingPtr m, int64_t capacity) {

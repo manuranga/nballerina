@@ -118,7 +118,7 @@ public distinct class Builder {
 
     public function load(PointerValue ptr, Alignment? align = (), string? name = ()) returns Value {
         Type ty = ptr.ty.pointsTo;
-        Value val = new (jLLVMBuildLoad(self.LLVMBuilder, typeToLLVMType(self.context, ty), ptr.LLVMValueRef, java:fromString(self.extractName(name))), ty);
+        Value val = dataValue(jLLVMBuildLoad(self.LLVMBuilder, typeToLLVMType(self.context, ty), ptr.LLVMValueRef, java:fromString(self.extractName(name))), ty);
         if align != () {
             self.setAlignment(val, align);
         }
@@ -282,12 +282,12 @@ public distinct class Builder {
         RetType retTy = fnTy.returnType;
         handle llvmFnTy = fn is Function ? fn.LLVMTypeRef : typeToLLVMType(self.context, fnTy);
         handle llvmRetVal = jLLVMBuildCall(self.LLVMBuilder, llvmFnTy, fn.LLVMValueRef, arr.jObject, args.length(), java:fromString(reg));
-        return retTy != "void" ? new (llvmRetVal, retTy) : ();
+        return retTy != "void" ? dataValue(llvmRetVal, retTy) : ();
     }
 
     public function extractValue(Value value, int index, string? name = ()) returns Value {
-        return new (jLLVMBuildExtractValue(self.LLVMBuilder, value.LLVMValueRef, index, java:fromString(self.extractName(name))),
-                                           getTypeAtIndex(<StructType>value.ty, index, self.context));
+        return dataValue(jLLVMBuildExtractValue(self.LLVMBuilder, value.LLVMValueRef, index, java:fromString(self.extractName(name))),
+                         getTypeAtIndex(<StructType>value.ty, index, self.context));
     }
 
     public function br(BasicBlock destination) {

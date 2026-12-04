@@ -130,12 +130,12 @@ public class DIBuilder {
     }
 
     public function insertDbgValueAtEnd(*ValueMetadataProperties props) {
-        _ = jLLVMDIBuilderInsertDbgValueAtEnd(self.LLVMDIBuilder, props.value.LLVMValueRef, props.varInfo.llvmMetadata, props.expr.llvmMetadata,
+        _ = jLLVMDIBuilderInsertDbgValueRecordAtEnd(self.LLVMDIBuilder, props.value.LLVMValueRef, props.varInfo.llvmMetadata, props.expr.llvmMetadata,
                                               props.debugLoc.llvmMetadata, props.block.LLVMBasicBlockRef);
     }
 
     public function insertDeclareAtEnd(*ValueMetadataProperties props) {
-        _ = jLLVMDIBuilderInsertDeclareAtEnd(self.LLVMDIBuilder, props.value.LLVMValueRef, props.varInfo.llvmMetadata, props.expr.llvmMetadata,
+        _ = jLLVMDIBuilderInsertDeclareRecordAtEnd(self.LLVMDIBuilder, props.value.LLVMValueRef, props.varInfo.llvmMetadata, props.expr.llvmMetadata,
                                              props.debugLoc.llvmMetadata, props.block.LLVMBasicBlockRef);
     }
 
@@ -227,15 +227,15 @@ function jLLVMDIBuilderCreateAutoVariable(handle builder, handle scope, handle n
                  "org.bytedeco.llvm.LLVM.LLVMMetadataRef", "int", "org.bytedeco.llvm.LLVM.LLVMMetadataRef", "int", "int", "int"]
 } external;
 
-function jLLVMDIBuilderInsertDbgValueAtEnd(handle builder, handle val, handle varInfo, handle expr, handle debugLoc, handle block) returns handle = @java:Method {
-    name: "LLVMDIBuilderInsertDbgValueAtEnd",
+function jLLVMDIBuilderInsertDbgValueRecordAtEnd(handle builder, handle val, handle varInfo, handle expr, handle debugLoc, handle block) returns handle = @java:Method {
+    name: "LLVMDIBuilderInsertDbgValueRecordAtEnd",
     'class: "org.bytedeco.llvm.global.LLVM",
     paramTypes: ["org.bytedeco.llvm.LLVM.LLVMDIBuilderRef", "org.bytedeco.llvm.LLVM.LLVMValueRef", "org.bytedeco.llvm.LLVM.LLVMMetadataRef",
                  "org.bytedeco.llvm.LLVM.LLVMMetadataRef", "org.bytedeco.llvm.LLVM.LLVMMetadataRef", "org.bytedeco.llvm.LLVM.LLVMBasicBlockRef"]
 } external;
 
-function jLLVMDIBuilderInsertDeclareAtEnd(handle builder, handle val, handle varInfo, handle expr, handle debugLoc, handle block) returns handle = @java:Method {
-    name: "LLVMDIBuilderInsertDeclareAtEnd",
+function jLLVMDIBuilderInsertDeclareRecordAtEnd(handle builder, handle val, handle varInfo, handle expr, handle debugLoc, handle block) returns handle = @java:Method {
+    name: "LLVMDIBuilderInsertDeclareRecordAtEnd",
     'class: "org.bytedeco.llvm.global.LLVM",
     paramTypes: ["org.bytedeco.llvm.LLVM.LLVMDIBuilderRef", "org.bytedeco.llvm.LLVM.LLVMValueRef", "org.bytedeco.llvm.LLVM.LLVMMetadataRef",
                  "org.bytedeco.llvm.LLVM.LLVMMetadataRef", "org.bytedeco.llvm.LLVM.LLVMMetadataRef", "org.bytedeco.llvm.LLVM.LLVMBasicBlockRef"]

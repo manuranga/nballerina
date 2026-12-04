@@ -10,7 +10,7 @@ declare ptr addrspace(1) @_bal_list_construct_8(ptr, i64)
 declare void @_Bb02ioprintln(ptr addrspace(1))
 declare i64 @_Bb0m4lang6stringlength(ptr addrspace(1))
 declare ptr addrspace(1) @_bal_int_to_tagged(i64)
-declare zeroext i1 @_bal_string_eq(ptr addrspace(1), ptr addrspace(1)) readonly
+declare zeroext i1 @_bal_string_eq(ptr addrspace(1) readonly, ptr addrspace(1) readonly)
 define void @_B04rootmain() !dbg !5 {
   %1 = alloca ptr addrspace(1)
   %2 = alloca ptr addrspace(1)
@@ -131,7 +131,7 @@ define internal void @_B_concatTest(ptr addrspace(1) %0, ptr addrspace(1) %1, pt
 !llvm.module.flags = !{!0}
 !llvm.dbg.cu = !{!2}
 !0 = !{i32 2, !"Debug Info Version", i32 3}
-!1 = !DIFile(filename:"../../../compiler/testSuite/04-string/15-v.bal", directory:"")
+!1 = !DIFile(filename:"../../../compiler/testSuite/04-string/15-v.bal", directory:".")
 !2 = distinct !DICompileUnit(language: DW_LANG_C99, file: !1, isOptimized: false, runtimeVersion: 0, emissionKind: FullDebug, splitDebugInlining: false)
 !3 = !DISubroutineType(types: !4)
 !4 = !{}

@@ -1,16 +1,22 @@
 @_bal_stack_guard = external global ptr
 @_Bi04root0 = external constant {i32}
-@.func0 = internal unnamed_addr constant {ptr} {ptr @_B_sum}, align 8
 @_Bi04root1 = external constant {i32}
-@.func1 = internal unnamed_addr constant {ptr} {ptr @_B_mul}, align 8
+@.func0 = internal unnamed_addr constant {ptr, ptr} {ptr @_Bi04root1, ptr @_B_sum}, align 8
+@_Bi04root2 = external constant {i32}
+@.func1 = internal unnamed_addr constant {ptr, ptr} {ptr @_Bi04root1, ptr @_B_mul}, align 8
 declare ptr addrspace(1) @_bal_panic_construct(i64) cold
 declare void @_bal_panic(ptr addrspace(1)) noreturn cold
 declare ptr addrspace(1) @_bal_list_construct_8(ptr, i64)
 declare ptr addrspace(1) @_bal_int_to_tagged(i64)
 declare void @_Bb02ioprintln(ptr addrspace(1))
-declare ptr addrspace(1) @_bal_tagged_clear_exact_ptr(ptr addrspace(1)) readnone
 declare i64 @_Bb0m4lang5arraylength(ptr addrspace(1))
+declare ptr addrspace(1) @_bal_tagged_clear_exact_ptr(ptr addrspace(1)) readnone
 declare ptr addrspace(1) @llvm.ptrmask.p1.i64(ptr addrspace(1), i64) nocallback nofree nosync nounwind readnone speculatable willreturn
+declare i1 @_bal_function_is_closure(ptr addrspace(1))
+declare i1 @llvm.expect.i1(i1, i1) nocallback nofree nosync nounwind willreturn memory(none)
+declare ptr addrspace(1) @_bal_tagged_clear_exact_any(ptr addrspace(1)) readnone
+declare ptr @_bal_function_alloc_uniform_args(i64)
+declare i64 @_bal_tagged_to_int(ptr addrspace(1) readonly)
 declare {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64, i64) nocallback nofree nosync nounwind readnone speculatable willreturn
 declare {i64, i1} @llvm.smul.with.overflow.i64.i64(i64, i64) nocallback nofree nosync nounwind readnone speculatable willreturn
 define void @_B04rootmain() !dbg !5 {
@@ -47,9 +53,9 @@ define void @_B04rootmain() !dbg !5 {
   %24 = getelementptr i8, ptr addrspace(1) %23, i64 864691128455135236
   store ptr addrspace(1) %24, ptr %1
   %25 = load ptr addrspace(1), ptr %1
-  %26 = call i64 @_B_fold(ptr addrspace(1) getelementptr(i8, ptr addrspace(1) addrspacecast(ptr @.func0 to ptr addrspace(1)), i64 648518346341351424), ptr addrspace(1) %25, i64 0), !dbg !16
+  %26 = call i64 @_B_fold(ptr addrspace(1) getelementptr(i8, ptr addrspace(1) addrspacecast(ptr bitcast(ptr @.func0 to ptr) to ptr addrspace(1)), i64 648518346341351428), ptr addrspace(1) %25, i64 0), !dbg !16
   store i64 %26, ptr %2
-  %27 = call ptr addrspace(1) @_bal_list_construct_8(ptr @_Bi04root1, i64 1), !dbg !17
+  %27 = call ptr addrspace(1) @_bal_list_construct_8(ptr @_Bi04root2, i64 1), !dbg !17
   %28 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %27, i64 0, i32 3
   %29 = load ptr addrspace(1), ptr addrspace(1) %28, align 8
   %30 = bitcast ptr addrspace(1) %29 to ptr addrspace(1)
@@ -85,9 +91,9 @@ define void @_B04rootmain() !dbg !5 {
   %49 = getelementptr i8, ptr addrspace(1) %48, i64 864691128455135236
   store ptr addrspace(1) %49, ptr %5
   %50 = load ptr addrspace(1), ptr %5
-  %51 = call i64 @_B_fold(ptr addrspace(1) getelementptr(i8, ptr addrspace(1) addrspacecast(ptr @.func1 to ptr addrspace(1)), i64 648518346341351424), ptr addrspace(1) %50, i64 1), !dbg !21
+  %51 = call i64 @_B_fold(ptr addrspace(1) getelementptr(i8, ptr addrspace(1) addrspacecast(ptr bitcast(ptr @.func1 to ptr) to ptr addrspace(1)), i64 648518346341351428), ptr addrspace(1) %50, i64 1), !dbg !21
   store i64 %51, ptr %6
-  %52 = call ptr addrspace(1) @_bal_list_construct_8(ptr @_Bi04root1, i64 1), !dbg !22
+  %52 = call ptr addrspace(1) @_bal_list_construct_8(ptr @_Bi04root2, i64 1), !dbg !22
   %53 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %52, i64 0, i32 3
   %54 = load ptr addrspace(1), ptr addrspace(1) %53, align 8
   %55 = bitcast ptr addrspace(1) %54 to ptr addrspace(1)
@@ -165,7 +171,7 @@ define internal i64 @_B_fold(ptr addrspace(1) %0, ptr addrspace(1) %1, i64 %2) !
   br label %18
 37:
   %38 = load ptr addrspace(1), ptr %9
-  call void @_bal_panic(ptr addrspace(1) %38), !dbg !30
+  call void @_bal_panic(ptr addrspace(1) %38), !dbg !42
   unreachable
 39:
   %40 = call ptr addrspace(1) @_bal_panic_construct(i64 2308), !dbg !25
@@ -196,21 +202,78 @@ define internal i64 @_B_fold(ptr addrspace(1) %0, ptr addrspace(1) %1, i64 %2) !
   store i64 %57, ptr %6
   br label %58
 58:
-  %59 = load i64, ptr %result
-  %60 = load i64, ptr %6
-  %61 = load ptr addrspace(1), ptr %f
-  %62 = ptrtoint ptr addrspace(1) %61 to i64
-  %63 = and i64 %62, 72057594037927928
-  %64 = getelementptr inbounds i8, ptr addrspace(1) null, i64 %63
-  %65 = addrspacecast ptr addrspace(1) %64 to ptr
-  %66 = bitcast ptr %65 to ptr
-  %67 = getelementptr inbounds {ptr}, ptr %66, i32 0, i32 0
-  %68 = load ptr, ptr %67
-  %69 = call i64 %68(i64 %59, i64 %60), !dbg !29
-  store i64 %69, ptr %7
-  %70 = load i64, ptr %7
-  store i64 %70, ptr %result
+  %59 = load ptr addrspace(1), ptr %f
+  %60 = call ptr addrspace(1) @llvm.ptrmask.p1.i64(ptr addrspace(1) %59, i64 72057594037927928)
+  %61 = addrspacecast ptr addrspace(1) %60 to ptr
+  %62 = bitcast ptr %61 to ptr
+  %63 = getelementptr inbounds {ptr, ptr}, ptr %62, i32 0, i32 0
+  %64 = load ptr, ptr %63
+  %65 = getelementptr inbounds {ptr, ptr}, ptr %62, i32 0, i32 1
+  %66 = load ptr, ptr %65
+  %67 = getelementptr inbounds {i32, ptr, i64, i64, i64, ptr}, ptr %64, i32 0, i32 1
+  %68 = load ptr addrspace(1), ptr %f
+  %69 = call ptr addrspace(1) @llvm.ptrmask.p1.i64(ptr addrspace(1) %68, i64 4)
+  %70 = icmp ne ptr addrspace(1) %69, null
+  br i1 %70, label %71, label %75
+71:
+  %72 = load ptr addrspace(1), ptr %f
+  %73 = call i1 @_bal_function_is_closure(ptr addrspace(1) %72), !dbg !29
+  %74 = call i1 @llvm.expect.i1(i1 %73, i1 0)
+  br i1 %74, label %90, label %97
+75:
+  %76 = load i64, ptr %result
+  %77 = call ptr addrspace(1) @_bal_int_to_tagged(i64 %76), !dbg !32
+  %78 = call ptr addrspace(1) @_bal_tagged_clear_exact_any(ptr addrspace(1) %77), !dbg !33
+  %79 = load i64, ptr %6
+  %80 = call ptr addrspace(1) @_bal_int_to_tagged(i64 %79), !dbg !34
+  %81 = call ptr addrspace(1) @_bal_tagged_clear_exact_any(ptr addrspace(1) %80), !dbg !35
+  %82 = call ptr @_bal_function_alloc_uniform_args(i64 2), !dbg !36
+  %83 = getelementptr inbounds ptr addrspace(1), ptr %82, i64 0
+  store ptr addrspace(1) %78, ptr %83
+  %84 = getelementptr inbounds ptr addrspace(1), ptr %82, i64 1
+  store ptr addrspace(1) %81, ptr %84
+  %85 = load ptr addrspace(1), ptr %f
+  %86 = call i1 @_bal_function_is_closure(ptr addrspace(1) %85), !dbg !37
+  %87 = call i1 @llvm.expect.i1(i1 %86, i1 0)
+  br i1 %87, label %102, label %108
+88:
+  %89 = load i64, ptr %7
+  store i64 %89, ptr %result
   br label %33
+90:
+  %91 = bitcast ptr %62 to ptr
+  %92 = getelementptr inbounds {ptr, ptr, i64, ptr addrspace(1)}, ptr %91, i32 0, i32 3
+  %93 = load i64, ptr %result
+  %94 = load i64, ptr %6
+  %95 = bitcast ptr %66 to ptr
+  %96 = call i64 %95(ptr %92, i64 %93, i64 %94), !dbg !30
+  store i64 %96, ptr %7
+  br label %101
+97:
+  %98 = load i64, ptr %result
+  %99 = load i64, ptr %6
+  %100 = call i64 %66(i64 %98, i64 %99), !dbg !31
+  store i64 %100, ptr %7
+  br label %101
+101:
+  br label %88
+102:
+  %103 = bitcast ptr %62 to ptr
+  %104 = getelementptr inbounds {ptr, ptr, i64, ptr addrspace(1)}, ptr %103, i32 0, i32 3
+  %105 = load ptr, ptr %67
+  %106 = call ptr addrspace(1) %105(ptr %66, ptr %82, i64 2, i1 1, ptr %104), !dbg !38
+  %107 = call i64 @_bal_tagged_to_int(ptr addrspace(1) %106), !dbg !39
+  store i64 %107, ptr %7
+  br label %113
+108:
+  %109 = addrspacecast ptr addrspace(1) null to ptr
+  %110 = load ptr, ptr %67
+  %111 = call ptr addrspace(1) %110(ptr %66, ptr %82, i64 2, i1 0, ptr %109), !dbg !40
+  %112 = call i64 @_bal_tagged_to_int(ptr addrspace(1) %111), !dbg !41
+  store i64 %112, ptr %7
+  br label %113
+113:
+  br label %88
 }
 define internal i64 @_B_sum(i64 %0, i64 %1) !dbg !9 {
   %a = alloca i64
@@ -231,11 +294,11 @@ define internal i64 @_B_sum(i64 %0, i64 %1) !dbg !9 {
   br i1 %12, label %20, label %17
 13:
   %14 = load ptr addrspace(1), ptr %4
-  call void @_bal_panic(ptr addrspace(1) %14), !dbg !33
+  call void @_bal_panic(ptr addrspace(1) %14), !dbg !45
   unreachable
 15:
-  %16 = call ptr addrspace(1) @_bal_panic_construct(i64 4356), !dbg !31
-  call void @_bal_panic(ptr addrspace(1) %16), !dbg !32
+  %16 = call ptr addrspace(1) @_bal_panic_construct(i64 4356), !dbg !43
+  call void @_bal_panic(ptr addrspace(1) %16), !dbg !44
   unreachable
 17:
   %18 = extractvalue {i64, i1} %11, 0
@@ -243,7 +306,7 @@ define internal i64 @_B_sum(i64 %0, i64 %1) !dbg !9 {
   %19 = load i64, ptr %3
   ret i64 %19
 20:
-  %21 = call ptr addrspace(1) @_bal_panic_construct(i64 4609), !dbg !31
+  %21 = call ptr addrspace(1) @_bal_panic_construct(i64 4609), !dbg !43
   store ptr addrspace(1) %21, ptr %4
   br label %13
 }
@@ -266,11 +329,11 @@ define internal i64 @_B_mul(i64 %0, i64 %1) !dbg !11 {
   br i1 %12, label %20, label %17
 13:
   %14 = load ptr addrspace(1), ptr %4
-  call void @_bal_panic(ptr addrspace(1) %14), !dbg !36
+  call void @_bal_panic(ptr addrspace(1) %14), !dbg !48
   unreachable
 15:
-  %16 = call ptr addrspace(1) @_bal_panic_construct(i64 5380), !dbg !34
-  call void @_bal_panic(ptr addrspace(1) %16), !dbg !35
+  %16 = call ptr addrspace(1) @_bal_panic_construct(i64 5380), !dbg !46
+  call void @_bal_panic(ptr addrspace(1) %16), !dbg !47
   unreachable
 17:
   %18 = extractvalue {i64, i1} %11, 0
@@ -278,14 +341,14 @@ define internal i64 @_B_mul(i64 %0, i64 %1) !dbg !11 {
   %19 = load i64, ptr %3
   ret i64 %19
 20:
-  %21 = call ptr addrspace(1) @_bal_panic_construct(i64 5633), !dbg !34
+  %21 = call ptr addrspace(1) @_bal_panic_construct(i64 5633), !dbg !46
   store ptr addrspace(1) %21, ptr %4
   br label %13
 }
 !llvm.module.flags = !{!0}
 !llvm.dbg.cu = !{!2}
 !0 = !{i32 2, !"Debug Info Version", i32 3}
-!1 = !DIFile(filename:"../../../compiler/testSuite/15-function/arr-v.bal", directory:"")
+!1 = !DIFile(filename:"../../../compiler/testSuite/15-function/arr-v.bal", directory:".")
 !2 = distinct !DICompileUnit(language: DW_LANG_C99, file: !1, isOptimized: false, runtimeVersion: 0, emissionKind: FullDebug, splitDebugInlining: false)
 !3 = !DISubroutineType(types: !4)
 !4 = !{}
@@ -314,10 +377,22 @@ define internal i64 @_B_mul(i64 %0, i64 %1) !dbg !11 {
 !27 = !DILocation(line: 11, column: 27, scope: !7)
 !28 = !DILocation(line: 11, column: 27, scope: !7)
 !29 = !DILocation(line: 12, column: 17, scope: !7)
-!30 = !DILocation(line: 15, column: 0, scope: !7)
-!31 = !DILocation(line: 0, column: 0, scope: !9)
-!32 = !DILocation(line: 17, column: 9, scope: !9)
-!33 = !DILocation(line: 19, column: 0, scope: !9)
-!34 = !DILocation(line: 0, column: 0, scope: !11)
-!35 = !DILocation(line: 21, column: 9, scope: !11)
-!36 = !DILocation(line: 23, column: 0, scope: !11)
+!30 = !DILocation(line: 12, column: 17, scope: !7)
+!31 = !DILocation(line: 12, column: 17, scope: !7)
+!32 = !DILocation(line: 12, column: 17, scope: !7)
+!33 = !DILocation(line: 12, column: 17, scope: !7)
+!34 = !DILocation(line: 12, column: 17, scope: !7)
+!35 = !DILocation(line: 12, column: 17, scope: !7)
+!36 = !DILocation(line: 12, column: 17, scope: !7)
+!37 = !DILocation(line: 12, column: 17, scope: !7)
+!38 = !DILocation(line: 12, column: 17, scope: !7)
+!39 = !DILocation(line: 12, column: 17, scope: !7)
+!40 = !DILocation(line: 12, column: 17, scope: !7)
+!41 = !DILocation(line: 12, column: 17, scope: !7)
+!42 = !DILocation(line: 15, column: 0, scope: !7)
+!43 = !DILocation(line: 0, column: 0, scope: !9)
+!44 = !DILocation(line: 17, column: 9, scope: !9)
+!45 = !DILocation(line: 19, column: 0, scope: !9)
+!46 = !DILocation(line: 0, column: 0, scope: !11)
+!47 = !DILocation(line: 21, column: 9, scope: !11)
+!48 = !DILocation(line: 23, column: 0, scope: !11)

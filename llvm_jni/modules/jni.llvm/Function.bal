@@ -34,7 +34,7 @@ public distinct class Function {
 
     public function getParam(int index) returns Value {
         Type paramTy = self.fnType.paramTypes[index];
-        return new (jLLVMGetParam(self.LLVMValueRef, index), paramTy);
+        return dataValue(jLLVMGetParam(self.LLVMValueRef, index), paramTy);
     }
 
     public function appendBasicBlock(string? label = ()) returns BasicBlock {

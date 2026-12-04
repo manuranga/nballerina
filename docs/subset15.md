@@ -83,9 +83,10 @@ This deals explicitly with operator precedence and associativity. It uses the [n
 
 ```grammar
 module-part := import-decl* module-defn*
-import-decl := "import" [org-name "/"] module-name ["as" import-prefix] ";"
+import-decl :=
+   "import" "ballerina"NR "/" "io"NR ["as" import-prefix] ";"
+   | "import" "root"NR "." module-name ["as" import-prefix] ";"
 
-org-name := identifier
 module-name :=
    identifier
    | module-name "." identifier
@@ -415,13 +416,12 @@ Method call syntax can be used for calling the following langlib functions:
 * `int:toHexString`
 * `error:message`
 
-Two kinds of `import` are supported.
+The grammar allows two kinds of `import`.
 
-1. An import with an organization of `ballerina` is allowed with the following restrictions
-   * only `ballerina/io` can be imported
+1. `ballerina/io`, with the following restrictions
    * the only function from `ballerina/io` that can be called is `println`
    * `println` only accepts a single argument (which is of type `any`)
-2. An import with no organization and with a module name starting with `root`. An `import root.X;` in a file `F.bal` will read the module from the files `F.modules/X/*.bal`.
+2. A module name starting with `root`. An `import root.X;` in a file `F.bal` will read the module from the files `F.modules/X/*.bal`.
 
 ## Notes
 

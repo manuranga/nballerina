@@ -164,6 +164,7 @@ class Scaffold {
     private final bir:BasicBlock[] birBlocks;
     private final int nParams;
     private DIScaffold? diScaffold;
+    private bir:Position currentPosition;
     final t:SemType returnType;
     private final BlockNarrowRegBuilder[] narrowRegBuilders = [];
 
@@ -181,6 +182,7 @@ class Scaffold {
             diScaffold = ();
         }
         self.diScaffold = diScaffold;
+        self.currentPosition = defn.position;
         self.birBlocks = code.blocks;
         final Repr[] reprs = from var reg in code.registers select semTypeRepr(reg.semType);
         self.reprs = reprs;
@@ -376,6 +378,7 @@ class Scaffold {
     }
 
     function setCurrentPosition(llvm:Builder builder, bir:Position pos) {
+        self.currentPosition = pos;
         DIScaffold? diScaffold = self.diScaffold;
         if diScaffold !is () {
             diScaffold.setCurrentPosition(builder, pos);
@@ -397,7 +400,7 @@ class Scaffold {
     }
 
     function unimplementedErr(d:Message message) returns err:Unimplemented {
-        return err:unimplemented(message, d:location(self.file, (<DIScaffold>self.diScaffold).currentPos()));
+        return err:unimplemented(message, self.location(self.currentPosition));
     }
 
     function initTypes() returns InitTypes => self.mod.llInitTypes;

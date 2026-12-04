@@ -21,7 +21,6 @@ public function toLeDpd(decimal val) returns int[2] {
                 break;
             }
         }
-        exponent -= leadingZeros;
         significandBcd = significandBcd.slice(leadingZeros);
     }
     while exponent - 6111 > 0 {

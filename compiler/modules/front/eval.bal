@@ -2,12 +2,14 @@ import wso2/nballerina.comm.err;
 import wso2/nballerina.front.syntax as s;
 import wso2/nballerina.types as t;
 
+// JBUG errors here have no cause, because a check in a query returns the cause instead of the error
+
 function intArithmeticEval(err:SemanticContext cx, Position pos, s:BinaryArithmeticOp op, int left, int right) returns int|err:Semantic  {
     int|error result = trappedIntArithmeticEval(op, left, right);
     if result is int {
         return result;
     }
-    return cx.semanticErr(`evaluation of int constant ${op} expression failed`, pos, cause=result);             
+    return cx.semanticErr(`evaluation of int constant ${op} expression failed`, pos);
 }
 
 // JBUG have to separate this function out, because match stmt not recognized as exhaustive
@@ -65,7 +67,7 @@ function decimalArithmeticEval(err:SemanticContext cx, Position pos, s:BinaryAri
     if result is decimal {
         return result;
     }
-    return cx.semanticErr(`evaluation of decimal constant ${op} expression failed`, pos, cause=result);             
+    return cx.semanticErr(`evaluation of decimal constant ${op} expression failed`, pos);
 }
 
 function trappedDecimalArithmeticEval(s:BinaryArithmeticOp op, decimal left, decimal right) returns decimal|error  {
@@ -243,7 +245,7 @@ function convertToIntEval(err:SemanticContext cx, Position pos, float|decimal va
     if result is int {
         return result;
     }
-    return cx.semanticErr(`cannot convert ${value} to int`, pos, cause=result);             
+    return cx.semanticErr(`cannot convert ${value} to int`, pos);
 }
 
 function convertToDecimalEval(err:SemanticContext cx, Position pos, float|int value) returns decimal|err:Semantic {
@@ -251,7 +253,7 @@ function convertToDecimalEval(err:SemanticContext cx, Position pos, float|int va
     if result is decimal {
         return result;
     }
-    return cx.semanticErr(`cannot convert ${value} to decimal`, pos, cause=result);
+    return cx.semanticErr(`cannot convert ${value} to decimal`, pos);
 }
 
 
@@ -287,7 +289,7 @@ function intLiteralValue(err:SemanticContext cx, t:SemType? expectedType, s:IntL
 function floatFromFpLiteral(err:SemanticContext cx, string digits, Position pos, s:IntLiteralBase base = 10) returns float|err:Semantic {
     float|error f = base == 10 ? float:fromString(digits) : float:fromHexString("0x" + digits + "p0");
     if f is error {
-        return cx.semanticErr("invalid float literal", cause=f, pos=pos);
+        return cx.semanticErr("invalid float literal", pos=pos);
     }
     return f;
 }
@@ -300,7 +302,7 @@ function decimalFromFpLiteral(err:SemanticContext cx, string decimalStr, Positio
     }
     decimal|error d = decimal:fromString(decimalStr);
     if d is error {
-        return cx.semanticErr("invalid decimal floating point number", cause=d, pos=pos);
+        return cx.semanticErr("invalid decimal floating point number", pos=pos);
     }
     return d;
 }
@@ -310,7 +312,7 @@ function decimalFromFpLiteral(err:SemanticContext cx, string decimalStr, Positio
 function intFromLiteral(err:SemanticContext cx, s:IntLiteralBase base, string digits, Position pos) returns int|err:Semantic {
     int|error i = s:intFromIntLiteral(base, digits);
     if i is error {
-        return cx.semanticErr("invalid int literal", cause=i, pos=pos);
+        return cx.semanticErr("invalid int literal", pos=pos);
     }
     return i;
 }

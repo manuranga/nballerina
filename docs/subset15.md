@@ -404,6 +404,7 @@ There are the following additional restrictions:
 
  * member access `s[i]` is not supported when `s` has type `string`
  * relational operators are not supported when the static type of either of the operands includes nil
+ * field access `o.f` is not supported when `o` has an object type
 
 Method call syntax can be used for calling the following langlib functions:
 

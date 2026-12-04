@@ -1,6 +1,6 @@
 # Language subset 15
 
-For programs that are in the subset, the compiler should conform to the Ballerina Language Specification [2022R1](https://ballerina.io/spec/lang/2022R1/).
+For programs that are in the subset, the compiler should conform to the Ballerina Language Specification [2024R1](https://ballerina.io/spec/lang/2024R1/).
 
 ## Summary
 
@@ -34,6 +34,7 @@ For programs that are in the subset, the compiler should conform to the Ballerin
    * a reference to a type defined by a type definition
 * Statements:
    * function/method call statement
+   * `check` and `checkpanic` statements
    * local variable declaration with explicit type descriptor and initializer
       * binding pattern is either an identifier or `_`
    * assignment
@@ -92,7 +93,7 @@ import-prefix = identifier
 
 module-defn = function-defn | const-defn | type-defn
 
-function-defn = ["public"] "function" identifier signature stmt-block
+function-defn = ["public"] "function" identifier signature stmt-block [";"]
 signature = "(" [param-list] ")" [ "returns" type-desc ]
 
 const-defn = ["public"] "const" [builtin-type-name] identifier "=" const-expr ";"
@@ -176,6 +177,7 @@ stmt-block = "{" statement* "}"
 statement =
   local-var-decl-stmt
   | call-stmt
+  | checking-stmt
   | assign-stmt
   | compound-assign-stmt
   | destructuring-assign-stmt
@@ -197,7 +199,8 @@ call-stmt = call-expr ";"
 call-expr =
    function-call-expr
    | method-call-expr
-   | checking-keyword call-expr
+
+checking-stmt = checking-expr ";"
 
 assign-stmt = lvexpr "=" expression ";"
 
@@ -384,11 +387,11 @@ CompoundAssignmentOperator = (as in Ballerina language spec)
 ```
 
 Language spec syntax references:
-* [string-literal](https://ballerina.io/spec/lang/2022R1/#string-literal)
-* [floating-point-literal](https://ballerina.io/spec/lang/2022R1/#floating-point-literal)
-* [int-literal](https://ballerina.io/spec/lang/2022R1/#int-literal)
-* [const-expr](https://ballerina.io/spec/lang/2022R1/#const-expr)
-* [CompoundAssignmentOperator](https://ballerina.io/spec/lang/2022R1/#CompoundAssignmentOperator)
+* [string-literal](https://ballerina.io/spec/lang/2024R1/#string-literal)
+* [floating-point-literal](https://ballerina.io/spec/lang/2024R1/#floating-point-literal)
+* [int-literal](https://ballerina.io/spec/lang/2024R1/#int-literal)
+* [const-expr](https://ballerina.io/spec/lang/2024R1/#const-expr)
+* [CompoundAssignmentOperator](https://ballerina.io/spec/lang/2024R1/#CompoundAssignmentOperator)
 
 ## Semantic restrictions
 
@@ -419,6 +422,7 @@ Two kinds of `import` are supported.
 * `list-constructor-expr` and `mapping-constructor-expr` are not allowed within a `const-expr`.
 * Types in type definitions are restricted in the same way as other type descriptors: every type definition, whether or not it is referenced, must match the type-defn grammar in this document. The larger [grammar supported for semantic type-checking](type-subset.md) applies only with `--showTypes`.
 * After a variable is captured, its type can no longer be narrowed (e.g. by a type test) unless the variable is final.
+* An unreachable `panic` statement is type-checked with the variable types in effect where it occurs; in a branch that cannot be taken, variables are not narrowed to `never`.
 
 ## Additions from subset 14
 
@@ -429,3 +433,8 @@ Two kinds of `import` are supported.
 ## Implemented spec changes since 2022R1
 
 * [#1024](https://github.com/ballerina-platform/ballerina-spec/issues/1024#issuecomment-1016003543) - decimal values must not use hexadecimal literals
+* 2022R2 - `*` allows an `int` operand with a `float` or `decimal` operand on either side; `/` and `%` allow an `int` right operand with a `float` or `decimal` left operand
+* 2022R2 - an unreachable `panic` statement is not an error
+* 2022R3 - `check` and `checkpanic` are allowed as a statement (`checking-stmt`) when the type of the checking expression is nil
+* 2022R4 - a function definition may be followed by an optional `;`
+* 2023R1 - the query keywords `by`, `collect`, `conflict`, `group`, `join`, `limit`, `order`, `outer`, `select` and `where` are not reserved, so they can be used as identifiers

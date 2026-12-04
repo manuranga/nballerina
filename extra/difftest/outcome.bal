@@ -88,7 +88,7 @@ final regexp:RegExp jballerinaCrash = re `(ballerina: Oh no, something really we
 final regexp:RegExp jballerinaSyntaxError = re `ERROR \[[^\]]*\] (missing (.* token|[^ ]+ keyword|identifier|type descriptor|expression|.* literal|function name|variable name|field name|tuple member|match pattern|binary operator)|invalid token '.*'|invalid expression statement|invalid escape sequence .*|leading zeros in numeric literals|no whitespaces allowed .*|intervening whitespaces .*)`;
 
 function nutcrackerOutcome(Run r, string[] lines) returns Outcome {
-    var [code, reason] = firstMatch(re `^error\[([A-Z_]+)\]: .*`, lines);
+    var [code, reason] = firstMatch(re `^(?:error|fatal)\[([A-Z_]+)\]: .*`, lines);
     match code {
         "SYNTAX_ERROR" => {
             return { kind: "syntax", reason };

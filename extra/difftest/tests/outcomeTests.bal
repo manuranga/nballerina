@@ -23,6 +23,8 @@ function testOutcome() {
         ["jballerina", { phase: "run", status: 1, stdout: "", stderr: "Running executable\n\nerror: java.lang.VerifyError: Bad type" }, { kind: "crash", reason: "error: java.lang.VerifyError: Bad type" }],
         ["nutcracker", { phase: "run", status: 1, stdout: "", stderr: "error[SYNTAX_ERROR]: missing semicolon token\n --> a.bal:4:1" },
          { kind: "syntax", reason: "error[SYNTAX_ERROR]: missing semicolon token" }],
+        ["nutcracker", { phase: "run", status: 1, stdout: "", stderr: "fatal[UNIMPLEMENTED_ERROR]: x unimplemented" },
+         { kind: "unimplemented", reason: "fatal[UNIMPLEMENTED_ERROR]: x unimplemented" }],
         ["nutcracker", { phase: "run", status: 1, stdout: "", stderr: "error[INTERNAL_ERROR]: x" }, { kind: "crash", reason: "error[INTERNAL_ERROR]: x" }],
         ["nutcracker", { phase: "run", status: 2, stdout: "", stderr: "panic: runtime error\ngoroutine 1" }, { kind: "crash", reason: "panic: runtime error" }]
     ];

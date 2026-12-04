@@ -5,10 +5,10 @@ CFLAGS=-O2
 JAVA?=$(shell test/findJava.sh)
 TARGETS=all clean test
 export CLANG CFLAGS BAL JAVA LLVM_SUFFIX
-SUBDIRS=compiler.d runtime.d test.d extra/regex.d extra/grammar.d
+SUBDIRS=compiler.d runtime.d test.d extra/regex.d extra/grammar.d extra/difftest.d
 
 all:
-	$(MAKE) target=all compiler.d runtime.d extra/regex.d extra/grammar.d
+	$(MAKE) target=all compiler.d runtime.d extra/regex.d extra/grammar.d extra/difftest.d
 
 test clean:
 	$(MAKE) target=$@ $(SUBDIRS)

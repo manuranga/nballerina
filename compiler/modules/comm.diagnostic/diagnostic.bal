@@ -124,7 +124,7 @@ public function format(Diagnostic d) returns string[] {
     LineColumn lc = locationLineColumn(loc);
     // lineColumn returns 0-based lines currently
     line += ":" + lc[0].toString() + ":" + (lc[1] + 1).toString();
-    line += ": error: " + d.message;
+    line += ": " + d.category + " error: " + d.message;
     lines.push(line);
     Range|Position range = loc.range;
     var src = loc.file.lineContent(range);

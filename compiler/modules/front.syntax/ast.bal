@@ -67,8 +67,8 @@ public type ConstDefn record {|
     ResolvedConst|false? resolved = ();    
 |};
 
-public type Stmt VarDeclStmt|AssignStmt|CallStmt|ReturnStmt|IfElseStmt|MatchStmt|WhileStmt|ForeachStmt|BreakContinueStmt|CompoundAssignStmt|PanicStmt;
-public type CallExpr FunctionCallExpr|MethodCallExpr|CheckingCallExpr;
+public type Stmt VarDeclStmt|AssignStmt|CallStmt|CheckingStmt|ReturnStmt|IfElseStmt|MatchStmt|WhileStmt|ForeachStmt|BreakContinueStmt|CompoundAssignStmt|PanicStmt;
+public type CallExpr FunctionCallExpr|MethodCallExpr;
 public type Expr GroupingExpr|NumericLiteralExpr|LiteralExpr|VarRefExpr|CompoundExpr|FunctionCallExpr|MethodCallExpr|ExplicitAnonymousFunctionExpr;
 public type CompoundExpr BinaryExpr|UnaryExpr|CheckingExpr|FunctionCallExpr|MethodCallExpr|TypeCastExpr|TypeTestExpr|ConstructorExpr|MemberAccessExpr|FieldAccessExpr;
 public type ConstructorExpr ListConstructorExpr|MappingConstructorExpr|ErrorConstructorExpr;
@@ -89,6 +89,11 @@ public type StmtBlock record {|
 public type CallStmt record {|
     *PositionFields;
     CallExpr callExpr;
+|};
+
+public type CheckingStmt record {|
+    *PositionFields;
+    CheckingExpr checkingExpr;
 |};
 
 public type AssignStmt record {|
@@ -291,11 +296,6 @@ public type CheckingExpr record {|
     Position kwPos;
     CheckingKeyword checkingKeyword;
     Expr operand;
-|};
-
-public type CheckingCallExpr record {|
-    *CheckingExpr;
-    CallExpr operand;
 |};
 
 public type ListConstructorExpr record {|

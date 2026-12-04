@@ -444,6 +444,10 @@ function codeGenStmt(StmtContext cx, bir:BasicBlock? curBlock, BindingChain? bin
     else if stmt is s:CompoundAssignStmt {
         result = check codeGenCompoundAssignStmt(cx, curBlock, bindings, stmt);
     }
+    else if stmt is s:CheckingStmt {
+        var { checkingKeyword, operand, kwPos } = stmt.checkingExpr;
+        result = check codeGenCheckingStmt(cx, curBlock, bindings, checkingKeyword, operand, kwPos);
+    }
     else {
         result = check codeGenCallStmt(cx, curBlock, bindings, stmt);
     }
@@ -1190,11 +1194,8 @@ function codeGenCallStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain
     if expr is s:FunctionCallExpr {
         { result, block: nextBlock } = check codeGenFunctionCallExpr(ec, startBlock, expr);
     }
-    else if expr is s:MethodCallExpr {
-        { result, block: nextBlock } = check codeGenMethodCallExpr(ec, startBlock, expr);
-    }
     else {
-        return codeGenCheckingStmt(cx, startBlock, initialBindings, expr.checkingKeyword, expr.operand, expr.kwPos);
+        { result, block: nextBlock } = check codeGenMethodCallExpr(ec, startBlock, expr);
     }
     if !t:isSubtype(cx.syms.tc, result.semType, t:NIL) {
         return cx.semanticErr("return type of function or method in call statement must be nil", stmt.startPos);

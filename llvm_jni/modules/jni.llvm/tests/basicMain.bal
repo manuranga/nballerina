@@ -4,7 +4,7 @@ function basicMain() returns Module {
     Context context = new;
     Builder builder = context.createBuilder();
     Module m = context.createModule();
-    Function mainFunction = m.addFunction("main", {returnType: "i64", paramTypes: []}, true);
+    Function mainFunction = m.addFunctionDefn("main", {returnType: "i64", paramTypes: []});
     BasicBlock initBlock = mainFunction.appendBasicBlock();
     builder.positionAtEnd(initBlock);
     builder.ret(context.constInt("i64",0));

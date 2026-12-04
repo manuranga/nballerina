@@ -34,7 +34,6 @@ public distinct class Module {
     handle LLVMModule;
     Context context;
     TargetTriple? targetTriple=();
-    Function[] functions = [];
     DIBuilder? diBuilder=();
 
     function init(string moduleName, Context context) {
@@ -42,14 +41,10 @@ public distinct class Module {
         self.LLVMModule = jLLVMModuleCreateWithNameInContext(java:fromString(moduleName), context.LLVMContext);
     }
 
-    function addFunction(string fnName, FunctionType fnType, boolean isDefn) returns Function {
+    function addFunction(string fnName, FunctionType fnType) returns Function {
         handle llvmTypeRef = typeToLLVMType(self.context, fnType);
         handle llvmFunction = jLLVMAddFunction(self.LLVMModule, java:fromString(fnName), llvmTypeRef);
-        Function fn = new (llvmFunction, fnType, self.context, llvmTypeRef);
-        if isDefn {
-            self.functions.push(fn);
-        }
-        return fn;
+        return new (llvmFunction, fnType, self.context, llvmTypeRef);
     }
 
     public function createDIBuilder() returns DIBuilder {
@@ -65,11 +60,11 @@ public distinct class Module {
     }
 
     public function addFunctionDefn(string name, FunctionType fnType) returns FunctionDefn {
-        return self.addFunction(name, fnType, true);
+        return self.addFunction(name, fnType);
     }
 
     public function addFunctionDecl(string name, FunctionType fnType) returns FunctionDecl {
-        return self.addFunction(name, fnType, false);
+        return self.addFunction(name, fnType);
     }
 
     function finalizeDIBuilder() {
@@ -156,7 +151,7 @@ public distinct class Module {
         self.setModuleInfo(self.LLVMModule, targetTriple, jTargetMachineRef);
         BytePointer verifyError = new(jBytePointer());
         int _ = jLLVMVerifyModule(self.LLVMModule, LLVMAbortProcessAction, verifyError.jObject);
-        self.runOptimizationPasses(llvmOptLevel);
+        self.runOptimizationPasses(llvmOptLevel, jTargetMachineRef);
         BytePointer emitError = new(jBytePointer());
         int isEmitError = jLLVMTargetMachineEmitToFile(jTargetMachineRef, self.LLVMModule, file.jObject, 1, emitError.jObject);
         if isEmitError != 0 {
@@ -164,21 +159,13 @@ public distinct class Module {
         }
     }
 
-    function runOptimizationPasses(int optLevel) {
-        handle passManagerBuiler = jLLVMPassManagerBuilderCreate();
-        jLLVMPassManagerBuilderSetOptLevel(passManagerBuiler, optLevel);
-        handle functionPassManager = jLLVMCreateFunctionPassManager(jLLVMCreateModuleProviderForExistingModule(self.LLVMModule));
-        handle modulePassManager = jLLVMCreatePassManager();
-        jLLVMPassManagerBuilderPopulateModulePassManager(passManagerBuiler, modulePassManager);
-        jLLVMPassManagerBuilderPopulateFunctionPassManager(passManagerBuiler, functionPassManager);
-
-        // For all ignored return values they will be 1 if that function changed the module 0 otherwise
-        var _ = jLLVMInitializeFunctionPassManager(functionPassManager);
-        foreach Function fn in self.functions {
-            var _  = jLLVMRunFunctionPassManager(functionPassManager, fn.LLVMValueRef);
+    function runOptimizationPasses(int optLevel, handle targetMachine) {
+        handle options = jLLVMCreatePassBuilderOptions();
+        handle err = jLLVMRunPasses(self.LLVMModule, java:fromString(string `default<O${optLevel}>`), targetMachine, options);
+        jLLVMDisposePassBuilderOptions(options);
+        if !java:isNull(err) {
+            panic error(new BytePointer(jLLVMGetErrorMessage(err)).toString());
         }
-        var _ = jLLVMFinalizeFunctionPassManager(functionPassManager);
-        var _ = jLLVMRunPassManager(modulePassManager, self.LLVMModule);
     }
 
     function setModuleInfo(handle jLLVMModule, BytePointer targetTriple, handle jTargetMachineRef) {
@@ -483,70 +470,29 @@ function jLLVMSetDataLayout(handle moduleRef, handle targetDataLayoutRef) = @jav
     paramTypes: ["org.bytedeco.llvm.LLVM.LLVMModuleRef", "org.bytedeco.javacpp.BytePointer"]
 } external;
 
-function jLLVMCreateModuleProviderForExistingModule(handle moduleRef) returns handle = @java:Method {
-    name: "LLVMCreateModuleProviderForExistingModule",
-    'class: "org.bytedeco.llvm.global.LLVM",
-    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMModuleRef"]
-} external;
-
-function jLLVMPassManagerBuilderCreate() returns handle = @java:Method {
-    name: "LLVMPassManagerBuilderCreate",
+function jLLVMCreatePassBuilderOptions() returns handle = @java:Method {
+    name: "LLVMCreatePassBuilderOptions",
     'class: "org.bytedeco.llvm.global.LLVM",
     paramTypes: []
 } external;
 
-function jLLVMPassManagerBuilderSetOptLevel(handle passManagerBuiler, int optLevel) = @java:Method {
-    name: "LLVMPassManagerBuilderSetOptLevel",
+function jLLVMDisposePassBuilderOptions(handle options) = @java:Method {
+    name: "LLVMDisposePassBuilderOptions",
     'class: "org.bytedeco.llvm.global.LLVM",
-    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMPassManagerBuilderRef", "int"]
+    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMPassBuilderOptionsRef"]
 } external;
 
-function jLLVMPassManagerBuilderPopulateModulePassManager(handle passManagerBuiler, handle passManagerRef) = @java:Method {
-    name: "LLVMPassManagerBuilderPopulateModulePassManager",
+function jLLVMRunPasses(handle moduleRef, handle passes, handle targetMachine, handle options) returns handle = @java:Method {
+    name: "LLVMRunPasses",
     'class: "org.bytedeco.llvm.global.LLVM",
-    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMPassManagerBuilderRef", "org.bytedeco.llvm.LLVM.LLVMPassManagerRef"]
+    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMModuleRef", "java.lang.String", "org.bytedeco.llvm.LLVM.LLVMTargetMachineRef",
+                 "org.bytedeco.llvm.LLVM.LLVMPassBuilderOptionsRef"]
 } external;
 
-function jLLVMPassManagerBuilderPopulateFunctionPassManager(handle passManagerBuiler, handle passManagerRef) = @java:Method {
-    name: "LLVMPassManagerBuilderPopulateFunctionPassManager",
+function jLLVMGetErrorMessage(handle err) returns handle = @java:Method {
+    name: "LLVMGetErrorMessage",
     'class: "org.bytedeco.llvm.global.LLVM",
-    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMPassManagerBuilderRef", "org.bytedeco.llvm.LLVM.LLVMPassManagerRef"]
-} external;
-
-function jLLVMCreateFunctionPassManager(handle moduleProviderRef) returns handle = @java:Method {
-    name: "LLVMCreateFunctionPassManager",
-    'class: "org.bytedeco.llvm.global.LLVM",
-    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMModuleProviderRef"]
-} external;
-
-function jLLVMCreatePassManager() returns handle = @java:Method {
-    name: "LLVMCreatePassManager",
-    'class: "org.bytedeco.llvm.global.LLVM",
-    paramTypes: []
-} external;
-
-function jLLVMInitializeFunctionPassManager(handle passManagerRef) returns int = @java:Method {
-    name: "LLVMInitializeFunctionPassManager",
-    'class: "org.bytedeco.llvm.global.LLVM",
-    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMPassManagerRef"]
-} external;
-
-function jLLVMRunFunctionPassManager(handle passManagerRef, handle functionRef) returns int = @java:Method {
-    name: "LLVMRunFunctionPassManager",
-    'class: "org.bytedeco.llvm.global.LLVM",
-    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMPassManagerRef", "org.bytedeco.llvm.LLVM.LLVMValueRef"]
-} external;
-
-function jLLVMFinalizeFunctionPassManager(handle passManagerRef) returns int = @java:Method {
-    name: "LLVMFinalizeFunctionPassManager",
-    'class: "org.bytedeco.llvm.global.LLVM",
-    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMPassManagerRef"]
-} external;
-
-function jLLVMRunPassManager(handle passManagerRef, handle moduleRef) returns int = @java:Method {
-    name: "LLVMRunPassManager",
-    'class: "org.bytedeco.llvm.global.LLVM",
-    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMPassManagerRef", "org.bytedeco.llvm.LLVM.LLVMModuleRef"]
+    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMErrorRef"]
 } external;
 
 function jLLVMIntrinsicGetType(handle context, int id, handle params, int paramCount) returns handle = @java:Method {

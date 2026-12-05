@@ -10,7 +10,9 @@ SUBSET=$(SPEC):$(DOCS)/subset15.md
 PREVIOUS_SUBSET=$(SPEC):$(BUILD_DIR)/subset14.txt
 VALID_TESTS=$(wildcard ../../compiler/testSuite/[0-9][0-9]-*/*-v.bal)
 CONFORMANCE_TESTS=$(sort $(shell find ../../conformance/ballerina-spec/conformance/lang -name '*.balt' 2>/dev/null))
-PROFILES=$(BUILD_DIR)/conformance.profile $(BUILD_DIR)/nutcracker.profile
+# nBallerina's own programs, without tests: a corpus of usage rather than of tests
+NBALLERINA_SOURCES=$(sort $(wildcard ../../compiler/*.bal ../../compiler/modules/*/*.bal ../../extra/*/*.bal) ../../conformance/transform.bal)
+PROFILES=$(BUILD_DIR)/conformance.profile $(BUILD_DIR)/nutcracker.profile $(BUILD_DIR)/nballerina.profile $(BUILD_DIR)/icp.profile
 CLASSIFICATIONS=$(PROFILES:.profile=.classify)
 # The first error of each compiled test, by the hash of its source
 FIRST_ERRORS=$(BUILD_DIR)/first-errors
@@ -68,6 +70,13 @@ $(BUILD_DIR)/nutcracker.profile: $(GRAMMAR_JAR) $(SPEC)
 	@test -n "$(NUTCRACKER_CORPUS)" || { echo "set NUTCRACKER_CORPUS to the corpus/bal directory of Nutcracker" >&2; exit 1; }
 	$(GRAMMAR) profile $(SPEC) $(sort $(shell find $(NUTCRACKER_CORPUS) -name '*.bal')) >$@
 
+$(BUILD_DIR)/nballerina.profile: $(GRAMMAR_JAR) $(SPEC) $(NBALLERINA_SOURCES)
+	$(GRAMMAR) profile $(SPEC) $(NBALLERINA_SOURCES) >$@
+
+$(BUILD_DIR)/icp.profile: $(GRAMMAR_JAR) $(SPEC)
+	@test -n "$(ICP_CORPUS)" || { echo "set ICP_CORPUS to the icp_server directory of wso2/integration-control-plane" >&2; exit 1; }
+	$(GRAMMAR) profile $(SPEC) $(sort $(shell find $(ICP_CORPUS) -name '*.bal' -not -path '*/tests/*')) >$@
+
 # The classification of each test of a corpus in the subset, for unlock
 $(BUILD_DIR)/conformance.classify: $(GRAMMAR_JAR) $(SPEC) $(DOCS)/subset15.md $(CONFORMANCE_TESTS)
 	$(GRAMMAR) classify $(SUBSET) $(CONFORMANCE_TESTS) >$@
@@ -75,6 +84,13 @@ $(BUILD_DIR)/conformance.classify: $(GRAMMAR_JAR) $(SPEC) $(DOCS)/subset15.md $(
 $(BUILD_DIR)/nutcracker.classify: $(GRAMMAR_JAR) $(SPEC) $(DOCS)/subset15.md
 	@test -n "$(NUTCRACKER_CORPUS)" || { echo "set NUTCRACKER_CORPUS to the corpus/bal directory of Nutcracker" >&2; exit 1; }
 	$(GRAMMAR) classify $(SUBSET) $(sort $(shell find $(NUTCRACKER_CORPUS) -name '*.bal')) >$@
+
+$(BUILD_DIR)/nballerina.classify: $(GRAMMAR_JAR) $(SPEC) $(DOCS)/subset15.md $(NBALLERINA_SOURCES)
+	$(GRAMMAR) classify $(SUBSET) $(NBALLERINA_SOURCES) >$@
+
+$(BUILD_DIR)/icp.classify: $(GRAMMAR_JAR) $(SPEC) $(DOCS)/subset15.md
+	@test -n "$(ICP_CORPUS)" || { echo "set ICP_CORPUS to the icp_server directory of wso2/integration-control-plane" >&2; exit 1; }
+	$(GRAMMAR) classify $(SUBSET) $(sort $(shell find $(ICP_CORPUS) -name '*.bal' -not -path '*/tests/*')) >$@
 
 clean:
 	rm -rf $(BUILD_DIR)

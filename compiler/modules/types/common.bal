@@ -30,7 +30,7 @@ type BddIsEmptyPredicate function(Context cx, Bdd b) returns boolean;
 // (I did not succeed in fully understanding his approach, so I am not
 // completely sure if we are doing the same.)
 function memoSubtypeIsEmpty(Context cx, BddMemoTable memoTable, BddIsEmptyPredicate isEmptyPredicate, Bdd b) returns boolean {
-    BddMemo? mm = memoTable[b];
+    BddMemo? mm = bddMemo(memoTable, b);
     BddMemo m;
     if mm != () {
         MemoEmpty res = mm.empty;
@@ -51,8 +51,9 @@ function memoSubtypeIsEmpty(Context cx, BddMemoTable memoTable, BddIsEmptyPredic
         m = mm;
     }
     else {
-        m = { bdd: b };
-        memoTable.add(m);
+        int hash = bddHash(b);
+        m = { hash, bdd: b, next: memoTable[hash] };
+        memoTable.put(m);
     }
     m.empty = "provisional";
     int initStackDepth = cx.memoStack.length();
@@ -77,8 +78,16 @@ function memoSubtypeIsEmpty(Context cx, BddMemoTable memoTable, BddIsEmptyPredic
 
 function memoSubtypeIsCyclic(Context cx, BddMemoTable memoTable, BddIsEmptyPredicate isEmptyPredicate, Bdd b) returns boolean {
     // This assume that we have tested (and so memoized) whether the type is empty. 
-    BddMemo mm = memoTable.get(b);
+    BddMemo mm = <BddMemo>bddMemo(memoTable, b);
     return mm.empty == "cyclic";
+}
+
+function bddMemo(BddMemoTable memoTable, Bdd b) returns BddMemo? {
+    BddMemo? m = memoTable[bddHash(b)];
+    while m != () && m.bdd != b {
+        m = m.next;
+    }
+    return m;
 }
 
 type BddPredicate function(Context cx, Conjunction? pos, Conjunction? neg) returns boolean;

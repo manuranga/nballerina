@@ -19,10 +19,13 @@ public type BddNode readonly & record {|
     Bdd left;
     Bdd middle;
     Bdd right;
+    // JBUG only so that tables can key a Bdd by its hash instead of by itself: jBallerina rehashes
+    // a readonly key on every lookup by walking it, visiting a shared node once per path to it
+    int hash;
 |};
 
 isolated function bddAtom(Atom atom) returns BddNode {
-     return { atom, left: true, middle: false, right: false };
+     return bddNode(atom, true, false, false);
 }
 
 isolated function bddUnion(Bdd b1, Bdd b2) returns Bdd {
@@ -181,7 +184,23 @@ isolated function bddCreate(Atom atom, Bdd left, Bdd middle, Bdd right) returns 
     lock {
         bddCount += 1;
     }  
-    return { atom, left, middle, right };
+    return bddNode(atom, left, middle, right);
+}
+
+isolated function bddNode(Atom atom, Bdd left, Bdd middle, Bdd right) returns BddNode {
+    int hash = hashMix(atom is RecAtom ? atom : ~atom.index, bddHash(left));
+    hash = hashMix(hashMix(hash, bddHash(middle)), bddHash(right));
+    return { atom, left, middle, right, hash };
+}
+
+isolated function bddHash(Bdd b) returns int {
+    return b is boolean ? (b ? 1 : 0) : b.hash;
+}
+
+// FNV-1a on 32-bit words; 32 bits keep the multiplication from overflowing
+isolated function hashMix(int h, int x) returns int {
+    int m = ((h ^ x) & 0xFFFFFFFF) * 0x01000193 & 0xFFFFFFFF;
+    return m ^ (m >> 16);
 }
 
 public isolated function bddGetCount() returns int {

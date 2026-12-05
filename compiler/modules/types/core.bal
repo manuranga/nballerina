@@ -30,7 +30,8 @@ type AtomicType ListAtomicType|MappingAtomicType|CellAtomicType|FunctionAtomicTy
 
 // All the SemTypes used in any type operation (e.g. isSubtype) must have been created using the Env.
 public isolated class Env {
-    private final table<TypeAtom> key(atomicType) atomTable = table [];
+    private final table<AtomEntry> key(shape) atomTable = table [];
+    private int atomCount = 0;
     // Set up index 0 to be used by VAL_READONLY
     private final ListAtomicType?[] recListAtoms = [ LIST_ATOMIC_RO ];
     private final MappingAtomicType?[] recMappingAtoms = [ MAPPING_ATOMIC_RO ];
@@ -90,16 +91,19 @@ public isolated class Env {
     }
 
     private isolated function typeAtom(AtomicType atomicType) returns TypeAtom {
+        readonly & anydata shape = shallowShape(atomicType).cloneReadOnly();
         lock {
-            TypeAtom? ta = self.atomTable[atomicType];
-            if ta != () {
-                return ta;
+            AtomEntry? entry = self.atomTable[shape];
+            while entry != () {
+                if entry.atom.atomicType == atomicType {
+                    return entry.atom;
+                }
+                entry = entry.next;
             }
-            else {
-                TypeAtom result = { index: self.atomTable.length(), atomicType };
-                self.atomTable.add(result);
-                return result;
-            }
+            TypeAtom atom = { index: self.atomCount, atomicType };
+            self.atomCount += 1;
+            self.atomTable.put({ shape, atom, next: self.atomTable[shape] });
+            return atom;
         }
     }
 
@@ -194,6 +198,28 @@ public isolated class Env {
     }
 }
 
+// JBUG Env.atomTable is naturally table<TypeAtom> key(atomicType); chained by shape because of the jBallerina weakness at BddNode.hash
+type AtomEntry readonly & record {|
+    anydata shape;
+    TypeAtom atom;
+    // Entry of another atom with the same shape
+    AtomEntry? next;
+|};
+
+// Returns a copy of v with each BddNode replaced by its hash
+isolated function shallowShape(anydata v) returns anydata {
+    if v is BddNode {
+        return v.hash;
+    }
+    else if v is anydata[] {
+        return from var x in v select shallowShape(x);
+    }
+    else if v is map<anydata> {
+        return map from var [k, x] in v.entries() select [k, shallowShape(x)];
+    }
+    return v;
+}
+
 function cellAtomType(Atom atom) returns CellAtomicType {
     return <CellAtomicType>(<TypeAtom>atom).atomicType;
 }
@@ -201,12 +227,16 @@ function cellAtomType(Atom atom) returns CellAtomicType {
 // See memoSubtypeIsEmpty for what these mean.
 type MemoEmpty boolean|"loop"|"cyclic"|"provisional"|();
 
+// JBUG naturally table<BddMemo> key(bdd); chained by hash because of the jBallerina weakness at BddNode.hash
 type BddMemo record {|
+    readonly int hash;
     readonly Bdd bdd;
     MemoEmpty empty = ();
+    // Memo of another Bdd with the same hash
+    BddMemo? next;
 |};
 
-type BddMemoTable table<BddMemo> key(bdd);
+type BddMemoTable table<BddMemo> key(hash);
 
 type ComparableMemo record {|
     readonly SemType semType1;

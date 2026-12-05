@@ -19,6 +19,8 @@ type Outcome readonly & record {|
     string stdout = "";
     // First relevant line of stderr; not compared
     string reason = "";
+    // Id of an unimplemented error from nBallerina
+    string? id = ();
 |};
 
 // What run.sh records: the last phase run and its exit status.
@@ -57,7 +59,7 @@ function nballerinaOutcome(Run r, string[] lines) returns Outcome {
     if r.phase == "compile" {
         var [kind, reason] = firstMatch(re `^.*:[0-9]+:[0-9]+: (?:(syntax|semantic|unimplemented) )?error(\[[a-z-]+\])?: .*`, lines);
         if kind is ErrorKind {
-            return { kind, reason };
+            return { kind, reason, id: unimplementedId(reason) };
         }
         // The compiler did not always print the kind
         if reason != "" {
@@ -68,6 +70,11 @@ function nballerinaOutcome(Run r, string[] lines) returns Outcome {
         return { kind: "panic", stdout: r.stdout, reason: lines[0] };
     }
     return crash(lines);
+}
+
+function unimplementedId(string reason) returns string? {
+    var [id, _] = firstMatch(re `.*: unimplemented error\[([a-z-]+)\]: .*`, [reason]);
+    return id;
 }
 
 function jballerinaOutcome(Run r, string[] lines) returns Outcome {

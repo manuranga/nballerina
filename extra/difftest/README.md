@@ -26,7 +26,8 @@ Two outcomes are the same if they have the same kind and, for `output` and `pani
 
 * `agree`: all three outcomes are the same;
 * `rejected`: the program is outside the subset, and nBallerina rejected it with a syntax or unimplemented error, as [correctness](../../docs/correctness.md) allows;
-* `unimplemented in subset`: the program is in the subset, and nBallerina rejected it with an unimplemented error, which is right only if the program breaks a semantic restriction of the subset; this fails the run;
+* `restricted`: the program is in the subset, and nBallerina rejected it with an unimplemented error whose id a semantic restriction of the subset lists, as `(unimplemented: ID, ...)` in [subset15.md](../../docs/subset15.md#semantic-restrictions); the program is taken to break that restriction, which correctness allows, without checking that it does;
+* `unimplemented in subset`: the program is in the subset, and nBallerina rejected it with an unimplemented error whose id no semantic restriction lists, which is a restriction missing from the subset or a bug; this fails the run;
 * `nballerina crash`;
 * `nballerina differs`: jBallerina and Nutcracker agree, and nBallerina does not;
 * `jballerina differs`, `nutcracker differs`, `all differ`;

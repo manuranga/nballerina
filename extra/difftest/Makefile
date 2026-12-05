@@ -11,7 +11,8 @@ DIFFTEST_JAR=$(BUILD_DIR)/bin/nballerina.difftest.jar
 DIFFTEST=$(JAVA) -jar $(DIFFTEST_JAR)
 GRAMMAR_JAR=../../build/grammar/bin/nballerina.grammar.jar
 SPEC=../grammar/spec-2024R1.txt
-SUBSET=$(SPEC):../../docs/subset15.md
+SUBSET_DOC=../../docs/subset15.md
+SUBSET=$(SPEC):$(SUBSET_DOC)
 NBALLERINA_JAR=../../build/compiler/bin/nballerina.jar
 RUNTIME=../../runtime
 NBALLERINA_DEPS=$(NBALLERINA_JAR) $(RUNTIME)/balrt.a $(RUNTIME)/balrt_inline.bc
@@ -57,7 +58,7 @@ generated:
 # Shrinks the program in FILE, e.g. make shrink FILE=../../compiler/testSuite/01-int/add3-v.bal
 shrink: $(DIFFTEST_JAR) $(NBALLERINA_DEPS)
 	mkdir -p $(BUILD_DIR)/shrink/$(basename $(notdir $(FILE)))
-	$(DIFFTEST) shrink $(FILE) $(BUILD_DIR)/shrink/$(basename $(notdir $(FILE)))
+	$(DIFFTEST) shrink $(FILE) $(BUILD_DIR)/shrink/$(basename $(notdir $(FILE))) $(SUBSET_DOC)
 
 # Builds what ./gt needs: the tools, nBallerina, and a copy of its runtime with sanitizers
 guided: $(DIFFTEST_JAR) $(NBALLERINA_DEPS)
@@ -72,7 +73,7 @@ PROGRAMS=$(patsubst $(SRC_DIR)/%.bal,%,$(call SINGLE_MODULE,$(wildcard $(SRC_DIR
 report: $(DIFFTEST_JAR) $(foreach i,$(IMPLS),$(PROGRAMS:%=$(RESULT_DIR)/%/$(i).status))
 	$(MAKE) -C ../grammar all
 	$(JAVA) -jar $(GRAMMAR_JAR) classify $(SUBSET) $(PROGRAMS:%=$(SRC_DIR)/%.bal) | sed 's;^$(SRC_DIR)/;;' >$(RESULT_DIR)/classify.txt
-	$(DIFFTEST) compare $(RESULT_DIR) $(RESULT_DIR)/classify.txt >$(RESULT_DIR).txt; status=$$?; cat $(RESULT_DIR).txt; exit $$status
+	$(DIFFTEST) compare $(RESULT_DIR) $(RESULT_DIR)/classify.txt $(SUBSET_DOC) >$(RESULT_DIR).txt; status=$$?; cat $(RESULT_DIR).txt; exit $$status
 
 $(RESULT_DIR)/%/nballerina.status: $(SRC_DIR)/%.bal $(NBALLERINA_DEPS)
 	./run.sh nballerina $< $(@D)

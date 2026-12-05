@@ -5,7 +5,7 @@ function testOutcome() {
     [Impl, Run, Outcome][] cases = [
         ["nballerina", { phase: "run", status: 0, stdout: "1\n", stderr: "" }, { kind: "output", stdout: "1\n" }],
         ["nballerina", { phase: "compile", status: 1, stdout: "", stderr: "a.bal:1:2: unimplemented error[method-call]: x\n  f()\nerror: compilation of 1 file failed" },
-         { kind: "unimplemented", reason: "a.bal:1:2: unimplemented error[method-call]: x" }],
+         { kind: "unimplemented", reason: "a.bal:1:2: unimplemented error[method-call]: x", id: "method-call" }],
         ["nballerina", { phase: "compile", status: 1, stdout: "", stderr: "a.bal:1:2: error: x\n  f()" }, { kind: "semantic", reason: "a.bal:1:2: error: x" }],
         ["nballerina", { phase: "compile", status: 1, stdout: "", stderr: "error: internal error: x" }, { kind: "crash", reason: "error: internal error: x" }],
         ["nballerina-asan", { phase: "run", status: 1, stdout: "", stderr: "====\n==1==ERROR: AddressSanitizer: SEGV on unknown address\n    #0 f" },
@@ -43,7 +43,7 @@ function testCategory() {
     Outcome b = { kind: "output", stdout: "b\n" };
     Outcome p = { kind: "panic", stdout: "a\n", reason: "x" };
     Outcome syntax = { kind: "syntax" };
-    Outcome unimplemented = { kind: "unimplemented" };
+    Outcome unimplemented = { kind: "unimplemented", id: "module" };
     [Outcome, Outcome, Outcome, boolean, Category][] cases = [
         [a, a, a, true, "agree"],
         [p, { kind: "panic", stdout: "a\n", reason: "y" }, p, true, "agree"],
@@ -51,6 +51,7 @@ function testCategory() {
         [unimplemented, a, a, true, "unimplemented in subset"],
         [unimplemented, a, b, true, "unimplemented in subset"],
         [unimplemented, a, a, false, "rejected"],
+        [{ kind: "unimplemented", id: "init-function" }, a, a, true, "restricted"],
         [syntax, a, b, false, "rejected"],
         [{ kind: "crash" }, a, a, true, "nballerina crash"],
         [a, b, a, true, "jballerina differs"],
@@ -59,6 +60,12 @@ function testCategory() {
         [syntax, { kind: "semantic" }, syntax, true, "error kind differs"]
     ];
     foreach var [nballerina, jballerina, nutcracker, inSubset, expected] in cases {
-        test:assertEquals(category({ nballerina, jballerina, nutcracker }, inSubset), expected);
+        test:assertEquals(category({ nballerina, jballerina, nutcracker }, inSubset, ["init-function"]), expected);
     }
+}
+
+@test:Config {}
+function testRestrictedIds() {
+    string doc = "* a (unimplemented: a-b)\n* b `(unimplemented: x)`\nc (unimplemented: c, d-e).\n(unimplemented a)\n";
+    test:assertEquals(restrictedIds(doc), ["a-b", "x", "c", "d-e"]);
 }

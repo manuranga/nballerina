@@ -12,15 +12,16 @@ const RUN_SCRIPT = "./run.sh";
 const OUT_SUFFIX = "-out";
 
 // Shrinks a program by deleting lines while its signature stays the same; writes the result to dir/shrunk.bal.
-function shrink(string file, string dir) returns error? {
+function shrink(string file, string dir, string subsetDoc) returns error? {
     boolean inSubset = !file.endsWith(OUT_SUFFIX + ".bal");
+    readonly & string[] restricted = restrictedIds(subsetDoc);
     string[] lines = re `\n`.split(check io:fileReadString(file));
-    Signature sig = check signature(dir, lines, inSubset);
-    if sig[0] is "agree"|"rejected" {
+    Signature sig = check signature(dir, lines, inSubset, restricted);
+    if sig[0] is NotFinding {
         return error(string `${file} is not a finding: ${sig[0]}`);
     }
     io:println(string `${sig.toString()}: ${lines.length()} lines`);
-    lines = check shrinkLines(lines, function(string[] candidate) returns boolean|error => check signature(dir, candidate, inSubset) == sig);
+    lines = check shrinkLines(lines, function(string[] candidate) returns boolean|error => check signature(dir, candidate, inSubset, restricted) == sig);
     string shrunk = "\n".'join(...lines) + "\n";
     check io:fileWriteString(dir + "/shrunk.bal", shrunk);
     io:print(shrunk);
@@ -87,7 +88,7 @@ function freshDir(string dir) returns error? {
     check file:createDir(dir, file:RECURSIVE);
 }
 
-function signature(string dir, string[] lines, boolean inSubset) returns Signature|error {
+function signature(string dir, string[] lines, boolean inSubset, readonly & string[] restricted) returns Signature|error {
     string file = dir + "/candidate.bal";
     check io:fileWriteString(file, "\n".'join(...lines) + "\n");
     os:Process[] processes = [];
@@ -98,5 +99,5 @@ function signature(string dir, string[] lines, boolean inSubset) returns Signatu
         _ = check p.waitForExit();
     }
     Outcomes o = check readOutcomes(dir);
-    return [category(o, inSubset), o.nballerina.kind, o.jballerina.kind, o.nutcracker.kind];
+    return [category(o, inSubset, restricted), o.nballerina.kind, o.jballerina.kind, o.nutcracker.kind];
 }

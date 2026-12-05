@@ -13,6 +13,8 @@ public type ModulePart record {|
     SourceFile file;
     int partIndex;
     ModuleLevelDefn[] defns;
+    // The first numeric escape that is not a valid code point
+    d:Range? invalidEscapeRange = ();
 |};
 
 public type ModuleLevelDefn FunctionDefn|ConstDefn|TypeDefn;

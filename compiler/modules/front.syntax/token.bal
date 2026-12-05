@@ -155,6 +155,7 @@ type TokenizerState readonly & record {
     int prevTokenEndLineIndex;
     Mode mode;
     Token? curTok;
+    Range? invalidEscapeRange;
 };
 
 class Tokenizer {
@@ -173,6 +174,8 @@ class Tokenizer {
     final SourceFile file;
 
     Token? curTok = ();
+    // The first numeric escape that is not a valid code point, which is a semantic error
+    Range? invalidEscapeRange = ();
 
     function init(SourceFile file) {
         self.lines = file.scannedLines();
@@ -218,12 +221,12 @@ class Tokenizer {
                 FRAG_STRING_NUMERIC_ESCAPE => {
                     string fragment = self.getFragment();
                     string|error ch = unicodeEscapeValue(fragment);
-                    if ch is error {
-                        self.tokenStartCodePointIndex = self.codePointIndex - fragment.length();
-                        return self.err("invalid numeric escape");
-                    }
-                    else {
+                    if ch is string {
                         str += ch;
+                    }
+                    else if self.invalidEscapeRange == () {
+                        Position endPos = self.currentEndPos();
+                        self.invalidEscapeRange = { startPos: endPos - fragment.length(), endPos };
                     }
                 }
                 FRAG_GREATER_THAN => {
@@ -522,7 +525,8 @@ class Tokenizer {
             prevTokenEndCodePointIndex: self.prevTokenEndCodePointIndex,
             prevTokenEndLineIndex: self.prevTokenEndLineIndex,
             mode: self.mode,
-            curTok: self.curTok
+            curTok: self.curTok,
+            invalidEscapeRange: self.invalidEscapeRange
         };
     }
 
@@ -539,6 +543,7 @@ class Tokenizer {
         self.prevTokenEndLineIndex = s.prevTokenEndLineIndex;
         self.mode = s.mode;
         self.curTok = s.curTok;
+        self.invalidEscapeRange = s.invalidEscapeRange;
         if self.lineIndex == 0 {
             // advance() hasn't been called or lines are empty
             self.fragCodes = [];

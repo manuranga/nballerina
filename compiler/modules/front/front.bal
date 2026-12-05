@@ -285,6 +285,10 @@ function validInitReturnType(s:FunctionDefn defn) returns err:Semantic? {
 }
 
 function addModulePart(ModuleDefns mod, s:ModulePart part) returns err:Semantic? {
+    d:Range? escapeRange = part.invalidEscapeRange;
+    if escapeRange != () {
+        return err:semantic("invalid numeric escape", d:location(part.file, escapeRange));
+    }
     foreach s:ModuleLevelDefn defn in part.defns {
         if mod.hasKey(defn.name) {
             return err:semantic(`duplicate definition in ${defn.name}`, s:defnLocation(defn));

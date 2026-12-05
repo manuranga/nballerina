@@ -47,6 +47,7 @@ public function parseModulePart(ScannedModulePart scanned) returns ModulePart|er
     while tok.current() != () {
         defns.push(check parseModuleDecl(tok, part));
     }
+    part.invalidEscapeRange = tok.invalidEscapeRange;
     return part;
 }
 

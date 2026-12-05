@@ -95,7 +95,7 @@ function addTemplateTokens(int[] cps, int begin, int beginLine, Token[] tokens, 
             }
             continue;
         }
-        tokens.push({ text: substring(cps, i, end + 1), joined: true, punct: false, line, offset: i });
+        tokens.push({ text: substring(cps, i, end + 1), joined: true, punct: false, line, offset: i, inTemplate: true });
         line += cps[end] == 0xA ? 1 : 0;
         i = end + 1;
     }

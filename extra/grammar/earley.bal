@@ -9,6 +9,8 @@ type Token readonly & record {|
     int line = 1;
     // Index of the first character in the source
     int offset = 0;
+    // Part of a backtick string outside its interpolations, so not a reserved keyword
+    boolean inTemplate = false;
 |};
 
 type Item readonly & record {|
@@ -246,7 +248,7 @@ function scanEnds(Bnf b, Scan sym, Token[] tokens, int i) returns int[] {
         return text == sym.text ? [j] : [];
     }
     if !tokens[i].punct {
-        boolean matches = !b.reserved.hasKey(tokens[i].text) && recognizes(b, sym.name, charTokens(tokens[i].text));
+        boolean matches = (tokens[i].inTemplate || !b.reserved.hasKey(tokens[i].text)) && recognizes(b, sym.name, charTokens(tokens[i].text));
         return matches ? [i + 1] : [];
     }
     int[] ends = [];

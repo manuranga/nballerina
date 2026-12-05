@@ -43,10 +43,11 @@ function baltCases(string balt) returns TestCase[] {
 // the subset comes before the error.
 function classify(Bnf b, string root, TestCase t) returns Classification {
     Token[] tokens = sourceTokens(t.src);
-    int? failure = failureIndex(b, root, tokens);
-    if failure == () {
+    int? index = failureIndex(b, root, tokens);
+    if index == () {
         return t.kind == PARSER_ERROR ? { inSubset: false, reason: "no syntax error" } : { inSubset: true };
     }
+    int failure = reportedIndex(tokens, index);
     int line = t.line - 1 + (failure < tokens.length() ? tokens[failure].line : re `\n`.split(t.src).length());
     string at = failure < tokens.length() ? string `${tokens[failure].text} at line ${line}` : "end of input";
     if t.kind != PARSER_ERROR {
@@ -57,6 +58,13 @@ function classify(Bnf b, string root, TestCase t) returns Classification {
         return { inSubset: true };
     }
     return { inSubset: false, reason: string `unexpected ${at}, but first error expected at line ${errorLine ?: 0}` };
+}
+
+// A method call that the subset does not allow fails at its parenthesis, but its name says more.
+function reportedIndex(Token[] tokens, int failure) returns int {
+    boolean methodName = failure >= 2 && failure < tokens.length() && tokens[failure].text == "("
+                         && !tokens[failure - 1].punct && tokens[failure - 2].text == ".";
+    return methodName ? failure - 1 : failure;
 }
 
 function firstErrorLine(TestCase t) returns int? {

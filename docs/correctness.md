@@ -38,7 +38,8 @@ Correctness means that for every input:
 
 * otherwise:
    * if the program does not conform to the grammar in the grammar section,
-     the compiler must reject it with a syntax error
+     the compiler must reject it with a syntax error, or with an unimplemented
+     error if it conforms to the grammar of the Ballerina spec
    * otherwise, if the program does not satisfy the semantics restrictions of the subset
      the compiler must reject it with an unimplemented error
    * otherwise, if the progam is not correct according to the Ballerina spec,

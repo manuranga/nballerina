@@ -8,6 +8,8 @@ For programs that are in the subset, the compiler should conform to the Ballerin
 * At module level
    * function definitions
       * no default arguments
+      * `main` has no parameters
+      * no module `init` function
       * may be declared `public`
    * const definitions
       * not of structured types
@@ -95,7 +97,8 @@ import-prefix := identifier
 
 module-defn := function-defn | const-defn | type-defn
 
-function-defn := ["public"] "function" identifier signature stmt-block [";"]
+function-defn := ["public"] "function" (function-name signature | "main"NR "(" ")" ["returns" type-desc]) stmt-block [";"]
+function-name := identifier but not "main"NR
 signature := "(" [param-list] ")" [ "returns" type-desc ]
 
 const-defn := ["public"] "const" [builtin-type-name] identifier "=" const-expr ";"
@@ -371,7 +374,8 @@ field-access-expr := primary-expr "." identifier
 
 function-call-expr := function-reference arg-list
 
-method-call-expr := primary-expr "." identifier arg-list
+method-call-expr := primary-expr "." langlib-method-name arg-list
+langlib-method-name := "length"NR | "push"NR | "toHexString"NR | "message"NR
 
 arg-list := "(" [expr-list] ")"
 
@@ -406,6 +410,7 @@ There are the following additional restrictions:
  * member access `s[i]` is not supported when `s` has type `string`
  * relational operators are not supported when the static type of either of the operands includes nil
  * field access `o.f` is not supported when `o` has an object type
+ * a module `init` function is not supported (unimplemented error `init-function`)
 
 Method call syntax can be used for calling the following langlib functions:
 

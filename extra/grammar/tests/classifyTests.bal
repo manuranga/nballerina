@@ -19,3 +19,11 @@ function testClassify() returns error? {
                       <Classification>{ inSubset: false, reason: "unexpected g at line 3, but first error expected at line 4" });
     test:assertEquals(classify(b, "m", { kind: PARSER_ERROR, src: "f();" }), <Classification>{ inSubset: false, reason: "no syntax error" });
 }
+
+@test:Config {}
+function testClassifyMethodName() returns error? {
+    Bnf b = check bnf(definitions(check parseGrammar(string `m := ("a" "." ("b" "(" ")" | "c") ";")*`)));
+    test:assertEquals(classify(b, "m", { src: "a.b();\na.c();" }), <Classification>{ inSubset: false, reason: "unexpected c at line 2" });
+    test:assertEquals(classify(b, "m", { src: "a.c(" }), <Classification>{ inSubset: false, reason: "unexpected c at line 1" });
+    test:assertEquals(classify(b, "m", { src: "a.(" }), <Classification>{ inSubset: false, reason: "unexpected ( at line 1" });
+}

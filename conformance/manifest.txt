@@ -1400,7 +1400,7 @@ lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt 9
 lang/expressions/member-access-expr/map_member_access_expr.balt cb1a683c in
 lang/expressions/member-access-expr/map_member_access_expr.balt 956f691c in
 lang/expressions/member-access-expr/map_member_access_expr.balt 742e60e3 in
-lang/expressions/member-access-expr/map_member_access_expr.balt ae4002c9 out bug: #50
+lang/expressions/member-access-expr/map_member_access_expr.balt ae4002c9 in
 lang/expressions/member-access-expr/map_member_access_expr.balt e9870df8 out semantic: langlib function toBalString
 lang/expressions/member-access-expr/map_member_access_expr.balt 5b20c1c2 out semantic: langlib function toBalString
 lang/expressions/member-access-expr/map_member_access_expr.balt a7f93d4d out semantic: langlib function toBalString
@@ -1483,7 +1483,7 @@ lang/expressions/member-access-expr/non_fixed_length_array_member_access_expr.ba
 lang/expressions/member-access-expr/record_member_aceess_expr.balt 29fbefbc in
 lang/expressions/member-access-expr/record_member_aceess_expr.balt 17ccf457 in
 lang/expressions/member-access-expr/record_member_aceess_expr.balt ee5ef28d in
-lang/expressions/member-access-expr/record_member_aceess_expr.balt aff71df4 out bug: #50
+lang/expressions/member-access-expr/record_member_aceess_expr.balt aff71df4 in
 lang/expressions/member-access-expr/record_member_aceess_expr.balt 26156afe out syntax: unexpected ?
 lang/expressions/member-access-expr/record_member_aceess_expr.balt ab25258b out syntax: unexpected readonly
 lang/expressions/member-access-expr/record_member_aceess_expr.balt 73c2334c out syntax: unexpected ?

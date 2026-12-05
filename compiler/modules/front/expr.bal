@@ -643,6 +643,10 @@ function codeGenFieldAccessExpr(ExprContext cx, bir:BasicBlock nextBlock, Positi
 }
 
 function codeGenMemberAccessExpr(ExprContext cx, bir:BasicBlock block1, Position pos, bir:Operand l, s:Expr index, boolean fill=false) returns CodeGenError|ExprEffect {
+    if !fill && t:isSubtypeSimple(operandSemType(cx.mod.tc, l), t:NIL) {
+        var { block } = check codeGenExprForString(cx, block1, index);
+        return { result: bir:NIL_OPERAND, block };
+    }
     if l is bir:Register {
         if t:isSubtypeSimple(l.semType, t:LIST) {
             var { result: r, block: nextBlock } = check codeGenExprForInt(cx, block1, index);
@@ -659,6 +663,11 @@ function codeGenMemberAccessExpr(ExprContext cx, bir:BasicBlock block1, Position
         else if t:isSubtypeSimple(l.semType, t:MAPPING) {
             var { result: r, block: nextBlock } = check codeGenExprForString(cx, block1, index);
             return codeGenMappingGet(cx, nextBlock, l, fill ? "fill" : "[", r, pos);
+        }
+        else if !fill && t:isSubtypeSimple(l.semType, t:MAPPING | t:NIL) {
+            var { result: r, block: block2 } = check codeGenExprForString(cx, block1, index);
+            var [mapping, nextBlock, ifNilBlock] = codeGenNilBranch(cx, block2, l, pos);
+            return codeGenNilLiftResult(cx, check codeGenMappingGet(cx, nextBlock, mapping, "[", r, pos), [ifNilBlock], pos);
         }
         else if t:isSubtypeSimple(l.semType, t:STRING) {
             return cx.unimplementedErr("string-member-access", "not implemented: member access on string", pos=pos);

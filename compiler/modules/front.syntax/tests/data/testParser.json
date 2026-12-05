@@ -506,6 +506,7 @@
     ["V", "mod", "function f() {\n};"],
     ["E", "mod", "function f() {\n};;", ""],
     ["E", "mod", "type R record {}", ""],
+    ["E", "mod", "public function main() {\n    int a = 1", ""],
     ["V", "mod", "type ER error<map<readonly>>;"],
     ["E", "mod", "import;", ""],
     ["V", "mod", "import x;"],

@@ -502,7 +502,13 @@ class Tokenizer {
 
     function err(d:Message msg) returns err:Syntax {
         // XXX pass in endPos if we need to in order to be able to recreate the right endPos
-        return err:syntax(msg, loc=d:location(self.file, self.currentRange()));
+        Range range = self.currentRange();
+        if range.startPos == range.endPos {
+            // At the end of input, so use the last code point of the previous token
+            Position endPos = self.previousEndPos();
+            range = { startPos: endPos - 1, endPos };
+        }
+        return err:syntax(msg, loc=d:location(self.file, range));
     }
 
     function save() returns TokenizerState {

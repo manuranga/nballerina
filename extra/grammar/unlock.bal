@@ -1,10 +1,12 @@
 import ballerina/file;
 import ballerina/io;
+import ballerina/lang.regexp;
 
-// Reports, for each profile, the tests in the subset and those that the features unlock: tests outside the
-// subset that use a feature and otherwise only alternatives of the subset. Writes each unlocked test, and each
-// test outside the subset that uses only its alternatives, to dir, named after the profile, as nBallerina would
-// compile it.
+// Reports, for each profile, the tests in the subset, those outside it that use a feature, and those that the
+// features unlock: tests outside the subset that use a feature and otherwise only alternatives of the subset.
+// The classification of each test in the subset is read from the file next to the profile, with the extension
+// `.classify`. Writes each unlocked test, and each test outside the subset that uses only its alternatives, to
+// dir, named after the profile, as nBallerina would compile it.
 function unlock(string subsetPaths, string specPaths, string testsPath, string featuresPath, string dir, string[] profilePaths) returns error? {
     Bnf subset = check bnf(layersDefinitions(check readGrammar(subsetPaths)));
     map<true> used = subsetAlts(subset, check bnf(layersDefinitions(check readGrammar(specPaths))), check readProfiles(testsPath));
@@ -14,37 +16,89 @@ function unlock(string subsetPaths, string specPaths, string testsPath, string f
                          select [id, true];
     foreach string path in profilePaths {
         string name = re `\.[^.]*$`.replace(check file:basename(path), "");
-        map<int> inFiles = {};
-        map<int> unlockedFiles = {};
+        map<Classification> classes = check readClassifications(check io:fileReadString(re `\.[^.]*$`.replace(path, ".classify")));
+        Tally t = check tally(check readProfiles(path), classes, used, features);
+        map<TestCase[]> cases = {};
         // Tests that only use alternatives of the subset, but are not in it, by the first token not matched
         map<int> outside = {};
-        foreach Profile p in check readProfiles(path) {
-            TestCase t = (check testCases(p.path)).filter(c => c.line == p.line)[0];
-            Classification c = classify(subset, MODULE_PART, t);
-            string[]? ids = p.ids;
-            if c.inSubset {
-                inFiles[p.path] = (inFiles[p.path] ?: 0) + 1;
-            }
-            else if ids != () && ids.every(id => used.hasKey(id)) {
-                string token = re ` at line.*| before .*|, but .*`.replace(c.reason, "");
-                int n = outside.reduce(sum, 0);
-                outside[token] = (outside[token] ?: 0) + 1;
-                check io:fileWriteString(string `${dir}/${name}-outside-${n}.bal`, nballerinaSource(t));
-                io:println(string `${name}-outside-${n}: ${p.path}:${p.line}: ${c.reason}`);
-            }
-            else if ids != () && ids.every(id => used.hasKey(id) || features.hasKey(id)) {
-                int n = unlockedFiles.reduce(sum, 0);
-                unlockedFiles[p.path] = (unlockedFiles[p.path] ?: 0) + 1;
-                check io:fileWriteString(string `${dir}/${name}-${n}.bal`, nballerinaSource(t));
-                io:println(string `${name}-${n}: ${p.path}:${p.line}`);
-            }
+        foreach int n in 0 ..< t.outside.length() {
+            var [p, reason] = t.outside[n];
+            string token = re ` at line.*| before .*|, but .*`.replace(reason, "");
+            outside[token] = (outside[token] ?: 0) + 1;
+            check io:fileWriteString(string `${dir}/${name}-outside-${n}.bal`, nballerinaSource(check testCase(cases, p)));
+            io:println(string `${name}-outside-${n}: ${p.path}:${p.line}: ${reason}`);
         }
-        io:println(string `${name}: ${inFiles.reduce(sum, 0)} cases (${inFiles.length()} files) in the subset; `
-                   + string `${unlockedFiles.reduce(sum, 0)} cases (${unlockedFiles.length()} files) unlocked; `
-                   + string `${outside.reduce(sum, 0)} cases outside the subset that use only its alternatives: `
+        foreach int n in 0 ..< t.unlocked.length() {
+            Profile p = t.unlocked[n];
+            check io:fileWriteString(string `${dir}/${name}-${n}.bal`, nballerinaSource(check testCase(cases, p)));
+            io:println(string `${name}-${n}: ${p.path}:${p.line}`);
+        }
+        io:println(string `${name}: ${t.inFiles.reduce(sum, 0)} cases (${t.inFiles.length()} files) in the subset; `
+                   + string `${t.usingFiles.reduce(sum, 0)} cases (${t.usingFiles.length()} files) outside it use the features; `
+                   + string `${t.unlocked.length()} cases (${t.unlockedFiles.length()} files) unlocked; `
+                   + string `${t.outside.length()} cases outside the subset that use only its alternatives: `
                    + ", ".'join(...from var [token, n] in outside.entries() order by n descending limit 5 select string `${token} ${n}`));
     }
     io:println(CONTEXT_NOTE);
+}
+
+// Counts of cases by file, and the tests that are written.
+type Tally record {|
+    map<int> inFiles = {};
+    // Outside the subset, using a feature
+    map<int> usingFiles = {};
+    map<int> unlockedFiles = {};
+    Profile[] unlocked = [];
+    // Outside the subset, using only its alternatives, with the reason from the classification
+    [Profile, string][] outside = [];
+|};
+
+function tally(Profile[] profiles, map<Classification> classes, map<true> used, map<true> features) returns Tally|error {
+    Tally t = {};
+    foreach Profile p in profiles {
+        Classification? c = classes[string `${p.path}:${p.line}`];
+        if c == () {
+            return error(string `${p.path}:${p.line}: not classified`);
+        }
+        string[]? ids = p.ids;
+        if c.inSubset {
+            t.inFiles[p.path] = (t.inFiles[p.path] ?: 0) + 1;
+        }
+        else if ids != () {
+            if ids.some(id => features.hasKey(id)) {
+                t.usingFiles[p.path] = (t.usingFiles[p.path] ?: 0) + 1;
+            }
+            if ids.every(id => used.hasKey(id)) {
+                t.outside.push([p, c.reason]);
+            }
+            else if ids.every(id => used.hasKey(id) || features.hasKey(id)) {
+                t.unlocked.push(p);
+                t.unlockedFiles[p.path] = (t.unlockedFiles[p.path] ?: 0) + 1;
+            }
+        }
+    }
+    return t;
+}
+
+// Reads the output of `classify`, by path and line.
+function readClassifications(string text) returns map<Classification>|error {
+    map<Classification> classes = {};
+    foreach string line in re `\n`.split(text) {
+        regexp:Groups? g = re `(.*):([0-9]+): (?:[a-z-]+ )?(in|out: (.*))`.fullMatchGroups(line);
+        if g != () {
+            // A group that does not take part in the match is left out at the end
+            regexp:Span? reason = g.length() > 4 ? g[4] : ();
+            string key = string `${(<regexp:Span>g[1]).substring()}:${(<regexp:Span>g[2]).substring()}`;
+            classes[key] = reason == () ? { inSubset: true } : { inSubset: false, reason: reason.substring() };
+        }
+    }
+    return classes;
+}
+
+function testCase(map<TestCase[]> cases, Profile p) returns TestCase|error {
+    TestCase[] fileCases = cases[p.path] ?: check testCases(p.path);
+    cases[p.path] = fileCases;
+    return fileCases.filter(c => c.line == p.line)[0];
 }
 
 const CONTEXT_NOTE = "Unlocked counts are upper bounds, since a profile is a set of alternatives without their context:\n"

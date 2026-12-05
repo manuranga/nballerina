@@ -80,7 +80,7 @@ public type UnimplementedDiagnostic record {|
 // Names what is not implemented, so that unimplemented errors can be counted; an id does not change
 public type UnimplementedId "builtin-type"|"optional-field"|"readonly-field"|"type-desc"|"object-field-access"
                             |"string-member-access"|"library-function"|"langlib-function"|"method-call"|"module"
-                            |"main-params"|"init-function"|"untagged-equality"|"narrowing-conversion";
+                            |"main-params"|"main-error"|"init-function"|"untagged-equality"|"narrowing-conversion";
 
 public type InternalDiagnostic record {|
     *Diagnostic;

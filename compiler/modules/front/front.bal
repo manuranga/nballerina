@@ -257,6 +257,9 @@ function validEntryPoint(ModuleDefns mod) returns err:Diagnostic? {
         if defn.params.length() > 0 {
             return err:unimplemented("main-params", `parameters for ${"main"} not yet implemented`, s:defnLocation(defn));
         }
+        if t:intersect((<t:FunctionSignature>defn.signature).returnType, t:ERROR) != t:NEVER {
+            return err:unimplemented("main-error", `returning an error from ${"main"} function is not implemented`, s:defnLocation(defn));
+        }
     }
 }
 

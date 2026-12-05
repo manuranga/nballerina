@@ -12,7 +12,6 @@ function testOutcome() {
          { kind: "crash", reason: "==1==ERROR: AddressSanitizer: SEGV on unknown address" }],
         ["nballerina", { phase: "link", status: 1, stdout: "", stderr: "llvm-link: invalid" }, { kind: "crash", reason: "llvm-link: invalid" }],
         ["nballerina", { phase: "run", status: 134, stdout: "1\n", stderr: "panic: divide by zero\n    f 3" }, { kind: "panic", stdout: "1\n", reason: "panic: divide by zero" }],
-        ["nballerina", { phase: "run", status: 1, stdout: "1\n", stderr: "error: bad" }, { kind: "panic", stdout: "1\n", reason: "error: bad" }],
         ["nballerina", { phase: "run", status: 139, stdout: "", stderr: "" }, { kind: "crash" }],
         ["nballerina", { phase: "run", status: 124, stdout: "", stderr: "" }, { kind: "timeout" }],
         ["jballerina", { phase: "run", status: 1, stdout: "", stderr: "Compiling source\nERROR [a.bal:(4:1,4:1)] missing semicolon token\nerror: compilation contains errors" },

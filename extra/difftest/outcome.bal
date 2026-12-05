@@ -66,7 +66,7 @@ function nballerinaOutcome(Run r, string[] lines) returns Outcome {
             return { kind: "semantic", reason };
         }
     }
-    else if r.phase == "run" && ((r.status == ABORT_STATUS && lines[0].startsWith("panic: ")) || (r.status == 1 && lines[0].startsWith("error: "))) {
+    else if r.phase == "run" && r.status == ABORT_STATUS && lines[0].startsWith("panic: ") {
         return { kind: "panic", stdout: r.stdout, reason: lines[0] };
     }
     return crash(lines);

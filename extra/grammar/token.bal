@@ -1,10 +1,12 @@
-// Splits Ballerina source into tokens: words, numbers, string literals, backtick strings
-// and single punctuation characters. Multi-character terminals such as `>>=` are matched
+// Splits Ballerina source into tokens: words, numbers, string literals, backtick strings,
+// documentation strings and single punctuation characters. Multi-character terminals such as `>>=` are matched
 // against joined punctuation tokens, so that `map<map<int>>` needs no special case.
 function sourceTokens(string src) returns Token[] {
     int[] cps = src.toCodePointInts();
     Token[] tokens = [];
     boolean joined = false;
+    // Only white space since the start of the line
+    boolean lineStart = true;
     int line = 1;
     int i = 0;
     while i < cps.length() {
@@ -13,6 +15,7 @@ function sourceTokens(string src) returns Token[] {
         boolean punct = false;
         if c == 0x20 || c == 0x9 || c == 0xA || c == 0xD {
             joined = false;
+            lineStart = lineStart || c == 0xA;
             line += c == 0xA ? 1 : 0;
             i += 1;
             continue;
@@ -21,6 +24,9 @@ function sourceTokens(string src) returns Token[] {
             joined = false;
             i = scanWhile(cps, i, x => x != 0xA);
             continue;
+        }
+        else if c == 0x23 && lineStart {
+            j = documentationEnd(cps, i);
         }
         else if isDigit(c) || (c == 0x2E && isDigit(at(cps, i + 1))) {
             j = numberEnd(cps, i);
@@ -38,9 +44,23 @@ function sourceTokens(string src) returns Token[] {
         tokens.push({ text: substring(cps, i, j), joined, punct, line, offset: i });
         line += cps.slice(i, j).filter(x => x == 0xA).length();
         joined = true;
+        lineStart = false;
         i = j;
     }
     return tokens;
+}
+
+// The end of the documentation lines starting at begin, after the newline of the last; a line is
+// documentation if its first character other than a space or tab is `#`.
+function documentationEnd(int[] cps, int begin) returns int {
+    int i = begin;
+    while true {
+        i = int:min(scanWhile(cps, i, x => x != 0xA) + 1, cps.length());
+        int next = scanWhile(cps, i, x => x == 0x20 || x == 0x9);
+        if at(cps, next) != 0x23 {
+            return i;
+        }
+    }
 }
 
 function isWordStart(int c) returns boolean => isAsciiLetter(c) || c == 0x5F || c == 0x27 || c == 0x5C || c > 0x7F;

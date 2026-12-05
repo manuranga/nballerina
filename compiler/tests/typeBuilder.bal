@@ -276,6 +276,10 @@ class AstBasedTypeDefBuilder {
             }
             tab.put({ name: defn.name, defn: s:typeDefnToString(defn) });
         }
+        else if typeDesc is s:XmlSequenceTypeDesc {
+            dependencies.push(...self.findIndices(typeDesc.constituent));
+            tab.put({ name: defn.name, defn: s:typeDefnToString(defn) });
+        }
         else if typeDesc is s:BuiltinTypeDesc {
             tab.put({ name: defn.name, defn: s:typeDefnToString(defn) });
         } 

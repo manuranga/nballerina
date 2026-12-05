@@ -56,6 +56,8 @@ type PropositionGenBounds readonly & record {|
     readonly int maxParamCount = 20;
     readonly int maxStringConstLen = 20;
     readonly int duplicationFactor = 6;
+    // Unbounded if nil
+    readonly int? maxFixedLength = ();
 |};
 
 type PropositionListCtor function () returns Proposition[];
@@ -450,7 +452,8 @@ function functionPropositionComponents(PropositionGenContext cx, PropositionPath
 
 // T[N] <: T[]
 function subtypeGenFixedLengthArray(PropositionGenContext cx, PropositionPath path) returns SubtypeProposition {
-    int r = cx.random.next();
+    int? maxLength = cx.bounds.maxFixedLength;
+    int r = maxLength == () ? cx.random.next() : cx.random.nextRange(maxLength);
     SubtypeProposition p = generateSubtypeProposition(cx, propositionBranch(path));
     int t = p.left;
     int left = cx.types.list([t], fixedLen = r);

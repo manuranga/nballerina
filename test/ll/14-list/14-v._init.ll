@@ -19,7 +19,7 @@ declare double @_bal_list_generic_get_float(ptr addrspace(1), i64)
 declare i64 @_bal_list_generic_set_float(ptr addrspace(1), i64, double)
 declare i64 @_bal_list_generic_inexact_set_float(ptr addrspace(1), i64, double)
 declare void @_B04rootmain()
-define ptr addrspace(1) @_bal_main() {
+define void @_bal_main() {
   call void @_B04rootmain()
-  ret ptr addrspace(1) null
+  ret void
 }

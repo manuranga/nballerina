@@ -9,6 +9,7 @@ For programs that are in the subset, the compiler should conform to the Ballerin
    * function definitions
       * no default arguments
       * `main` has no parameters
+      * no module `init` function
       * may be declared `public`
    * const definitions
       * not of structured types
@@ -409,6 +410,7 @@ There are the following additional restrictions:
  * member access `s[i]` is not supported when `s` has type `string`
  * relational operators are not supported when the static type of either of the operands includes nil
  * field access `o.f` is not supported when `o` has an object type
+ * a module `init` function is not supported (unimplemented error `init-function`)
 
 Method call syntax can be used for calling the following langlib functions:
 

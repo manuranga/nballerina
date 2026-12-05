@@ -687,8 +687,8 @@ lang/expressions/is-expr/is_expr.balt 04baf31f in
 lang/expressions/is-expr/is_expr.balt 03072534 out syntax: unexpected `aGVsbG8gYmFsbGVyaW5hICEhIQ==`
 lang/expressions/is-expr/is_expr.balt 5735691e out syntax: unexpected string
 lang/expressions/is-expr/is_expr.balt b55812b3 out syntax: unexpected xml
-lang/expressions/is-expr/is_expr.balt 3fcbab0e out bug: #49
-lang/expressions/is-expr/is_expr.balt 65b4d56f out bug: #49
+lang/expressions/is-expr/is_expr.balt 3fcbab0e in
+lang/expressions/is-expr/is_expr.balt 65b4d56f in
 lang/expressions/is-expr/is_expr.balt 2003ee1e out syntax: unexpected never
 lang/expressions/is-expr/is_expr.balt 73346340 out syntax: unexpected readonly
 lang/expressions/is-expr/is_expr.balt 59b2257a out syntax: unexpected table
@@ -728,11 +728,11 @@ lang/expressions/is-expr/is_expr.balt 09fed8f1 out syntax: unexpected xml
 lang/expressions/is-expr/is_expr.balt 59875e35 out syntax: unexpected transaction
 lang/expressions/is-expr/is_expr.balt 7cca4444 in
 lang/expressions/is-expr/is_expr.balt 0fdbba0f out syntax: unexpected xml
-lang/expressions/is-expr/is_expr.balt dbfc5f83 out test: expects an inherent type from the members, but the spec derives it from the contextually expected type of the io:println argument
+lang/expressions/is-expr/is_expr.balt dbfc5f83 in
 lang/expressions/is-expr/is_expr.balt df686bd7 out syntax: unexpected var
 lang/expressions/is-expr/is_expr.balt 9e6e4d60 out syntax: unexpected never
 lang/expressions/is-expr/is_expr.balt ea82d704 out syntax: unexpected readonly
-lang/expressions/is-expr/is_expr.balt 16b4ae92 out test: expects an inherent type from the members, but the spec derives it from the contextually expected type of the io:println argument
+lang/expressions/is-expr/is_expr.balt 16b4ae92 in
 lang/expressions/is-expr/is_expr.balt edb8d535 out syntax: unexpected var
 lang/expressions/is-expr/is_expr.balt 1b7525a3 out syntax: unexpected handle
 lang/expressions/is-expr/is_expr.balt 3146e84b out syntax: unexpected class
@@ -777,8 +777,8 @@ lang/expressions/is-expr/negation_is_expr.balt 25badcbd in
 lang/expressions/is-expr/negation_is_expr.balt 32239a18 out syntax: unexpected `aGVsbG8gYmFsbGVyaW5hICEhIQ==`
 lang/expressions/is-expr/negation_is_expr.balt 7a69daa2 out syntax: unexpected string
 lang/expressions/is-expr/negation_is_expr.balt dc4c6925 out syntax: unexpected xml
-lang/expressions/is-expr/negation_is_expr.balt 2742b1b2 out bug: #49
-lang/expressions/is-expr/negation_is_expr.balt 0951ad7f out bug: #49
+lang/expressions/is-expr/negation_is_expr.balt 2742b1b2 in
+lang/expressions/is-expr/negation_is_expr.balt 0951ad7f in
 lang/expressions/is-expr/negation_is_expr.balt 99f29aa6 out syntax: unexpected never
 lang/expressions/is-expr/negation_is_expr.balt 3d2c861a out syntax: unexpected readonly
 lang/expressions/is-expr/negation_is_expr.balt 96c4c3f4 out syntax: unexpected table
@@ -818,11 +818,11 @@ lang/expressions/is-expr/negation_is_expr.balt 1a7f42e1 out syntax: unexpected x
 lang/expressions/is-expr/negation_is_expr.balt 06dc8d3d out syntax: unexpected transaction
 lang/expressions/is-expr/negation_is_expr.balt ec184ff2 in
 lang/expressions/is-expr/negation_is_expr.balt eecbeb1d out syntax: unexpected xml
-lang/expressions/is-expr/negation_is_expr.balt 2baaf9d7 out test: expects an inherent type from the members, but the spec derives it from the contextually expected type of the io:println argument
+lang/expressions/is-expr/negation_is_expr.balt 2baaf9d7 in
 lang/expressions/is-expr/negation_is_expr.balt fe1bfd53 out syntax: unexpected var
 lang/expressions/is-expr/negation_is_expr.balt 64776826 out syntax: unexpected never
 lang/expressions/is-expr/negation_is_expr.balt a908af98 out syntax: unexpected readonly
-lang/expressions/is-expr/negation_is_expr.balt 356f5f82 out test: expects an inherent type from the members, but the spec derives it from the contextually expected type of the io:println argument
+lang/expressions/is-expr/negation_is_expr.balt 356f5f82 in
 lang/expressions/is-expr/negation_is_expr.balt c979f201 out syntax: unexpected var
 lang/expressions/is-expr/negation_is_expr.balt e62ebb67 out syntax: unexpected handle
 lang/expressions/is-expr/negation_is_expr.balt d542d9d9 out syntax: unexpected class
@@ -960,30 +960,30 @@ lang/expressions/list_constructor.balt d0597d96 out syntax: unexpected `x + y = 
 lang/expressions/list_constructor.balt 5c3d8773 out syntax: unexpected table
 lang/expressions/list_constructor.balt 7dca990d out syntax: unexpected object
 lang/expressions/list_constructor.balt 1d180b64 out syntax: unexpected class
-lang/expressions/list_constructor.balt 91b8feef out test: expects an inherent type from the members, but the spec derives it from the contextually expected type of the io:println argument
-lang/expressions/list_constructor.balt ca8377a1 out test: expects an inherent type from the members, but the spec derives it from the contextually expected type of the io:println argument
+lang/expressions/list_constructor.balt 91b8feef in
+lang/expressions/list_constructor.balt ca8377a1 in
 lang/expressions/list_constructor.balt 57cd725a out syntax: unexpected ?
 lang/expressions/list_constructor.balt b8cb613b out syntax: unexpected annotation
 lang/expressions/list_constructor.balt 70b0e2e3 in
-lang/expressions/list_constructor.balt 568fb514 out test: expects an inherent type from the members, but the spec derives it from the contextually expected type of the io:println argument
+lang/expressions/list_constructor.balt 568fb514 in
 lang/expressions/list_constructor.balt bfc6cd49 out syntax: unexpected toString
-lang/expressions/list_constructor.balt 5e17f651 out test: expects an inherent type from the members, but the spec derives it from the contextually expected type of the io:println argument
+lang/expressions/list_constructor.balt 5e17f651 in
 lang/expressions/list_constructor.balt 793f1b5c out syntax: unexpected =
 lang/expressions/list_constructor.balt 39359582 out syntax: unexpected let
-lang/expressions/list_constructor.balt 0a52fa7c out test: expects an inherent type from the members, but the spec derives it from the contextually expected type of the io:println argument
+lang/expressions/list_constructor.balt 0a52fa7c out bug: #111
 lang/expressions/list_constructor.balt c28974f0 out syntax: unexpected typeof
 lang/expressions/list_constructor.balt 0aec8c60 out syntax: unexpected +
-lang/expressions/list_constructor.balt c537c0f4 out test: expects an inherent type from the members, but the spec derives it from the contextually expected type of the io:println argument
-lang/expressions/list_constructor.balt 3942ac8f out test: expects an inherent type from the members, but the spec derives it from the contextually expected type of the io:println argument
-lang/expressions/list_constructor.balt d82cf4c8 out test: expects an inherent type from the members, but the spec derives it from the contextually expected type of the io:println argument
+lang/expressions/list_constructor.balt c537c0f4 in
+lang/expressions/list_constructor.balt 3942ac8f in
+lang/expressions/list_constructor.balt d82cf4c8 in
 lang/expressions/list_constructor.balt 90412bde out syntax: unexpected .
-lang/expressions/list_constructor.balt ac4292e4 out test: expects an inherent type from the members, but the spec derives it from the contextually expected type of the io:println argument
-lang/expressions/list_constructor.balt 6c14ec9b out test: expects an inherent type from the members, but the spec derives it from the contextually expected type of the io:println argument
-lang/expressions/list_constructor.balt e8c68a73 out test: expects an inherent type from the members, but the spec derives it from the contextually expected type of the io:println argument
-lang/expressions/list_constructor.balt 15d32190 out test: expects an inherent type from the members, but the spec derives it from the contextually expected type of the io:println argument
-lang/expressions/list_constructor.balt fe00716c out test: expects an inherent type from the members, but the spec derives it from the contextually expected type of the io:println argument
+lang/expressions/list_constructor.balt ac4292e4 in
+lang/expressions/list_constructor.balt 6c14ec9b in
+lang/expressions/list_constructor.balt e8c68a73 in
+lang/expressions/list_constructor.balt 15d32190 in
+lang/expressions/list_constructor.balt fe00716c in
 lang/expressions/list_constructor.balt 080f9ab7 out syntax: unexpected ?
-lang/expressions/list_constructor.balt af2ee835 out bug: #49
+lang/expressions/list_constructor.balt af2ee835 in
 lang/expressions/list_constructor.balt 3edec688 out syntax: unexpected trap
 lang/expressions/list_constructor.balt 6c0bfb63 out syntax: unexpected from
 lang/expressions/list_constructor.balt fd6f4bb7 out syntax: unexpected from

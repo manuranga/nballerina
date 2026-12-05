@@ -367,8 +367,7 @@ function parseMethodMemberDesc(Tokenizer tok, Position startPos) returns MethodM
         [IDENTIFIER, var identifier] => {
             name = identifier;
         }
-        // SUBSET when we have join and start as keywords they need to be added here as well
-        "map" => {
+        "map"|"start" => {
             // JBUG cast
             name = <string>t;
         }

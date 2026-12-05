@@ -1,18 +1,18 @@
 import ballerina/file;
 import ballerina/io;
 
-const USAGE = "usage: difftest compare DIR CLASSIFIED | shrink FILE DIR | gt ARG...";
+const USAGE = "usage: difftest compare DIR CLASSIFIED SUBSET | shrink FILE DIR SUBSET | gt ARG...";
 
 public function main(string command, string... args) returns error? {
     if command == "gt" {
         exit(gt(args));
     }
     match [command, args.length()] {
-        ["compare", 2] => {
-            check compareResults(args[0], args[1]);
+        ["compare", 3] => {
+            check compareResults(args[0], args[1], check io:fileReadString(args[2]));
         }
-        ["shrink", 2] => {
-            check shrink(args[0], args[1]);
+        ["shrink", 3] => {
+            check shrink(args[0], args[1], check io:fileReadString(args[2]));
         }
         _ => {
             return error(USAGE);
@@ -22,12 +22,14 @@ public function main(string command, string... args) returns error? {
 
 // Reports each program under dir whose outcomes are a finding, then the count of each category.
 // Whether a program is in the subset is read from the output of `grammar classify` for the programs,
-// named relative to their source directory. Fails if there is an unimplemented error in the subset.
-function compareResults(string dir, string classified) returns error? {
+// named relative to their source directory. Fails if there is an unimplemented error in the subset
+// whose id the semantic restrictions in subsetDoc, the document of the subset, do not list.
+function compareResults(string dir, string classified, string subsetDoc) returns error? {
     string root = check file:getAbsolutePath(dir);
     map<boolean> inSubset = map from string line in check io:fileReadLines(classified)
                             let int? sep = line.indexOf(".bal:1: ") where sep != ()
                             select [line.substring(0, sep), line.endsWith(": in")];
+    readonly & string[] restricted = restrictedIds(subsetDoc);
     map<int> counts = {};
     foreach string path in check programDirs(root) {
         string name = path.substring(root.length() + 1);
@@ -36,9 +38,9 @@ function compareResults(string dir, string classified) returns error? {
         if isIn == () {
             return error(string `${name}: not classified`);
         }
-        Category c = category(o, isIn);
+        Category c = category(o, isIn, restricted);
         counts[c] = (counts[c] ?: 0) + 1;
-        if c != "agree" && c != "rejected" {
+        if c !is NotFinding {
             io:println(string `${name}: ${c}`);
             foreach string line in describe(o) {
                 io:println("    " + line);

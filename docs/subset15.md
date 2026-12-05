@@ -401,18 +401,17 @@ Language spec syntax references:
 
 ## Semantic restrictions
 
-There are the following additional restrictions:
+There are the following additional restrictions. A restriction that the compiler enforces with an unimplemented error ends with its ids, as `(unimplemented: ID, ...)`; [differential testing](../extra/difftest/README.md) reads them.
 
  * a `const-expr` must also satisfy the restrictions of [const-expr](https://ballerina.io/spec/lang/2024R1/#const-expr) in the spec
  * a `const-reference-expr` must refer to something defined with a `const-defn`
  * a `variable-reference-expr` can refer to a parameter, local variable or constant
 
- * member access `s[i]` is not supported when `s` has type `string`
- * relational operators are not supported when the static type of either of the operands includes nil
- * field access `o.f` is not supported when `o` has an object type
- * a module `init` function is not supported (unimplemented error `init-function`)
+ * member access `s[i]` is not supported when `s` has type `string` (unimplemented: string-member-access)
+ * field access `o.f` is not supported when `o` has an object type (unimplemented: object-field-access)
+ * a module `init` function is not supported (unimplemented: init-function)
 
-Method call syntax can be used for calling the following langlib functions:
+Method call syntax can be used for calling the following langlib functions (unimplemented: langlib-function, method-call):
 
 * `array:length`
 * `array:push`
@@ -424,7 +423,7 @@ Method call syntax can be used for calling the following langlib functions:
 The grammar allows two kinds of `import`.
 
 1. `ballerina/io`, with the following restrictions
-   * the only function from `ballerina/io` that can be called is `println`
+   * the only function from `ballerina/io` that can be called is `println` (unimplemented: library-function)
    * `println` only accepts a single argument (which is of type `any`)
 2. A module name starting with `root`. An `import root.X;` in a file `F.bal` will read the module from the files `F.modules/X/*.bal`.
 

@@ -107,6 +107,7 @@ function buildEquality(llvm:Builder builder, Scaffold scaffold, bir:EqualityInsn
             return buildEqualFloat(builder, scaffold, exact, op, lhsValue, rhsValue, result);
         }
     }
+    // Believed unreachable from the subset: the front end rejects operands of disjoint basic types
     return scaffold.unimplementedErr("untagged-equality", "equality with two different untagged representations");
 }
 

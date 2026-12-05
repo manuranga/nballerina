@@ -571,31 +571,35 @@ function codeGenNilLift(ExprContext cx, t:SemType? expected, s:Expr[] operands, 
         currentBlock = block;
         newOperands.push(operand);
     }
-    bir:BasicBlock nextBlock = currentBlock;
     foreach int i in 0 ..< newOperands.length() {
         bir:Operand operand = newOperands[i];
         if operand is bir:Register && t:containsNil(operand.semType) {
-            nextBlock = cx.createBasicBlock();
-            t:SemType baseType = t:diff(operand.semType, t:NIL);
-            bir:NarrowRegister ifTrueRegister = cx.createNarrowRegister(t:NIL, operand);
-            bir:NarrowRegister ifFalseRegister = cx.createNarrowRegister(baseType, operand);
-            newOperands[i] = ifFalseRegister;
-            bir:BasicBlock ifTrueBlock = cx.createBasicBlock();
-            ifNilBlocks.push(ifTrueBlock);
-            bir:TypeCondBranchInsn branchInsn = {
-                operand,
-                semType: t:NIL,
-                ifTrue: ifTrueBlock.label,
-                ifFalse: nextBlock.label,
-                ifTrueRegister,
-                ifFalseRegister,
-                pos
-            };
-            currentBlock.insns.push(branchInsn);
+            var [nonNil, nextBlock, ifNilBlock] = codeGenNilBranch(cx, currentBlock, operand, pos);
+            newOperands[i] = nonNil;
             currentBlock = nextBlock;
+            ifNilBlocks.push(ifNilBlock);
         }
     }
-    return { operands: newOperands, nextBlock, ifNilBlocks };
+    return { operands: newOperands, nextBlock: currentBlock, ifNilBlocks };
+}
+
+// Returns the operand narrowed to non-nil, the block where it is not nil, and the block where it is nil
+function codeGenNilBranch(ExprContext cx, bir:BasicBlock block, bir:Register operand, Position pos) returns [bir:NarrowRegister, bir:BasicBlock, bir:BasicBlock] {
+    bir:BasicBlock nextBlock = cx.createBasicBlock();
+    bir:NarrowRegister ifTrueRegister = cx.createNarrowRegister(t:NIL, operand);
+    bir:NarrowRegister ifFalseRegister = cx.createNarrowRegister(t:diff(operand.semType, t:NIL), operand);
+    bir:BasicBlock ifNilBlock = cx.createBasicBlock();
+    bir:TypeCondBranchInsn branchInsn = {
+        operand,
+        semType: t:NIL,
+        ifTrue: ifNilBlock.label,
+        ifFalse: nextBlock.label,
+        ifTrueRegister,
+        ifFalseRegister,
+        pos
+    };
+    block.insns.push(branchInsn);
+    return [ifFalseRegister, nextBlock, ifNilBlock];
 }
 
 type MappingAccessType "."|"["|"fill";
@@ -639,6 +643,10 @@ function codeGenFieldAccessExpr(ExprContext cx, bir:BasicBlock nextBlock, Positi
 }
 
 function codeGenMemberAccessExpr(ExprContext cx, bir:BasicBlock block1, Position pos, bir:Operand l, s:Expr index, boolean fill=false) returns CodeGenError|ExprEffect {
+    if !fill && t:isSubtypeSimple(operandSemType(cx.mod.tc, l), t:NIL) {
+        var { block } = check codeGenExprForString(cx, block1, index);
+        return { result: bir:NIL_OPERAND, block };
+    }
     if l is bir:Register {
         if t:isSubtypeSimple(l.semType, t:LIST) {
             var { result: r, block: nextBlock } = check codeGenExprForInt(cx, block1, index);
@@ -655,6 +663,11 @@ function codeGenMemberAccessExpr(ExprContext cx, bir:BasicBlock block1, Position
         else if t:isSubtypeSimple(l.semType, t:MAPPING) {
             var { result: r, block: nextBlock } = check codeGenExprForString(cx, block1, index);
             return codeGenMappingGet(cx, nextBlock, l, fill ? "fill" : "[", r, pos);
+        }
+        else if !fill && t:isSubtypeSimple(l.semType, t:MAPPING | t:NIL) {
+            var { result: r, block: block2 } = check codeGenExprForString(cx, block1, index);
+            var [mapping, nextBlock, ifNilBlock] = codeGenNilBranch(cx, block2, l, pos);
+            return codeGenNilLiftResult(cx, check codeGenMappingGet(cx, nextBlock, mapping, "[", r, pos), [ifNilBlock], pos);
         }
         else if t:isSubtypeSimple(l.semType, t:STRING) {
             return cx.unimplementedErr("string-member-access", "not implemented: member access on string", pos=pos);

@@ -6,6 +6,8 @@ language subset, where each subset is defined by:
 * a grammar, and
 * additional semantic restrictions
 
+The Ballerina spec here means the spec that the subset targets, as amended by the changes listed in the subset's "Implemented spec changes" section.
+
 We say that a module conforms to a language subset if and only if:
 
 * the module is correct according to the Ballerina spec

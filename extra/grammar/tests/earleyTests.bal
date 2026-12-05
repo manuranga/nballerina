@@ -60,3 +60,14 @@ arg := "x" | "y" "+" arg`)));
     test:assertEquals(from Node n in treeNodes(tree) where n.name == "arg" select [n.begin, n.end, n.alt], [[2, 3, 0], [7, 10, 1], [9, 10, 0]]);
     test:assertEquals(parse(b, "m", sourceTokens("f(y);")), ());
 }
+
+@test:Config {}
+function testDeepTree() returns error? {
+    Bnf b = check bnf(definitions(check parseGrammar(string `m := call*
+call := "f" "(" ")" ";"`)));
+    Node? tree = parse(b, "m", sourceTokens("".'join(...from int i in 0 ..< 20000 select "f();")));
+    if tree == () {
+        test:assertFail("no parse");
+    }
+    test:assertEquals(treeNodes(tree).filter(n => n.name == "call").length(), 20000);
+}

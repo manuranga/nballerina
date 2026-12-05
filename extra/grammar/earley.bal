@@ -27,6 +27,8 @@ type Chart record {|
     map<Item[]>[] waiting;
     // For each nonterminal and origin, the alternative and end of each completed item
     map<[int, int][]> completions = {};
+    // For each nonterminal and end, the origin of each completed item
+    map<int[]> origins = {};
     // The last set with an item
     int reached = 0;
 |};
@@ -59,8 +61,21 @@ function parse(Bnf b, string root, Token[] tokens) returns Node? {
     return derive(d, root, 0, tokens.length());
 }
 
-// The nodes of a tree, in preorder.
-function treeNodes(Node n) returns Node[] => [n, ...from Node c in n.children from Node x in treeNodes(c) select x];
+// The nodes of a tree, in preorder. Iterative, since a long repetition gives a deep tree.
+function treeNodes(Node root) returns Node[] {
+    Node[] nodes = [];
+    Node[] stack = [root];
+    while stack.length() > 0 {
+        Node n = stack.pop();
+        nodes.push(n);
+        int i = n.children.length();
+        while i > 0 {
+            i -= 1;
+            stack.push(n.children[i]);
+        }
+    }
+    return nodes;
+}
 
 type Derivation record {|
     Bnf b;
@@ -68,6 +83,8 @@ type Derivation record {|
     Chart chart;
     // Keyed by name, begin and end; () when there is none, or while it is being derived
     map<Node?> nodes = {};
+    // Keyed by name and begin, the index of the first completion with each end
+    map<map<int>> firstEnds = {};
 |};
 
 function derive(Derivation d, string name, int begin, int end) returns Node? {
@@ -94,6 +111,9 @@ function deriveSymbols(Derivation d, Symbol[] syms, int begin, int end) returns 
         return begin == end ? [] : ();
     }
     Symbol sym = syms[0];
+    if sym is string && syms.length() == 2 && syms[1] is string {
+        return deriveSplit(d, sym, <string>syms[1], begin, end);
+    }
     if sym is string {
         foreach var [_, e] in d.chart.completions[string `${sym} ${begin}`] ?: [] {
             Node? child = e <= end ? derive(d, sym, begin, e) : ();
@@ -108,6 +128,39 @@ function deriveSymbols(Derivation d, Symbol[] syms, int begin, int end) returns 
         Node[] & readonly|() rest = e <= end ? deriveSymbols(d, syms.slice(1), e, end) : ();
         if rest != () {
             return rest;
+        }
+    }
+    return ();
+}
+
+// Derives first over begin..<e and second over e..<end, choosing e as the general case does, by the order of the
+// completions of first, but trying only the e where second ends at end: a long repetition is left recursive,
+// so trying every e would take quadratic time.
+function deriveSplit(Derivation d, string first, string second, int begin, int end) returns Node[] & readonly|() {
+    string firstKey = string `${first} ${begin}`;
+    map<int>? indices = d.firstEnds[firstKey];
+    if indices == () {
+        map<int> m = {};
+        [int, int][] ends = d.chart.completions[firstKey] ?: [];
+        foreach int k in 0 ..< ends.length() {
+            string e = ends[k][1].toString();
+            if !m.hasKey(e) {
+                m[e] = k;
+            }
+        }
+        d.firstEnds[firstKey] = m;
+        indices = m;
+    }
+    map<int> firstIndices = <map<int>>indices;
+    int[] splits = from int e in d.chart.origins[string `${second} ${end}`] ?: []
+                   where e >= begin && firstIndices.hasKey(e.toString())
+                   order by firstIndices.get(e.toString()) ascending
+                   select e;
+    foreach int e in splits {
+        Node? child = derive(d, first, begin, e);
+        Node? rest = child == () ? () : derive(d, second, e, end);
+        if child != () && rest != () {
+            return [child, rest];
         }
     }
     return ();
@@ -198,6 +251,14 @@ function complete(Bnf b, Chart chart, map<true> completed, int i, Item item) {
     }
     else {
         ends.push([item.alt, i]);
+    }
+    string endKey = string `${item.lhs} ${i}`;
+    int[]? origins = chart.origins[endKey];
+    if origins == () {
+        chart.origins[endKey] = [item.origin];
+    }
+    else {
+        origins.push(item.origin);
     }
     foreach Item parent in chart.waiting[item.origin][item.lhs] ?: [] {
         addItem(b, chart, i, advance(parent));

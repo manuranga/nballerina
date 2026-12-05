@@ -447,5 +447,6 @@ The grammar allows two kinds of `import`.
 
 ## Implemented spec changes since 2024R1
 
+* [#150](https://github.com/ballerina-platform/ballerina-spec/issues/150#issuecomment-876052364) - operands are evaluated left to right
 * [#356](https://github.com/ballerina-platform/ballerina-spec/issues/356) - an unused local variable is a compile-time error
 * [#1024](https://github.com/ballerina-platform/ballerina-spec/issues/1024#issuecomment-1016003543) - decimal values must not use hexadecimal literals

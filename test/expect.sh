@@ -12,6 +12,9 @@ kind=`basename "$1" .bal | sed -e 's/^.*-//'`
 if test $kind == p; then
     balFile=`basename "$1"`
     grep -n '// *@panic' "$1"  | sed -e 's/^\([1-9][0-9]*\):.*@panic *\(.*\)/panic: \2\'$'\n'"$balFile"':\1/'
+elif test $kind == r; then
+    sed -ne 's;^.* // *@output  *;;p' "$1"
+    sed -ne 's;^.* // *@return-error  *;error: ;p' "$1"
 else
     sed -ne 's;^.* // *@output  *;;p' "$1" 
 fi | tr -d '\r' 

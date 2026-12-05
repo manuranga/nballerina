@@ -16,9 +16,9 @@ import wso2/nballerina.types as t;
 type TestSuiteCases map<[string, string]>;
 
 @test:Config {
-    dataProvider: listSourcesVPO
+    dataProvider: listSourcesVPOR
 }
-function testCompileVPO(string path, string kind) returns io:Error? {
+function testCompileVPOR(string path, string kind) returns io:Error? {
     CompileError? err = testCompileFile(path);
     if err is io:Error {
         return err;
@@ -134,7 +134,7 @@ function findErrorLine(string filePath, FilenameLine? currentErrorLocation) retu
     }
 }
 
-function listSourcesVPO() returns TestSuiteCases|error => listSources("vpo");
+function listSourcesVPOR() returns TestSuiteCases|error => listSources("vpor");
 
 function listSourcesEU() returns TestSuiteCases|error => listSources("eu");
 
@@ -311,7 +311,7 @@ class TestBirEmitter {
 }
 
 @test:Config {
-    dataProvider: listSourcesVPO
+    dataProvider: listSourcesVPOR
 }
 function testBirCompile(string filename, string kind) returns error? {
     var [basename, _] = basenameExtension(filename);

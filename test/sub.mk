@@ -27,13 +27,13 @@ ifeq ($(suffix $(COMPILER)),.jar)
 else
 	COMPILER_RUNNER=
 endif
-bal_files = $(wildcard ../../../compiler/testSuite/$(tdir)/*-[vpo].bal)
+bal_files = $(wildcard ../../../compiler/testSuite/$(tdir)/*-[vpor].bal)
 # These are usd in phase 3
 LLVM_SUFFIX ?=
 CLANG ?= clang$(LLVM_SUFFIX)
 LLVM_LINK ?= llvm-link$(LLVM_SUFFIX)
 CFLAGS ?= -O2
-mod_compiler_output_files = $(wildcard $(COMPILER_OUTPUT_DIR)/*-[vpo].*)
+mod_compiler_output_files = $(wildcard $(COMPILER_OUTPUT_DIR)/*-[vpor].*)
 mod_link_files = $(addsuffix $(LINK_FILE_EXTENSION), $(addprefix result/, $(basename $(notdir $(mod_compiler_output_files)))))
 test_cases = $(basename $(notdir $(bal_files)))
 expect_files = $(addsuffix .txt, $(addprefix expect/, $(test_cases)))

@@ -8,6 +8,7 @@ For programs that are in the subset, the compiler should conform to the Ballerin
 * At module level
    * function definitions
       * no default arguments
+      * `main` has no parameters
       * may be declared `public`
    * const definitions
       * not of structured types
@@ -95,7 +96,8 @@ import-prefix := identifier
 
 module-defn := function-defn | const-defn | type-defn
 
-function-defn := ["public"] "function" identifier signature stmt-block [";"]
+function-defn := ["public"] "function" (function-name signature | "main"NR "(" ")" ["returns" type-desc]) stmt-block [";"]
+function-name := identifier but not "main"NR
 signature := "(" [param-list] ")" [ "returns" type-desc ]
 
 const-defn := ["public"] "const" [builtin-type-name] identifier "=" const-expr ";"

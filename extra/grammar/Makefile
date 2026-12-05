@@ -69,12 +69,14 @@ $(GRAMMAR_JAR): $(GRAMMAR_SRC)
 	$(BAL) build --target-dir $(BUILD_DIR) $(BAL_BUILD_FLAGS)
 
 # Converts the grammar of a tagged subset, written before docs/grammar.md, to the notation;
-# its restriction of imports, stated in prose, is made syntactic as in the current subset
+# its restrictions of imports, stated in prose, and of the parameters of main, left unstated,
+# are made syntactic as in the current subset
 $(BUILD_DIR)/subset14.txt: $(DOCS)/subset14.md
 	mkdir -p $(BUILD_DIR)
 	sed -n '/^```/,/^```/p' $< | sed -e '/^```/d' -e 's/#.*//' -e '/^\/\//d' \
 	    -e 's/^\([A-Za-z-]*\) *=/\1 :=/' -e 's/\*but not\*/but not/' \
 	    -e '/^[A-Za-z-]* := (as in /d' -e '/^identifier :=/d' \
-	    -e 's/^import-decl := .*/import-decl := "import" "ballerina"NR "\/" "io"NR ["as" import-prefix] ";" | "import" "root"NR "." module-name ["as" import-prefix] ";"/' >$@
+	    -e 's/^import-decl := .*/import-decl := "import" "ballerina"NR "\/" "io"NR ["as" import-prefix] ";" | "import" "root"NR "." module-name ["as" import-prefix] ";"/' \
+	    -e 's/^function-defn := .*/& but not ["public"] "function" "main"NR "(" param-list ")" ["returns" type-desc] stmt-block/' >$@
 
 .PHONY: $(TARGETS)

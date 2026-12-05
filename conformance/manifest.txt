@@ -74,7 +74,7 @@ lang/expressions/additive-expr/decimal_subtraction.balt eb0de7a0 out syntax: une
 lang/expressions/additive-expr/decimal_subtraction.balt 56b99296 out syntax: unexpected 5
 lang/expressions/additive-expr/decimal_subtraction.balt c1f8225c out syntax: unexpected var
 lang/expressions/additive-expr/decimal_subtraction.balt 71e201c4 in
-lang/expressions/additive-expr/decimal_subtraction.balt 1c7a4a7e in
+lang/expressions/additive-expr/decimal_subtraction.balt 1c7a4a7e out syntax: unexpected Decimals
 lang/expressions/additive-expr/decimal_subtraction.balt 467bddc4 in
 lang/expressions/additive-expr/float_addition.balt f0874ed5 out syntax: unexpected +
 lang/expressions/additive-expr/float_addition.balt 38fdfd8b out syntax: unexpected float

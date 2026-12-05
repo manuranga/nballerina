@@ -57,8 +57,21 @@ function parse(Bnf b, string root, Token[] tokens) returns Node? {
     return derive(d, root, 0, tokens.length());
 }
 
-// The nodes of a tree, in preorder.
-function treeNodes(Node n) returns Node[] => [n, ...from Node c in n.children from Node x in treeNodes(c) select x];
+// The nodes of a tree, in preorder. Iterative, since a long repetition gives a deep tree.
+function treeNodes(Node root) returns Node[] {
+    Node[] nodes = [];
+    Node[] stack = [root];
+    while stack.length() > 0 {
+        Node n = stack.pop();
+        nodes.push(n);
+        int i = n.children.length();
+        while i > 0 {
+            i -= 1;
+            stack.push(n.children[i]);
+        }
+    }
+    return nodes;
+}
 
 type Derivation record {|
     Bnf b;

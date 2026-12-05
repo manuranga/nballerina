@@ -11,6 +11,9 @@ PREVIOUS_SUBSET=$(SPEC):$(BUILD_DIR)/subset14.txt
 VALID_TESTS=$(wildcard ../../compiler/testSuite/[0-9][0-9]-*/*-v.bal)
 CONFORMANCE_TESTS=$(sort $(shell find ../../conformance/ballerina-spec/conformance/lang -name '*.balt' 2>/dev/null))
 PROFILES=$(BUILD_DIR)/conformance.profile $(BUILD_DIR)/nutcracker.profile
+CLASSIFICATIONS=$(PROFILES:.profile=.classify)
+# The first error of each compiled test, by the hash of its source
+FIRST_ERRORS=$(BUILD_DIR)/first-errors
 UNLOCK_DIR=$(BUILD_DIR)/unlock
 NBALLERINA_JAR=../../build/compiler/bin/nballerina.jar
 TARGETS=all clean test check-spec frontier unlock unlock-results
@@ -36,7 +39,7 @@ $(BUILD_DIR)/subset15.profile: $(GRAMMAR_JAR) $(SPEC) $(VALID_TESTS)
 	$(GRAMMAR) profile $(SPEC) $(VALID_TESTS) >$@
 
 # Reports the tests that the alternatives listed in FEATURES unlock, and how nBallerina compiles them
-unlock: $(BUILD_DIR)/subset15.profile $(PROFILES) $(NBALLERINA_JAR)
+unlock: $(BUILD_DIR)/subset15.profile $(PROFILES) $(CLASSIFICATIONS) $(NBALLERINA_JAR)
 	rm -rf $(UNLOCK_DIR)
 	mkdir -p $(UNLOCK_DIR)
 	$(GRAMMAR) unlock $(SUBSET) $(SPEC) $(BUILD_DIR)/subset15.profile $(FEATURES) $(UNLOCK_DIR) $(PROFILES)
@@ -50,10 +53,13 @@ unlock-results: $(patsubst %.bal,%.result,$(wildcard $(UNLOCK_DIR)/*.bal))
 		cat /dev/null $(UNLOCK_DIR)/$$p-outside-*.result | sort | uniq -c | sort -rn; \
 	done
 
-# The kind of the first error, `compiled`, or `crash`
+# The kind of the first error, `compiled`, or `crash`; kept until nBallerina is rebuilt
 $(UNLOCK_DIR)/%.result: $(UNLOCK_DIR)/%.bal
-	@if $(JAVA) -jar $(NBALLERINA_JAR) --outDir $(UNLOCK_DIR) $< >/dev/null 2>$(@:.result=.err); then echo compiled; \
-	else sed -n -e 's/^[^ ]*:[0-9]*:[0-9]*: \([a-z]* error[^:]*\): .*/\1/p' -e 's/^error: .*/crash/p' $(@:.result=.err) | head -1; fi >$@
+	@mkdir -p $(FIRST_ERRORS); kept=$(FIRST_ERRORS)/$$(git hash-object $<); \
+	if [ $$kept -nt $(NBALLERINA_JAR) ]; then cp $$kept $@; \
+	else if $(JAVA) -jar $(NBALLERINA_JAR) --outDir $(UNLOCK_DIR) $< >/dev/null 2>$(@:.result=.err); then echo compiled; \
+	else sed -n -e 's/^[^ ]*:[0-9]*:[0-9]*: \([a-z]* error[^:]*\): .*/\1/p' -e 's/^error: .*/crash/p' $(@:.result=.err) | head -1; fi >$@ \
+	&& cp $@ $$kept; fi
 
 $(BUILD_DIR)/conformance.profile: $(GRAMMAR_JAR) $(SPEC) $(CONFORMANCE_TESTS)
 	$(GRAMMAR) profile $(SPEC) $(CONFORMANCE_TESTS) >$@
@@ -61,6 +67,14 @@ $(BUILD_DIR)/conformance.profile: $(GRAMMAR_JAR) $(SPEC) $(CONFORMANCE_TESTS)
 $(BUILD_DIR)/nutcracker.profile: $(GRAMMAR_JAR) $(SPEC)
 	@test -n "$(NUTCRACKER_CORPUS)" || { echo "set NUTCRACKER_CORPUS to the corpus/bal directory of Nutcracker" >&2; exit 1; }
 	$(GRAMMAR) profile $(SPEC) $(sort $(shell find $(NUTCRACKER_CORPUS) -name '*.bal')) >$@
+
+# The classification of each test of a corpus in the subset, for unlock
+$(BUILD_DIR)/conformance.classify: $(GRAMMAR_JAR) $(SPEC) $(DOCS)/subset15.md $(CONFORMANCE_TESTS)
+	$(GRAMMAR) classify $(SUBSET) $(CONFORMANCE_TESTS) >$@
+
+$(BUILD_DIR)/nutcracker.classify: $(GRAMMAR_JAR) $(SPEC) $(DOCS)/subset15.md
+	@test -n "$(NUTCRACKER_CORPUS)" || { echo "set NUTCRACKER_CORPUS to the corpus/bal directory of Nutcracker" >&2; exit 1; }
+	$(GRAMMAR) classify $(SUBSET) $(sort $(shell find $(NUTCRACKER_CORPUS) -name '*.bal')) >$@
 
 clean:
 	rm -rf $(BUILD_DIR)

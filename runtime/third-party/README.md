@@ -14,13 +14,13 @@ for f in */update.sh; do (cd `dirname $f`; sh update.sh); done
 ```
 Above commands should update the git submodules and downloaded files. Commits you make here will not appear in the main branch, so you may also manually update files in this branch from a third-party upstream. But do not make any modifications that are not present in third-party upstream.
  
-Update `mapping.txt` file if needed.
+Update `mapping.txt` file if needed. Its files are copied under `runtime/third-party/<dependency>`; a `root.txt` containing another directory of `main`, such as `extra`, puts them under `<root>/third-party/<dependency>` instead.
  
 Finally commit and push this branch.
  
 2. Run `Sync third party` action and merge the PR
  
-Go to github `Actions` > `Sync third party` > `Run workflow`
+Go to github `Actions` > `Sync third party` > `Run workflow`, giving the directory of a dependency to sync only that one.
 This will create a PR named `[Auto] Update third party files` review and merge the PR.
 In rare cases this PR will get conflicted, resolving the conflicts minimally should still preserve the correct authors.
  

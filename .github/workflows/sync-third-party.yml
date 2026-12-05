@@ -2,6 +2,10 @@ name: Sync third party
 
 on:
   workflow_dispatch:
+    inputs:
+      dependency:
+        description: Directory of the one dependency to sync; all if empty
+        default: ''
 
 jobs:
   sync:
@@ -23,18 +27,23 @@ jobs:
         cd $GITHUB_WORKSPACE/main
         git reset --hard $(git log --author=github-actions@github.com -1 --pretty=format:"%H")
         cd $GITHUB_WORKSPACE
-        for f in third-party/*/config.sh; do (cd `dirname $f`; sh config.sh); done
-        for f in third-party/*/mapping.txt; do cat $f | xargs -n2  sh -c 'mkdir -p "main/runtime/$1/$3" && cp -r $1/$2 "main/runtime/$1/$3"' sh `dirname $f`; done
+        for f in third-party/$DEPENDENCY/config.sh; do [ ! -f $f ] || (cd `dirname $f`; sh config.sh); done
+        for f in third-party/$DEPENDENCY/mapping.txt; do
+          d=`dirname $f`
+          root=`cat $d/root.txt 2>/dev/null || echo runtime`
+          xargs -n2 sh -c 'mkdir -p "main/$1/$2/$4" && cp -r $2/$3 "main/$1/$2/$4"' sh $root $d < $f
+        done
         cd $GITHUB_WORKSPACE/main
         git config user.name github-actions
         git config user.email github-actions@github.com
         git checkout -B third-party-update-auto
-        git add runtime/third-party
+        git add -A
         git commit -m "[Auto] Update third party files"
         git show HEAD
         git push --set-upstream origin third-party-update-auto --force
         gh pr create --repo $OWNER/nballerina --head third-party-update-auto --fill
       env:
+        DEPENDENCY: ${{ inputs.dependency || '*' }}
         OWNER: ${{ github.repository_owner }}
         GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
 

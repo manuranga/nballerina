@@ -26,7 +26,7 @@ The *score* of a feature is its value divided by its effort: conformance files p
 
 The plan is a rolling wave. Work proceeds in *chains*, sequences of steps that touch different parts of the compiler, so that they can be done in parallel. The next step of each chain is committed. The *frontier*, the features whose requirements are all done, is scored. Features one requirement *beyond* the frontier are listed, and the rest are grouped into *epochs*. Each step that is merged is tagged with the next subset number, after verifying it again on top of the latest tag: joining two chains can need work that neither had. Garbage collection and strands are a chain in the runtime, outside the subset numbers; they gate the features that need them.
 
-Compiling the compiler with itself and serving HTTP are the two *pull targets*. A target only breaks ties until it is about two steps away.
+Programs that nBallerina should come to compile are *pull targets*: tools of this repository, the compiler itself, and an HTTP service. A target only breaks ties until it is about two steps away.
 
 ## Measurements
 
@@ -88,6 +88,8 @@ nBallerina's first error on an unlocked test is a syntax error unless the notes 
 | `lock` statement | `regular-compound-stmt/5 lock-stmt/1` |  | frontier | S | 0 (0) | 1 |  | a plain block until there are strands; 90 Nutcracker files use it with other features |
 | Documentation strings | `metadata/1/1/1` |  | frontier | S |  |  |  | parsed and ignored; not measured, since the tool has no token for one: 3 conformance cases and 9 Nutcracker files have one |
 | Module variables with initializer | `other-decl/6 module-var-decl/1 module-init-var-decl/1 module-init-var-quals/1 module-var-init/1` |  | next | M | 59 (34) | 42 | module initialization, in dependency order, and the `init` function ([upstream #512](https://github.com/ballerina-platform/nballerina/issues/512)); `final` | no `isolated` or `configurable`; a module variable is not narrowed; with `var` when both are in; the model for the fields of a class: state, initializers, `init` |
+| Parameters of `main` | none |  | frontier | M |  |  | conversion of the command-line arguments to the parameter types; options from an included record parameter, when those are in | a restriction in the grammar of subset 15 with no alternative of its own; not measured; every pull target has them |
+| Packages: imports by organization, modules of a package | none |  | frontier | M |  |  | resolution of a module from its organization and name; initialization of imported modules in order | subset 15 imports only `ballerina/io` and `root.X`; not measured; every pull target but the two smallest tools needs it |
 | `enum` declarations | `other-decl/8 module-enum-decl/1 enum-member/1` | Singleton types, `byte` | frontier | S | 0 (0) | 5 |  | sugar for constants and a union ([upstream #854](https://github.com/ballerina-platform/nballerina/issues/854)) |
 | Classes and `new` | `other-decl/5 module-class-defn/1 class-type-quals/1`; `expr-only/5 new-expr/1 explicit-new-expr/1 class-descriptor/1`; `new-expr/2 implicit-new-expr/1` | Object type descriptors | frontier | L | 35 (24) | 79 | object values: representation, type test, `===`, ToString; fields, methods, `self`, `init`; definite assignment of fields in `init`; method calls and field access on objects; `private` | no qualifiers, inclusion, remote or resource methods; includes the method name `join` (`special-method-name/2`); M after object constructors; the arguments of `new` bind as in a function call |
 | Object constructor expressions | `expr-only/4 object-constructor-expr/1 object-constructor-block/1` | Object type descriptors | frontier | L | 4 (3) | 0 | object values, as for classes | S once classes are in; 76 conformance cases use it, nearly all with other features |
@@ -123,7 +125,7 @@ nBallerina's first error on an unlocked test is a syntax error unless the notes 
 | Network: client and service objects, remote and resource methods, listeners, services | `other-decl/1 listener-decl/1`; `other-decl/2 service-decl/1`; `object-member/3, /4`; `action/6, /7` | Classes and `new`, Object constructor expressions, Module variables with initializer | epoch |  | +1 (1) | +37 |  | measured with classes, object constructors and module variables |
 | Transactions and `retry` | `regular-compound-stmt/6 .. /8`; `action/9 commit-action/1`; `statement/15 rollback-stmt/1`; `expr-only/27 transactional-expr/1` | Failure handling, Classes and `new` | epoch |  | 22 (4) | 0 |  |  |
 | XML | `sequence-type-descriptor/2 xml-type-descriptor/1`; `template-expr/2 xml-template-expr/1`; `expr-only/9`; `expr-only/26`; `statement/3`; `other-decl/9` |  | parked |  | 77 (9) | 83 |  | several steps of L; unlocks only its own tests; the compiler does not use it; first error other than syntax: unimplemented[builtin-type] 3 |
-| Regular expressions | `template-expr/3 tagged-data-template-expr/1 data-tag/1` |  | parked |  |  |  |  | a preview feature of the spec; no corpus test has one, and the HTTP library uses them in 28 files |
+| Regular expressions | `template-expr/3 tagged-data-template-expr/1 data-tag/1` |  | parked |  |  |  |  | a preview feature of the spec; no corpus test has one; `extra/grammar`, `conformance/transform.bal` and the HTTP library use them |
 | `external` functions, `handle`, `configurable` | `function-defn-body/3 external-function-body/1`; `behavioral-type-descriptor/6 handle-type-descriptor/1` |  | parked |  | 2 (2) | 2 |  | need a design for native code; the HTTP target will need it |
 
 Status is one of:
@@ -170,6 +172,8 @@ flowchart LR
   n_lock["lock statement (S)"]:::frontier
   n_doc["Documentation strings (S)"]:::frontier
   n_module_var["Module variables with initializer (M)"]:::next
+  n_main_params["Parameters of main (M)"]:::frontier
+  n_packages["Packages (M)"]:::frontier
   n_enum["enum declarations (S)"]:::frontier
   n_class["Classes and new (L)"]:::frontier
   n_object_ctor["Object constructor expressions (L)"]:::frontier
@@ -444,13 +448,13 @@ There are three chains. They are divided by the part of the compiler that a step
 | Modules, objects and data | module level of the front end, BIR, `nback`, runtime values | Module variables with initializer | M | 59 (34) | 42 | 7.6 | with `var`, 9.5 |
 | Library | runtime, `front/lib.bal` | Langlib-qualified names and lang.int | M | 330 (31) † | 4 † | 3.5 | with `toString` and `toBalString`, 2.5 |
 
-**Expressions and statements: `var`.** It has the highest score of any feature, and every pair that scores above 10 contains it. After `var`, the candidates are close to each other: constructor shorthands, conditional expressions, a local variable without initializer, named arguments, function shorthands and unary `+` all score between 12 and 16 with it. Of these, conditional expressions have the highest score alone (15.3), and the compiler's own sources use them in 42 of 75 files.
+**Expressions and statements: `var`.** It has the highest score of any feature, and every pair that scores above 10 contains it. After `var`, the candidates are close to each other: constructor shorthands, conditional expressions, a local variable without initializer, named arguments, function shorthands and unary `+` all score between 12 and 16 with it. Of these, conditional expressions have the highest score alone (15.3), and the compiler's own sources use them in 47 of 79 files.
 
 **Modules, objects and data: module variables.** They have the highest score outside the first chain, and bring module initialization and the `init` function, which listeners, isolated variables and module variables without initializers all require. Classes are worth more in Nutcracker's corpus, 79 files against 42, but are L against M, and score 3.4; module variables then classes scores 4.0 as a pair, and classes with object type inclusion 4.2. So classes are the likely second step of this chain; local variables without initializer, in the first chain, should be done before them, since the fields of a class need the same definite assignment. The features of records and types (record type inclusion, optional fields, `never`) score between 3.7 and 4.0, the same as classes within the accuracy of the inputs, and are small; they fit between the larger steps.
 
 **Library: langlib-qualified names and lang.int.** The consistency rule for langlib is not met by subset 15, which has six langlib functions. This chain closes the gap a module at a time, each step listing the functions that are still excepted. Qualified names with lang.int come first by score (3.5): 330 conformance cases fail only there, 309 of them calling nothing but lang.int. `toString` and `toBalString` (2.5) are second and could as well be first. Their 268 cases are measured rather than bounded, since the cases are otherwise in the subset; 267 of them test expressions that subset 15 already has; and the step needs no change to the parser, which the first chain is changing. After these, the Nutcracker files that the subset grammar matches and that fail on a langlib function call lang.array (15), lang.float (10), lang.string, lang.decimal and lang.map (4 each). lang.array is the first step that needs langlib type parameters.
 
-The runtime chain is planned separately. From this plan's side, panic unwinding is needed only by `trap` (5 conformance cases, 6 Nutcracker files alone), strands by the Concurrency epoch (64 Nutcracker files alone), and garbage collection by no test, but by both pull targets.
+The runtime chain is planned separately. From this plan's side, panic unwinding is needed only by `trap` (5 conformance cases, 6 Nutcracker files alone), strands by the Concurrency epoch (64 Nutcracker files alone), and garbage collection by no test, but by the larger pull targets.
 
 ## Epochs
 
@@ -468,16 +472,53 @@ XML, regular expressions and `external` functions are parked: see the notes in t
 
 ## Pull targets
 
-**Compiling the compiler.** The sources of the compiler (`compiler/*.bal` and `compiler/modules`, without tests) are 83 files. With their documentation lines removed, the spec grammar of the tool matches 75 of them, and 4 of those use only alternatives of the subset. The 75 use these features:
+The pull targets are programs that nBallerina should come to compile. A target is *reached* when nBallerina compiles it to a native executable that gives the same results as under jBallerina. They form a ladder towards compiling the compiler: three tools of this repository that are programs on their own, then the modules of the compiler in the order of their dependencies, then the compiler. `extra/grammar` matters most: it is the nearest real program, and one that would be used natively.
 
-| Status | Features, with the number of files that use each |
+The *distance* of a target is the number of features of this plan that its sources use, counted from their profiles; a module is counted with the modules it imports. The library functions that it calls are counted separately: the functions of `ballerina/io` and `ballerina/file`, and the langlib functions other than the four that subset 15 has. These were computed at `9e717164`, after #96.
+
+| Target | Files | Lines | Features: next, frontier, beyond, further | Library functions | Langlib functions |
+|---|---|---|---|---|---|
+| `conformance/transform.bal` | 1 | 178 | 10: 1, 6, 2, 1 | 7 | 18 |
+| `extra/grammar` | 15 | 2053 | 19: 2, 14, 2, 1 | 7 | 36 |
+| `extra/regex` with `types.regex` | 33 | 6854 | 28: 3, 20, 5, 0 | 5 | 27 |
+| module `comm.lib` | 4 | 189 | 9: 1, 7, 1, 0 | 0 | 8 |
+| module `comm.sexpr` | 2 | 228 | 10: 2, 8, 0, 0 | 0 | 8 |
+| module `comm.diagnostic` | 6 | 458 | 18: 2, 15, 1, 0 | 4 | 9 |
+| module `types.sexpr` | 3 | 295 | 10: 2, 8, 0, 0 | 0 | 8 |
+| module `comm.err` | 7 | 504 | 21: 2, 17, 2, 0 | 4 | 9 |
+| module `print.llvm` | 9 | 2630 | 24: 3, 17, 3, 1 | 4 | 23 |
+| module `types` | 31 | 6487 | 27: 3, 20, 4, 0 | 4 | 27 |
+| module `bir` | 33 | 8096 | 28: 3, 20, 4, 1 | 4 | 27 |
+| module `front.syntax` | 42 | 11614 | 28: 3, 20, 4, 1 | 4 | 30 |
+| module `types.json` | 33 | 6919 | 28: 3, 21, 4, 0 | 4 | 27 |
+| module `types.regex` | 32 | 6831 | 27: 3, 20, 4, 0 | 4 | 27 |
+| module `bir.sexpr` | 37 | 9244 | 31: 3, 22, 4, 2 | 4 | 31 |
+| module `front` | 52 | 18103 | 30: 3, 21, 5, 1 | 5 | 36 |
+| module `nback` | 50 | 15586 | 30: 3, 21, 5, 1 | 4 | 39 |
+| module `tback` | 38 | 9297 | 31: 3, 22, 4, 2 | 4 | 31 |
+| the compiler | 79 | 27407 | 33: 3, 22, 6, 2 | 11 | 49 |
+
+Every one of the four programs has a `main` with parameters, and three of them take their options as an included record parameter. The features that the three tools and the compiler use, with the number of files that use each:
+
+| Target | Features |
 |---|---|
-| next | `var` 46, Module variables with initializer 38, Langlib-qualified names and lang.int 9 |
-| frontier | Constructor shorthands 43, Conditional expressions 42, `readonly` and immutable values 39, List and mapping binding patterns 34, Local variable without initializer 34, Classes and `new` 23, Default parameter values 22, Default values of record fields 19, Named arguments 17, Rest arguments `f(...xs)` 16, Match patterns 12, Record type inclusion 12, Object type inclusion 10, String templates 9, Expression-bodied and inferred anonymous functions 7, `isolated` functions 4, Optional fields and `?.` 4, `enum` declarations 3, `lock` statement 3, Inclusive range `...` in `foreach` 2, Distinct error types 1, `json` 1, `let` expressions 1 |
-| beyond | Query expressions 25, Tables 11, Error detail, cause and type 3, Included record parameters 2, Module variables without initializer; `import m as _` 1, `trap` 1 |
-| epoch | Objects II 10, Typedesc II 1 |
+| `conformance/transform.bal` | List and mapping binding patterns 1, Conditional expressions 1, Constructor shorthands 1, Regular expressions 1, Expression-bodied and inferred anonymous functions 1, Included record parameters 1, Query expressions 1, Rest arguments `f(...xs)` 1, String templates 1, `var` 1 |
+| `extra/grammar` | Conditional expressions 14, Constructor shorthands 13, String templates 12, `readonly` and immutable values 11, Query expressions 10, List and mapping binding patterns 9, Expression-bodied and inferred anonymous functions 9, Rest arguments `f(...xs)` 9, `var` 9, Regular expressions 7, Default values of record fields 5, Default parameter values 2, Module variables with initializer 2, Inclusive range `...` in `foreach` 2, Distinct error types 1, Error detail, cause and type 1, `isolated` functions 1, Local variable without initializer 1, Match patterns 1 |
+| `extra/regex` with `types.regex` | Conditional expressions 21, Module variables with initializer 19, Constructor shorthands 18, `readonly` and immutable values 17, `var` 15, Local variable without initializer 13, Query expressions 12, Classes and `new` 11, List and mapping binding patterns 10, Default parameter values 10, Default values of record fields 9, Rest arguments `f(...xs)` 9, Named arguments 7, Object type inclusion 7, Langlib-qualified names and lang.int 5, String templates 5, `isolated` functions 4, Match patterns 4, `lock` statement 3, Inclusive range `...` in `foreach` 3, Record type inclusion 3, Expression-bodied and inferred anonymous functions 2, Tables 2, Distinct error types 1, `enum` declarations 1, Error detail, cause and type 1, Included record parameters 1, Module variables without initializer; `import m as _` 1 |
+| the compiler | `var` 51, Conditional expressions 47, Constructor shorthands 47, `readonly` and immutable values 45, Module variables with initializer 42, Local variable without initializer 40, List and mapping binding patterns 39, Query expressions 30, Classes and `new` 28, Default parameter values 26, Default values of record fields 22, Named arguments 20, Rest arguments `f(...xs)` 20, Object type inclusion 16, Objects II 14, Tables 14, Record type inclusion 13, Match patterns 12, Expression-bodied and inferred anonymous functions 11, Langlib-qualified names and lang.int 11, String templates 9, Optional fields and `?.` 6, `isolated` functions 5, `enum` declarations 4, Included record parameters 3, `lock` statement 3, Inclusive range `...` in `foreach` 3, Distinct error types 2, Error detail, cause and type 2, Typedesc II 1, `let` expressions 1, Module variables without initializer; `import m as _` 1, `trap` 1 |
 
-That is 34 features of this plan. The profile does not show the restrictions that are not syntactic: the compiler iterates over lists and mappings with `foreach` throughout, and calls langlib functions on nearly every page (`push`, `length`, `toString`, `cloneReadOnly`, `slice`, `substring`, `indexOf` are the most frequent). It also imports `ballerina/io` and `ballerina/file`, for reading and writing files and for paths, and it needs garbage collection or a great deal of memory. The target is far more than two steps away, so it only breaks ties: among features with similar scores it favours constructor shorthands and conditional expressions, then `readonly`, binding patterns and local variables without initializers.
+**Compiling the compiler** needs, by these counts and by reading its sources:
+
+* language: the 33 features above; `main` with command-line parameters and an included record of options; imports by organization, and the modules of a package; `foreach` over lists and mappings, which the profile does not show;
+* library: 49 langlib functions, among them `cloneReadOnly`, `cloneWithType`, `ensureType`, `toString`, `toBalString` and the `fromString` functions of the numeric types; of `ballerina/io` `fileReadLines`, `fileWriteLines`, `fileWriteString`, `fprintln`, `println`; of `ballerina/file` `basename`, `getAbsolutePath`, `joinPath`, `normalizePath`, `parentPath`, `readDir`;
+* runtime: garbage collection, or a great deal of memory;
+* not strands, and not the Network epoch.
+
+`compiler/testJsonTypes.bal` is left out, since it is to move out of the compiler's package. The sources also use `key` as an identifier, 32 times in 5 of its files. The spec's grammar reserves `key`, and nBallerina rejects it as an identifier; jBallerina accepts it. So the sources need a rename, or the spec a correction.
+
+Every target is far more than two steps away, so the targets only break ties: among features with similar scores they favour those that all four programs use: `var`, conditional expressions, constructor shorthands, string templates, binding patterns, function shorthands, rest arguments and query expressions. `conformance/transform.bal` and `extra/grammar` also use regular expressions, which this plan parks; to reach them, either that is revisited or the tools stop using them.
+
+To give every file a profile, the sources were profiled from copies in which three things that the tool cannot tokenize were changed: documentation lines were removed, each interpolation in a template was replaced by `${x}`, and the identifier `key` was renamed. None of these changes which alternatives a file uses.
 
 **Serving HTTP.** A service that answers `Hello, World!`,
 
@@ -501,12 +542,12 @@ uses three features of this plan: a `service-decl` with a resource method (Netwo
 | epoch | Typedesc II 23, Network 18, Query II 5 |
 | parked | `external` functions, `handle`, `configurable` 11, Regular expressions 5 |
 
-That is 33 features. The sources also declare 156 `external` functions, implemented by 53,000 lines of Java, and import 17 other library modules. So the route to this target is a listener written for nBallerina's runtime rather than this library, which needs a design for native code as well as strands and garbage collection. It is further away than the first target, and also only breaks ties: it favours `isolated` functions, classes and default parameters.
+That is 33 features. The sources also declare 156 `external` functions, implemented by 53,000 lines of Java, and import 17 other library modules. So the route to this target is a listener written for nBallerina's runtime rather than this library, which needs a design for native code as well as strands and garbage collection. It is further away than the ladder, and also only breaks ties: it favours `isolated` functions, classes and default parameters.
 
 ## What the measurements miss
 
 * A feature with no alternative of its own cannot be given to `unlock`. The four marked † were measured from the manifest, from nBallerina's errors and from the token where the subset grammar stops matching. Relational operators on operands that may be nil, and field access on objects, are restrictions of subset 15 that were not measured.
-* The tool's tokens are approximate. Interpolations in a template are not parsed, so a feature used only inside one is not seen. A documentation string is not a token, so a test with one has no profile. Of the 138 Nutcracker files outside the subset that the spec grammar does not match, 84 test syntax errors; the other 54, and the 48 conformance cases, have something the tool does not parse.
+* The tool's tokens are approximate. Interpolations in a template are not parsed, so a feature used only inside one is not seen, and a template whose interpolation has white space has no profile. A documentation string is not a token, so a test with one has no profile. Nor has a test that uses `key` as an identifier, which the spec's grammar reserves. Of the 138 Nutcracker files outside the subset that the spec grammar does not match, 84 test syntax errors; the other 54, and the 48 conformance cases, have something the tool does not parse.
 * `base16` and `base64` literals have the profile of a tagged data template, so byte array literals and regular expression templates cannot be told apart by alternatives.
 * A qualified type reference such as `int:Signed32` has the profile of a `tagged-data-type-descriptor`, which the spec's grammar also allows there. So `type-reference/2` is on the frontier although subset 15 has qualified type references; it is used only by a type inclusion with a qualified name.
 * An effort is an estimate from reading the code and from the history; none has been checked by doing the work.

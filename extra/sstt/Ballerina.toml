@@ -1,0 +1,10 @@
+[package]
+org = "wso2"
+name = "nballerina.sstt"
+version = "0.1.0"
+
+[[dependency]]
+org = "wso2"
+name = "nballerina"
+version = "0.1.0"
+repository = "local"

@@ -90,6 +90,14 @@ jobs:
         run: |
           echo "useing clang=`which clang` llvm-as=`which llvm-as` bal=`which bal`"
           make -j2 test
+      # SSTT's web build needs Wasm GC
+      - uses: actions/setup-node@v7
+        if: runner.os == 'Linux'
+        with:
+          node-version: 22
+      - name: Check types against SSTT
+        if: runner.os == 'Linux'
+        run: make -C extra/sstt test
       - name: Check test/ll is up to date
         run: |
           make -C test update

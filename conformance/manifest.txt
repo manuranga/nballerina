@@ -1130,7 +1130,7 @@ lang/expressions/literals/string_literal.balt 5f50bae0 in
 lang/expressions/literals/string_literal.balt c318cff0 in
 lang/expressions/literals/string_literal.balt 41642b63 in
 lang/expressions/literals/string_literal.balt 96021c7b out syntax: unexpected "\u{AG}"
-lang/expressions/literals/string_literal.balt 617928c7 out bug: #52
+lang/expressions/literals/string_literal.balt 617928c7 out syntax: unexpected "\u{D800}"
 lang/expressions/literals/string_literal.balt dcde7c2e in
 lang/expressions/literals/string_literal.balt 2535c055 out syntax: unexpected toBalString
 lang/expressions/literals/string_literal.balt c92e9050 in

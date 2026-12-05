@@ -81,7 +81,7 @@ For programs that are in the subset, the compiler should conform to the Ballerin
 
 ## Grammar
 
-This deals explicitly with operator precedence and associativity. It uses the [notation](grammar.md) of the spec. Nonterminals not defined here are as in the spec: the tokens `int-literal`, `string-literal` and `CompoundAssignmentOperator`, and the lexical nonterminals used by `floating-point-literal` and `identifier`. Comments starting with `//` are allowed as in the spec.
+This deals explicitly with operator precedence and associativity. It uses the [notation](grammar.md) of the spec. Nonterminals not defined here are as in the spec: the tokens `int-literal` and `CompoundAssignmentOperator`, and the lexical nonterminals used by `floating-point-literal`, `identifier` and `string-literal`. A `CodePoint` is restricted to the range of valid code points that the spec states in prose: less than 0xD800, or greater than 0xDFFF and at most 0x10FFFF. Comments starting with `//` are allowed as in the spec.
 
 ```grammar
 module-part := import-decl* module-defn*
@@ -389,6 +389,11 @@ variable-reference-expr := identifier | qualified-identifier
 
 floating-point-literal := DecimalFloatingPointNumber
 identifier := AsciiLetter (AsciiLetter | Digit | "_")*
+string-literal := '"' (StringChar | StringSingleEscape | NumericEscape)* '"'
+NumericEscape := "\u{" CodePoint "}"
+CodePoint := "0"* (HexDigit [HexDigit [HexDigit]] | BmpLeadHexDigit HexDigit HexDigit HexDigit | ("D" | "d") "0" .. "7" HexDigit HexDigit | NonZeroHexDigit HexDigit HexDigit HexDigit HexDigit | "10" HexDigit HexDigit HexDigit HexDigit)
+BmpLeadHexDigit := "1" .. "9" | "A" .. "C" | "a" .. "c" | "E" | "F" | "e" | "f"
+NonZeroHexDigit := "1" .. "9" | "A" .. "F" | "a" .. "f"
 ```
 
 Language spec syntax references:

@@ -408,7 +408,6 @@ There are the following additional restrictions. A restriction that the compiler
  * a `variable-reference-expr` can refer to a parameter, local variable or constant
 
  * member access `s[i]` is not supported when `s` has type `string` (unimplemented: string-member-access)
- * relational operators are not supported when the static type of either of the operands includes nil
  * field access `o.f` is not supported when `o` has an object type (unimplemented: object-field-access)
  * a module `init` function is not supported (unimplemented: init-function)
 

@@ -27,6 +27,7 @@ function testSpecSentences() returns error? {
         ["expression", "string `${foo.bar} $$x $`", true],
         ["expression", "xml `<a>${x}</a>`", true],
         ["expression", "`a${string `b${c}`}d`", true],
+        ["expression", "string `${kind}_create`", true],
         ["expression", "string `a${b +}c`", false],
         ["expression", "int", false],
         ["identifier", "foo", true],

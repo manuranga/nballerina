@@ -66,3 +66,6 @@ extra/difftest/Dependencies.toml
 conformance/out
 conformance/tests
 conformance/tests.stamp
+
+# Sessions and findings of guided testing
+/guided/

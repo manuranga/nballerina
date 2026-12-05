@@ -1,0 +1,32 @@
+// A type test joined to another condition by a logical operator, in an if statement whose block
+// may rely on the variable being narrowed. Many cases are rejected, rightly: the question is whether
+// a transform changes that, or the output.
+// left: v is int
+// left: v !is int
+// left: b
+// left: true
+// op: ||
+// op: &&
+// right: true
+// right: false
+// right: b
+// right: v is string
+// right: v !is string
+// use: io:println("then");
+// use: int w = v; io:println(w + 1);
+// use: string w = v; io:println(w);
+// otherwise?: else { io:println("else"); }
+function case${n}() {
+    f${n}(1, true);
+    f${n}(1, false);
+    f${n}("a", true);
+    f${n}("a", false);
+}
+
+function f${n}(int|string v, boolean b) {
+    if ${left} ${op} ${right} {
+        ${use}
+    }
+    ${otherwise}
+    io:println(v, " ", b);
+}

@@ -1,0 +1,63 @@
+// The right operand of && uses a variable as narrowed by the left operand, in the condition of an if
+// and of a while, in a value, and after ! and ||. A case fails if the three forms of && disagree.
+// test: v is int
+// test: !(v !is int)
+// test: v is int && b
+// test: b && v is int
+// test: v !is string && v !is boolean
+// test: (v is int || v is string) && v !is string
+// right: v == 1
+// right: 0 < v
+// right: v + 1 > 2
+// right: v % 2 == 1
+// tail?: || b
+function case${n}() {
+    foreach int i in 0 ..< 8 {
+        int|string|boolean v = value${n}(i / 2);
+        boolean b = i % 2 == 1;
+        boolean r = asValue${n}(v, b);
+        io:println(i, " ", r, " ", negated${n}(v, b));
+        if r != inIf${n}(v, b) || r != inWhile${n}(v, b) {
+            io:println("@fail forms of && differ");
+        }
+    }
+}
+
+function value${n}(int i) returns int|string|boolean {
+    if i == 0 {
+        return 1;
+    }
+    if i == 1 {
+        return 2;
+    }
+    if i == 2 {
+        return "a";
+    }
+    return true;
+}
+
+function asValue${n}(int|string|boolean v, boolean b) returns boolean {
+    boolean r = ${test} && ${right} ${tail};
+    return r || (b && !b);
+}
+
+function inIf${n}(int|string|boolean v, boolean b) returns boolean {
+    if ${test} && ${right} ${tail} {
+        return true;
+    }
+    return b && !b;
+}
+
+function inWhile${n}(int|string|boolean v, boolean b) returns boolean {
+    while ${test} && ${right} ${tail} {
+        return true;
+    }
+    return b && !b;
+}
+
+function negated${n}(int|string|boolean v, boolean b) returns boolean {
+    if !(${test}) || ${right} ${tail} {
+        return b || !b;
+    }
+    return false;
+}

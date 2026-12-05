@@ -59,6 +59,15 @@ jobs:
         run: make -C extra/difftest -j4 -k baseline
       - name: Generated
         run: make -C extra/difftest -j4 -k generated SEED=${{ inputs.seed || github.run_number }} COUNT=${{ inputs.count || 200 }}
+      - name: Guided
+        if: ${{ always() }}
+        run: |
+          make -C extra/difftest guided
+          cd extra/difftest
+          ./gt start ci-${{ github.run_number }} every generator at a fixed pick
+          for g in gen/*.balg; do
+            ./gt run $(basename $g .balg) --count 300
+          done
       - name: Summary
         if: ${{ always() }}
         run: |
@@ -76,3 +85,5 @@ jobs:
           path: |
             build/difftest/baseline*
             build/difftest/generated
+            build/difftest/guided
+            guided

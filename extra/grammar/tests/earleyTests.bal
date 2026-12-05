@@ -7,6 +7,9 @@ function testSpecSentences() returns error? {
     [string, string, boolean][] cases = [
         ["module-part", "function main() { int x = 1; }", true],
         ["module-part", "function main() { int x = 1 }", false],
+        ["module-part", "# Adds one.\n#\n# + x - a number\nfunction f(int x) returns int { return x + 1; }", true],
+        ["module-part", "type R record {\n    # The name.\n    string name;\n};", true],
+        ["module-part", "function f() { int x = 1; # not documentation\n}", false],
         ["expression", "a + b * c", true],
         ["expression", "x >> 2 >>> 3", true],
         ["expression", "x > > 2", false],

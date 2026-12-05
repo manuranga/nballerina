@@ -13,7 +13,18 @@ VALID_TESTS=$(wildcard ../../compiler/testSuite/[0-9][0-9]-*/*-v.bal)
 CONFORMANCE_TESTS=$(sort $(shell find ../../conformance/ballerina-spec/conformance/lang -name '*.balt' 2>/dev/null))
 # nBallerina's own programs, without tests: a corpus of usage rather than of tests
 NBALLERINA_SOURCES=$(sort $(wildcard ../../compiler/*.bal ../../compiler/modules/*/*.bal ../../extra/*/*.bal) ../../conformance/transform.bal)
-PROFILES=$(BUILD_DIR)/conformance.profile $(BUILD_DIR)/nutcracker.profile $(BUILD_DIR)/nballerina.profile $(BUILD_DIR)/icp.profile
+# Directories of corpora of applications, each set on the command line or in local.mk; a corpus that is not set is left out.
+# PRIVATE_CORPORA lists private repositories: name it only in local.mk, which is not committed.
+-include local.mk
+APPLICATION_DIRS_icp=$(ICP_CORPUS)
+APPLICATION_DIRS_people-ops=$(PEOPLE_OPS_CORPUS)
+APPLICATION_DIRS_open-healthcare=$(OPEN_HEALTHCARE_CORPUS)
+APPLICATION_DIRS_websubhub=$(WEBSUBHUB_CORPUS)
+APPLICATION_DIRS_integration-samples=$(INTEGRATION_SAMPLES_CORPUS)
+APPLICATION_DIRS_private=$(PRIVATE_CORPORA)
+APPLICATIONS=$(foreach a,icp people-ops open-healthcare websubhub integration-samples private,$(if $(APPLICATION_DIRS_$(a)),$(a)))
+CORPORA=conformance $(if $(NUTCRACKER_CORPUS),nutcracker) nballerina $(APPLICATIONS)
+PROFILES=$(CORPORA:%=$(BUILD_DIR)/%.profile)
 CLASSIFICATIONS=$(PROFILES:.profile=.classify)
 # The first error of each compiled test, by the hash of its source
 FIRST_ERRORS=$(BUILD_DIR)/first-errors
@@ -68,30 +79,33 @@ $(BUILD_DIR)/conformance.profile: $(GRAMMAR_JAR) $(SPEC) $(CONFORMANCE_TESTS)
 	$(GRAMMAR) profile $(SPEC) $(CONFORMANCE_TESTS) >$@
 
 $(BUILD_DIR)/nutcracker.profile: $(GRAMMAR_JAR) $(SPEC)
-	@test -n "$(NUTCRACKER_CORPUS)" || { echo "set NUTCRACKER_CORPUS to the corpus/bal directory of Nutcracker" >&2; exit 1; }
 	$(GRAMMAR) profile $(SPEC) $(sort $(shell find $(NUTCRACKER_CORPUS) -name '*.bal')) >$@
 
 $(BUILD_DIR)/nballerina.profile: $(GRAMMAR_JAR) $(SPEC) $(NBALLERINA_SOURCES)
 	$(GRAMMAR) profile $(SPEC) $(NBALLERINA_SOURCES) >$@
 
-$(BUILD_DIR)/icp.profile: $(GRAMMAR_JAR) $(SPEC)
-	@test -n "$(ICP_CORPUS)" || { echo "set ICP_CORPUS to the icp_server directory of wso2/integration-control-plane" >&2; exit 1; }
-	$(GRAMMAR) profile $(SPEC) $(sort $(shell find $(ICP_CORPUS) -name '*.bal' -not -path '*/tests/*')) >$@
+# The sources of an application, without tests, and without a file whose content is the same as an earlier one's
+$(BUILD_DIR)/%.files:
+	mkdir -p $(BUILD_DIR)
+	find $(APPLICATION_DIRS_$*) -name '*.bal' -not -path '*/tests/*' | sort >$@.all
+	git hash-object --stdin-paths <$@.all | paste - $@.all | awk '!seen[$$1]++ { print $$2 }' >$@
+	rm $@.all
+
+$(APPLICATIONS:%=$(BUILD_DIR)/%.profile): $(BUILD_DIR)/%.profile: $(BUILD_DIR)/%.files $(GRAMMAR_JAR) $(SPEC)
+	$(GRAMMAR) profile $(SPEC) $$(cat $<) >$@
 
 # The classification of each test of a corpus in the subset, for unlock
 $(BUILD_DIR)/conformance.classify: $(GRAMMAR_JAR) $(SPEC) $(DOCS)/subset15.md $(CONFORMANCE_TESTS)
 	$(GRAMMAR) classify $(SUBSET) $(CONFORMANCE_TESTS) >$@
 
 $(BUILD_DIR)/nutcracker.classify: $(GRAMMAR_JAR) $(SPEC) $(DOCS)/subset15.md
-	@test -n "$(NUTCRACKER_CORPUS)" || { echo "set NUTCRACKER_CORPUS to the corpus/bal directory of Nutcracker" >&2; exit 1; }
 	$(GRAMMAR) classify $(SUBSET) $(sort $(shell find $(NUTCRACKER_CORPUS) -name '*.bal')) >$@
 
 $(BUILD_DIR)/nballerina.classify: $(GRAMMAR_JAR) $(SPEC) $(DOCS)/subset15.md $(NBALLERINA_SOURCES)
 	$(GRAMMAR) classify $(SUBSET) $(NBALLERINA_SOURCES) >$@
 
-$(BUILD_DIR)/icp.classify: $(GRAMMAR_JAR) $(SPEC) $(DOCS)/subset15.md
-	@test -n "$(ICP_CORPUS)" || { echo "set ICP_CORPUS to the icp_server directory of wso2/integration-control-plane" >&2; exit 1; }
-	$(GRAMMAR) classify $(SUBSET) $(sort $(shell find $(ICP_CORPUS) -name '*.bal' -not -path '*/tests/*')) >$@
+$(APPLICATIONS:%=$(BUILD_DIR)/%.classify): $(BUILD_DIR)/%.classify: $(BUILD_DIR)/%.files $(GRAMMAR_JAR) $(SPEC) $(DOCS)/subset15.md
+	$(GRAMMAR) classify $(SUBSET) $$(cat $<) >$@
 
 clean:
 	rm -rf $(BUILD_DIR)

@@ -8,6 +8,8 @@ COMPILER_PACK=../../build/pack/bala/wso2-nballerina-any-0.1.0.bala
 COMPILER_SRC=$(wildcard ../../compiler/*.bal) $(wildcard ../../compiler/modules/*/*.bal)
 SUITE=../../compiler/testSuite
 TARGETS=all clean test calibrate pairs
+# JBUG jBallerina's semtype Env.typeAtom reuses atom indices after a GC, giving spurious type errors; a GC that never collects avoids it
+export JAVA_OPTS += -XX:+UnlockExperimentalVMOptions -XX:+UseEpsilonGC -Xmx12g
 
 all: $(SSTT_JAR)
 

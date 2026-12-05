@@ -27,7 +27,10 @@ type VariableLengthToken readonly & ([IDENTIFIER, string] |
 type SingleCharDelim ";" | "+" | "-" | "*" |"(" | ")" | "[" | "]" | "{" | "}" | "<" | ">" | "?" | "&" | "^" | "|" | "!" | ":" | "," | "/" | "%" | "=" | "." | "~";
 type MultiCharDelim "{|" | "|}" | "..." | "..<" | "==" | "!=" | ">=" | "<=" | "===" | "!==" | "<<" | ">>" | ">>>" | "=>" | "&&" | "||" | CompoundAssignDelim;
 type CompoundAssignDelim "+=" | "-=" | "/=" | "*=" | "&=" | "|=" | "^=" | "<<=" | ">>=" | ">>>=";
-type Keyword
+// The reserved keywords of the spec
+type Keyword ParsedKeyword|ReservedOnlyKeyword;
+
+type ParsedKeyword
     "_"
     | "any"
     | "anydata"
@@ -65,6 +68,7 @@ type Keyword
     | "record"
     | "return"
     | "returns"
+    | "start"
     | "string"
     | "table"
     | "true"
@@ -72,6 +76,53 @@ type Keyword
     | "typedesc"
     | "while"
     | "xml"
+    ;
+
+// Reserved keywords that the parser does not use
+// JBUG #42040 one union of all the keywords makes the module's `<clinit>` method too large
+type ReservedOnlyKeyword
+    "annotation"
+    | "ascending"
+    | "class"
+    | "client"
+    | "commit"
+    | "configurable"
+    | "descending"
+    | "distinct"
+    | "do"
+    | "enum"
+    | "equals"
+    | "external"
+    | "fail"
+    | "field"
+    | "flush"
+    | "fork"
+    | "from"
+    | "future"
+    | "isolated"
+    | "key"
+    | "let"
+    | "listener"
+    | "lock"
+    | "new"
+    | "on"
+    | "parameter"
+    | "private"
+    | "remote"
+    | "resource"
+    | "retry"
+    | "rollback"
+    | "service"
+    | "source"
+    | "stream"
+    | "transaction"
+    | "transactional"
+    | "trap"
+    | "typeof"
+    | "var"
+    | "wait"
+    | "worker"
+    | "xmlns"
     ;
 
 type StringIterator object {

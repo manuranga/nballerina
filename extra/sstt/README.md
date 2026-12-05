@@ -6,7 +6,9 @@ It translates the type definitions of a module, as parsed by `front.syntax`, int
 
 ## Running
 
-SSTT's web build is vendored in `extra/third-party/sstt` by the third-party sync; `run.js` answers a file of SSTT REPL commands, one per line, in one process. It needs node 22 or later.
+SSTT's web build is vendored in `extra/third-party/sstt` by the third-party sync; `run.js` answers a file of SSTT REPL commands, one per line, in one process. It needs node 22 or later, so the root `make test` leaves it out; CI runs it as a step of its own.
+
+In this directory:
 
 * `make test` checks the `@type` tests of `compiler/testSuite/semtype` and of `fixtures`; it fails if SSTT disagrees with a test or rejects a translation.
 * `make calibrate TYPE_REL=dir` also checks the `@type` tests of jBallerina's `type-rel` directory.

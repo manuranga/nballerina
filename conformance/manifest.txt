@@ -157,9 +157,9 @@ lang/expressions/additive-expr/integer_addition.balt e463c8fa in
 lang/expressions/additive-expr/integer_addition.balt ca299648 in
 lang/expressions/additive-expr/integer_addition.balt 1faaca54 in
 lang/expressions/additive-expr/integer_addition.balt e79b49cc in
-lang/expressions/additive-expr/integer_addition.balt b069a614 out bug: #51
+lang/expressions/additive-expr/integer_addition.balt b069a614 out test: compile-time error for an expression that always panics
 lang/expressions/additive-expr/integer_addition.balt f60b8ced in
-lang/expressions/additive-expr/integer_addition.balt 9f24bbb1 out bug: #51
+lang/expressions/additive-expr/integer_addition.balt 9f24bbb1 out test: compile-time error for an expression that always panics
 lang/expressions/additive-expr/integer_addition.balt 874b6b37 in
 lang/expressions/additive-expr/integer_addition.balt 089f65ee in
 lang/expressions/additive-expr/integer_addition.balt 87d459cb in
@@ -287,9 +287,9 @@ lang/expressions/additive-expr/integer_subtraction.balt 6499d7e9 in
 lang/expressions/additive-expr/integer_subtraction.balt c3513768 in
 lang/expressions/additive-expr/integer_subtraction.balt f206a5a3 in
 lang/expressions/additive-expr/integer_subtraction.balt 2c3a5048 in
-lang/expressions/additive-expr/integer_subtraction.balt 0e27e66a out bug: #51
+lang/expressions/additive-expr/integer_subtraction.balt 0e27e66a out test: compile-time error for an expression that always panics
 lang/expressions/additive-expr/integer_subtraction.balt ac8e0cd4 in
-lang/expressions/additive-expr/integer_subtraction.balt 9b46f074 out bug: #51
+lang/expressions/additive-expr/integer_subtraction.balt 9b46f074 out test: compile-time error for an expression that always panics
 lang/expressions/additive-expr/integer_subtraction.balt dcf3c827 in
 lang/expressions/additive-expr/integer_subtraction.balt 85ff05c7 in
 lang/expressions/additive-expr/integer_subtraction.balt 58c190c0 in
@@ -1356,9 +1356,9 @@ lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt 7
 lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt 7baa02df in
 lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt c83864c4 in
 lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt e47dc556 out syntax: unexpected readonly
-lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt e80c6de7 out bug: #51
-lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt fb522f7d out bug: #51
-lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt 95c75af4 out bug: #51
+lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt e80c6de7 out test: compile-time error for an expression that always panics
+lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt fb522f7d out test: compile-time error for an expression that always panics
+lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt 95c75af4 out test: compile-time error for an expression that always panics
 lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt a0c12ae5 out syntax: unexpected readonly
 lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt ffcea23e in
 lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt 09074f64 in
@@ -1630,7 +1630,7 @@ lang/expressions/member-access-expr/tuple_member_access_expr.balt c925a8bb in
 lang/expressions/member-access-expr/tuple_member_access_expr.balt bf48e341 in
 lang/expressions/member-access-expr/tuple_member_access_expr.balt c63d83cc in
 lang/expressions/member-access-expr/tuple_member_access_expr.balt 7d722122 in
-lang/expressions/member-access-expr/tuple_member_access_expr.balt dc9e913c out bug: #51
+lang/expressions/member-access-expr/tuple_member_access_expr.balt dc9e913c out test: compile-time error for an expression that always panics
 lang/expressions/member-access-expr/tuple_member_access_expr.balt d509655b in
 lang/expressions/member-access-expr/tuple_member_access_expr.balt e11c198c in
 lang/expressions/member-access-expr/tuple_member_access_expr.balt f0e8b883 in
@@ -1748,7 +1748,7 @@ lang/expressions/multiplicative-expr/division.balt d5fe9c57 in
 lang/expressions/multiplicative-expr/division.balt 2f7d2567 in
 lang/expressions/multiplicative-expr/division.balt f33a7a9b in
 lang/expressions/multiplicative-expr/division.balt 6ed097a4 in
-lang/expressions/multiplicative-expr/division.balt dcb40a10 out bug: #51
+lang/expressions/multiplicative-expr/division.balt dcb40a10 out test: compile-time error for an expression that always panics
 lang/expressions/multiplicative-expr/division.balt 0cea3680 out syntax: unexpected int
 lang/expressions/multiplicative-expr/division.balt bf07ef83 out syntax: unexpected int
 lang/expressions/multiplicative-expr/division.balt fcb50865 out syntax: unexpected int
@@ -1924,8 +1924,8 @@ lang/expressions/multiplicative-expr/multiplication.balt fb45a4f7 in
 lang/expressions/multiplicative-expr/multiplication.balt 9f7a38cd out syntax: unexpected int
 lang/expressions/multiplicative-expr/multiplication.balt 4f17264f out syntax: unexpected int
 lang/expressions/multiplicative-expr/multiplication.balt 880ad4b8 in
-lang/expressions/multiplicative-expr/multiplication.balt 1a4764d9 out bug: #51
-lang/expressions/multiplicative-expr/multiplication.balt ca878ecb out bug: #51
+lang/expressions/multiplicative-expr/multiplication.balt 1a4764d9 out test: compile-time error for an expression that always panics
+lang/expressions/multiplicative-expr/multiplication.balt ca878ecb out test: compile-time error for an expression that always panics
 lang/expressions/multiplicative-expr/multiplication.balt 3d381f43 out syntax: unexpected int
 lang/expressions/multiplicative-expr/multiplication.balt 95e53b58 in
 lang/expressions/multiplicative-expr/multiplication.balt 65b19582 in
@@ -2063,7 +2063,7 @@ lang/expressions/multiplicative-expr/remainder.balt 8dc9e4e9 in
 lang/expressions/multiplicative-expr/remainder.balt 50fa7ad9 in
 lang/expressions/multiplicative-expr/remainder.balt 2a01ae5d in
 lang/expressions/multiplicative-expr/remainder.balt f7260b58 in
-lang/expressions/multiplicative-expr/remainder.balt acd39b54 out bug: #51
+lang/expressions/multiplicative-expr/remainder.balt acd39b54 out test: compile-time error for an expression that always panics
 lang/expressions/multiplicative-expr/remainder.balt b3fa7d8c out syntax: unexpected int
 lang/expressions/multiplicative-expr/remainder.balt 950bc34d out syntax: unexpected int
 lang/expressions/multiplicative-expr/remainder.balt 64684060 out syntax: unexpected int

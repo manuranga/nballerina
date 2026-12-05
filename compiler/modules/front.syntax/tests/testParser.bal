@@ -34,6 +34,10 @@ function testParser(Kind k, ProductionRule rule, string[] subject, string[] expe
         if actualNode !is error {
             test:assertFail("expected a syntax error but got " + "\n".'join(...syntaxNodeToString(actualNode)));
         }
+        // Empty input has nothing for a diagnostic to point at
+        if subject.length() > 0 {
+            _ = d:format(actualNode.detail());
+        }
         return;
     }
     if actualNode is err:Syntax {

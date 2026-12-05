@@ -373,7 +373,8 @@ field-access-expr := primary-expr "." identifier
 
 function-call-expr := function-reference arg-list
 
-method-call-expr := primary-expr "." identifier arg-list
+method-call-expr := primary-expr "." langlib-method-name arg-list
+langlib-method-name := "length"NR | "push"NR | "toHexString"NR | "message"NR
 
 arg-list := "(" [expr-list] ")"
 

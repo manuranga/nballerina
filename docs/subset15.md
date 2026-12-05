@@ -415,6 +415,7 @@ There are the following additional restrictions. A restriction that the compiler
  * member access `s[i]` is not supported when `s` has type `string` (unimplemented: string-member-access)
  * field access `o.f` is not supported when `o` has an object type (unimplemented: object-field-access)
  * a module `init` function is not supported (unimplemented: init-function)
+ * the return type of `main` must not include `error` (unimplemented: main-error)
 
 Method call syntax can be used for calling the following langlib functions (unimplemented: langlib-function, method-call):
 

@@ -4,3 +4,6 @@
 [submodule "trace/libbacktrace"]
 	path = libbacktrace/libbacktrace
 	url = https://github.com/ianlancetaylor/libbacktrace
+[submodule "sstt/sstt"]
+	path = sstt/sstt
+	url = https://github.com/E-Sh4rk/sstt.git

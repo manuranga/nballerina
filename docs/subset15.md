@@ -445,10 +445,7 @@ The grammar allows two kinds of `import`.
 * Add support for anonymous functions
 * Add support for `object` type descriptors with restrictions
 
-## Implemented spec changes since 2022R1
+## Implemented spec changes since 2024R1
 
-* 2022R2 - `*` allows an `int` operand with a `float` or `decimal` operand on either side; `/` and `%` allow an `int` right operand with a `float` or `decimal` left operand
-* 2022R2 - an unreachable `panic` statement is not an error
-* 2022R3 - `check` and `checkpanic` are allowed as a statement (`checking-stmt`) when the type of the checking expression is nil
-* 2022R4 - a function definition may be followed by an optional `;`
-* 2023R1 - the query keywords `by`, `collect`, `conflict`, `group`, `join`, `limit`, `order`, `outer`, `select` and `where` are not reserved, so they can be used as identifiers
+* [#1024](https://github.com/ballerina-platform/ballerina-spec/issues/1024#issuecomment-1016003543) - decimal values must not use hexadecimal literals
+* [#356](https://github.com/ballerina-platform/ballerina-spec/issues/356) - an unused local variable is a compile-time error

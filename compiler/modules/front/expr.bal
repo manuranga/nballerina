@@ -319,7 +319,7 @@ function codeGenExpr(ExprContext cx, bir:BasicBlock bb, t:SemType? expected, s:E
         }
         // Type test
         var { td, left, negated, kwPos:pos } => {
-            return codeGenTypeTest(cx, bb, expected, td, left, negated, pos);
+            return codeGenTypeTest(cx, bb, td, left, negated, pos);
         }
         // Variable reference
         // JBUG #33309 does not work as match pattern
@@ -1434,9 +1434,9 @@ function codeGenConstCond(ExprContext cx, bir:BasicBlock block, boolean constCon
     return constCond ? { trueMerger: merger } : { falseMerger: merger };
 }
 
-function codeGenTypeTest(ExprContext cx, bir:BasicBlock bb, t:SemType? expected, s:TypeDesc typeDesc, s:Expr left, boolean negated, Position pos) returns CodeGenError|ExprEffect {
+function codeGenTypeTest(ExprContext cx, bir:BasicBlock bb, s:TypeDesc typeDesc, s:Expr left, boolean negated, Position pos) returns CodeGenError|ExprEffect {
     t:SemType semType = check cx.resolveTypeDesc(typeDesc);
-    var { result, block: nextBlock } = check codeGenExpr(cx, bb, expected, left);
+    var { result, block: nextBlock } = check codeGenExpr(cx, bb, (), left);
     return finishCodeGenTypeTest(cx, semType, result, nextBlock, negated, pos);
 }
 

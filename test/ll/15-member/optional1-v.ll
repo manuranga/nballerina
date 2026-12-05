@@ -148,7 +148,7 @@ define void @_B04rootmain() !dbg !5 {
   call void @_Bb02ioprintln(ptr addrspace(1) %89), !dbg !18
   store ptr addrspace(1) null, ptr %10
   store ptr addrspace(1) null, ptr %m
-  %90 = call ptr addrspace(1) @_B_key(), !dbg !19
+  %90 = call ptr addrspace(1) @_B_name(), !dbg !19
   store ptr addrspace(1) %90, ptr %11
   %91 = load ptr addrspace(1), ptr %m
   %92 = addrspacecast ptr addrspace(1) %91 to ptr
@@ -285,7 +285,7 @@ define void @_B04rootmain() !dbg !5 {
   call void @_Bb02ioprintln(ptr addrspace(1) %179), !dbg !33
   store ptr addrspace(1) null, ptr %26
   store ptr addrspace(1) null, ptr %n
-  %180 = call ptr addrspace(1) @_B_key(), !dbg !34
+  %180 = call ptr addrspace(1) @_B_name(), !dbg !34
   store ptr addrspace(1) %180, ptr %27
   %181 = call ptr addrspace(1) @_bal_list_construct_8(ptr @_Bi04root1, i64 1), !dbg !35
   %182 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %181, i64 0, i32 3
@@ -310,7 +310,7 @@ define void @_B04rootmain() !dbg !5 {
   call void @_bal_panic(ptr addrspace(1) %194), !dbg !10
   unreachable
 }
-define internal ptr addrspace(1) @_B_key() !dbg !7 {
+define internal ptr addrspace(1) @_B_name() !dbg !7 {
   %1 = alloca ptr addrspace(1)
   %2 = alloca ptr addrspace(1)
   %3 = alloca i8
@@ -323,7 +323,7 @@ define internal ptr addrspace(1) @_B_key() !dbg !7 {
   %9 = load ptr addrspace(1), ptr addrspace(1) %8, align 8
   %10 = bitcast ptr addrspace(1) %9 to ptr addrspace(1)
   %11 = getelementptr inbounds [0 x ptr addrspace(1)], ptr addrspace(1) %10, i64 0, i64 0
-  store ptr addrspace(1) getelementptr(i8, ptr addrspace(1) null, i64 2738188573432440171), ptr addrspace(1) %11
+  store ptr addrspace(1) getelementptr(i8, ptr addrspace(1) null, i64 2738188570847961454), ptr addrspace(1) %11
   %12 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %7, i64 0, i32 1
   store i64 1, ptr addrspace(1) %12
   %13 = bitcast ptr addrspace(1) %7 to ptr addrspace(1)
@@ -347,7 +347,7 @@ define internal ptr addrspace(1) @_B_key() !dbg !7 {
 !4 = !{}
 !5 = distinct !DISubprogram(name:"main", linkageName:"_B04rootmain", scope: !1, file: !1, line: 7, type: !3, spFlags: DISPFlagLocalToUnit | DISPFlagDefinition, unit: !2, retainedNodes: !6)
 !6 = !{}
-!7 = distinct !DISubprogram(name:"key", linkageName:"_B_key", scope: !1, file: !1, line: 23, type: !3, spFlags: DISPFlagLocalToUnit | DISPFlagDefinition, unit: !2, retainedNodes: !8)
+!7 = distinct !DISubprogram(name:"name", linkageName:"_B_name", scope: !1, file: !1, line: 23, type: !3, spFlags: DISPFlagLocalToUnit | DISPFlagDefinition, unit: !2, retainedNodes: !8)
 !8 = !{}
 !9 = !DILocation(line: 0, column: 0, scope: !5)
 !10 = !DILocation(line: 7, column: 16, scope: !5)

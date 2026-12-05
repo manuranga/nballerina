@@ -9,18 +9,18 @@ public function main() {
     io:println(m["a"]); // @output 1
     io:println(m["b"] == ()); // @output true
     m = ();
-    io:println(m[key()] == ()); // @output key
+    io:println(m[name()] == ()); // @output name
     // @output true
     R? r = { a: 2 };
     int? a = r["a"];
     io:println(a); // @output 2
     io:println(r["b"] == ()); // @output true
     () n = ();
-    io:println(n[key()] == ()); // @output key
+    io:println(n[name()] == ()); // @output name
     // @output true
 }
 
-function key() returns string {
-    io:println("key");
+function name() returns string {
+    io:println("name");
     return "a";
 }

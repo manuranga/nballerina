@@ -380,3 +380,9 @@ Two kinds of `import` are supported.
 * `anydata` type has been added
 * filling-read operation on lvalues is supported (e.g. `x[17][21] = y;`)
 * the compiler is up-to-date with the 2022-01-06 draft of the Ballerina Language Specification
+
+## Implemented spec changes since the 2022-01-06 draft
+
+* [#150](https://github.com/ballerina-platform/ballerina-spec/issues/150#issuecomment-876052364) - operands are evaluated left to right
+* [#995](https://github.com/ballerina-platform/ballerina-spec/issues/995) - a decimal result that would be subnormal is zero, not a panic
+* [#1168](https://github.com/ballerina-platform/ballerina-spec/issues/1168#issuecomment-1251000500) - a constant expression whose evaluation would panic is a compile-time error

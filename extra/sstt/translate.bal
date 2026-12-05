@@ -113,19 +113,25 @@ function namedType(Module mod, string name) returns Sstt|Unsupported {
         return singleton(check constValue(mod, c.expr));
     }
     Equation[] group = [];
-    string[] pending = [name];
-    map<true> seen = { [name]: true };
-    while pending.length() > 0 {
-        Defn d = check defn(mod, pending.pop());
-        group.push(...d.equations);
-        foreach string ref in d.refs {
-            if !seen.hasKey(ref) {
-                seen[ref] = true;
-                pending.push(ref);
-            }
-        }
+    foreach string n in check reached(mod, name) {
+        group.push(...(check defn(mod, n)).equations);
     }
     return "(" + defnVar(name) + " where " + " and ".'join(...from var [v, t] in group select v + " = " + t) + ")";
+}
+
+// The names of the type definitions that the definition of name refers to, directly or indirectly, and name.
+function reached(Module mod, string name) returns string[]|Unsupported {
+    string[] names = [name];
+    int i = 0;
+    while i < names.length() {
+        foreach string ref in (check defn(mod, names[i])).refs {
+            if names.indexOf(ref) == () {
+                names.push(ref);
+            }
+        }
+        i += 1;
+    }
+    return names;
 }
 
 function defn(Module mod, string name) returns Defn|Unsupported {

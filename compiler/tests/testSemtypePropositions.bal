@@ -14,3 +14,8 @@ function testNonEmptyTypes() {
 function testReturnTypes() {
     testSemtypePropositions(generator = generateReturnTypePropositions);
 }
+
+@test:Config { groups: ["longRunning", "private"] }
+function testSsttPairs() returns error? {
+    check writeSsttPairs(3, 1000);
+}

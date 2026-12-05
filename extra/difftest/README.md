@@ -122,7 +122,7 @@ Each case gets the first of these verdicts that holds:
 
 Cases that are not `ok` are put in *groups* by signature: the verdict and the messages it is about, without locations and numbers. A group keeps its id, `G1`, `G2`, ..., throughout a session.
 
-A group is matched against the known bugs in `known/known.json` (and in `known` under `GUIDED_DIR`). An entry has the issue, a regular expression for the signature, regular expressions for the constructs that the source of a case must contain, and a generator that shows the bug. A group is `known #N` if its signature matches and all its cases have the constructs; if only the signature matches it is `known? #N`, which is a hint and nothing more.
+A group is matched against the known bugs listed in `known/known.json` (and in `known` under `GUIDED_DIR`), if there is such a file. It is a JSON list; an entry has the issue (`ref`), a regular expression for the signature (`signature`), regular expressions for the constructs that the source of a case must contain (`constructs`), and a generator in the same directory that shows the bug (`repro`) with the transforms to apply to it (`transforms`). A group is `known #N` if its signature matches and all its cases have the constructs; if only the signature matches it is `known? #N`, which is a hint and nothing more. The list is for bugs that are open: an entry for a fixed bug would hide its return, so remove the entry with the fix, and keep the generator that found the bug, which then shows a regression as a new group.
 
 ### Commands
 

@@ -1,7 +1,7 @@
 // A grammar is turned into BNF for recognition and generation.
 // Each nonterminal is either lexical, matched against the characters of a token,
 // or syntactic, matched against tokens; a reference from a syntactic production to a
-// lexical nonterminal is a TokenClass.
+// lexical nonterminal is a TokenClass. Only lower-case syntactic productions have alternatives.
 
 type Bnf record {|
     map<Symbol[][]> rules = {};
@@ -46,7 +46,7 @@ type TokenClass readonly & record {|
 function bnf(map<Rhs> defs) returns Bnf|error {
     Bnf b = { lexical: lexicalNames(defs), reserved: reservedKeywords(defs) };
     foreach var [name, rhs] in defs.entries() {
-        check addRules(b, defs, name, rhs, b.lexical.hasKey(name) ? () : name);
+        check addRules(b, defs, name, rhs, b.lexical.hasKey(name) || isUpperCase(name) ? () : name);
     }
     b.nullable = nullableNames(b.rules);
     return b;
@@ -158,7 +158,8 @@ function charRanges(map<Rhs> defs, Rhs rhs) returns Range[]|error {
     return error("operand of ^ must be a character set");
 }
 
-// Upper-case nonterminals are lexical, as are lower-case ones defined only by lexical ones and characters.
+// Upper-case nonterminals are lexical, as are lower-case ones defined only by lexical ones and characters,
+// except those that refer to a syntactic nonterminal: `BacktickString` has `interpolation`.
 function lexicalNames(map<Rhs> defs) returns map<true> {
     map<true> names = {};
     foreach var [name, rhs] in defs.entries() {
@@ -169,6 +170,16 @@ function lexicalNames(map<Rhs> defs) returns map<true> {
         }
         if lexical {
             names[name] = true;
+        }
+    }
+    boolean changed = true;
+    while changed {
+        changed = false;
+        foreach string name in names.keys() {
+            if subterms(defs.get(name)).some(t => t is Ref && defs.hasKey(t.name) && !names.hasKey(t.name)) {
+                _ = names.remove(name);
+                changed = true;
+            }
         }
     }
     return names;

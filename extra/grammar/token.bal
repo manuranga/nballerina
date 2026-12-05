@@ -1,14 +1,22 @@
-// Splits Ballerina source into tokens: words, numbers, string literals, backtick strings,
-// documentation strings and single punctuation characters. Multi-character terminals such as `>>=` are matched
+// Splits Ballerina source into tokens: words, numbers, string literals, documentation strings
+// and single punctuation characters. Multi-character terminals such as `>>=` are matched
 // against joined punctuation tokens, so that `map<map<int>>` needs no special case.
+// A backtick string is split as BacktickString is defined: see templateTokens.
 function sourceTokens(string src) returns Token[] {
-    int[] cps = src.toCodePointInts();
     Token[] tokens = [];
+    _ = addTokens(src.toCodePointInts(), 0, 1, tokens, false);
+    return tokens;
+}
+
+// Adds the tokens of cps from begin; in an interpolation, stops before the `}` that ends it.
+// Returns the index and the line where it stopped.
+function addTokens(int[] cps, int begin, int beginLine, Token[] tokens, boolean interpolation) returns [int, int] {
     boolean joined = false;
     // Only white space since the start of the line
-    boolean lineStart = true;
-    int line = 1;
-    int i = 0;
+    boolean lineStart = !interpolation;
+    int line = beginLine;
+    int depth = 0;
+    int i = begin;
     while i < cps.length() {
         int c = cps[i];
         int j;
@@ -25,6 +33,12 @@ function sourceTokens(string src) returns Token[] {
             i = scanWhile(cps, i, x => x != 0xA);
             continue;
         }
+        else if c == 0x60 {
+            [i, line] = addTemplateTokens(cps, i, line, tokens, joined);
+            joined = true;
+            lineStart = false;
+            continue;
+        }
         else if c == 0x23 && lineStart {
             j = documentationEnd(cps, i);
         }
@@ -34,10 +48,14 @@ function sourceTokens(string src) returns Token[] {
         else if isWordStart(c) {
             j = wordEnd(cps, i + 1);
         }
-        else if c == 0x22 || c == 0x60 {
+        else if c == 0x22 {
             j = quotedEnd(cps, i);
         }
         else {
+            if interpolation && c == 0x7D && depth == 0 {
+                return [i, line];
+            }
+            depth += c == 0x7B ? 1 : c == 0x7D ? -1 : 0;
             j = i + 1;
             punct = true;
         }
@@ -47,7 +65,45 @@ function sourceTokens(string src) returns Token[] {
         lineStart = false;
         i = j;
     }
-    return tokens;
+    return [i, line];
+}
+
+// Adds the tokens of the backtick string at begin, as BacktickString is defined: `"`"`, then for each
+// character outside interpolations a token, except that a run of `$` before a character other than
+// `{`, `` ` `` or `$` is one token with it, and before `{` is a token for each `$` but the last then
+// `"${"`, the tokens of the expression, and `"}"`. Returns the index after it and the line there.
+function addTemplateTokens(int[] cps, int begin, int beginLine, Token[] tokens, boolean joined) returns [int, int] {
+    int line = beginLine;
+    tokens.push({ text: "`", joined, punct: true, line, offset: begin });
+    int i = begin + 1;
+    while i < cps.length() && cps[i] != 0x60 {
+        int end = cps[i] == 0x24 ? scanWhile(cps, i, x => x == 0x24) : i;
+        int next = at(cps, end);
+        if cps[i] == 0x24 && (next == 0x7B || next == 0x60 || next == -1) {
+            foreach int k in i ..< (next == 0x7B ? end - 1 : end) {
+                tokens.push({ text: "$", joined: true, punct: false, line, offset: k });
+            }
+            if next != 0x7B {
+                i = end;
+                continue;
+            }
+            tokens.push({ text: "${", joined: true, punct: true, line, offset: end - 1 });
+            [i, line] = addTokens(cps, end + 1, line, tokens, true);
+            if i < cps.length() {
+                tokens.push({ text: "}", joined: false, punct: true, line, offset: i });
+                i += 1;
+            }
+            continue;
+        }
+        tokens.push({ text: substring(cps, i, end + 1), joined: true, punct: false, line, offset: i, inTemplate: true });
+        line += cps[end] == 0xA ? 1 : 0;
+        i = end + 1;
+    }
+    if i < cps.length() {
+        tokens.push({ text: "`", joined: true, punct: true, line, offset: i });
+        i += 1;
+    }
+    return [i, line];
 }
 
 // The end of the documentation lines starting at begin, after the newline of the last; a line is

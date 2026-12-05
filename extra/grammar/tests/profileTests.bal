@@ -1,3 +1,4 @@
+import ballerina/io;
 import ballerina/test;
 
 @test:Config {}
@@ -27,4 +28,16 @@ n := e "?:" e`)));
 function testRhsText() returns error? {
     string text = string `"a"NR [b | c] (d e)* ^"f" | 'g"' | "a" .. "z"`;
     test:assertEquals(rhsText((check parseGrammar("x := " + text))[0].rhs), string `"a"NR [b | c] (d e)* ^"f" | 'g"' | 0x61 .. 0x7A`);
+}
+
+@test:Config {}
+function testProfileInterpolation() returns error? {
+    Bnf b = check bnf(definitions(check parseGrammar(check io:fileReadString("spec-2024R1.txt"))));
+    Node? tree = parse(b, MODULE_PART, sourceTokens("function f(int x) returns string {\n    return string `n = ${x > 0 ? x : -x}`;\n}"));
+    if tree == () {
+        test:assertFail("no parse");
+    }
+    string[] ids = profile(b, tree);
+    test:assertTrue(ids.indexOf("string-template-expr/1") != () && ids.indexOf("interpolation/1") != () && ids.indexOf("ternary-conditional-expr/1") != ());
+    test:assertFalse(ids.some(id => id.startsWith("Backtick")));
 }

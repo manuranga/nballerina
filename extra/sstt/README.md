@@ -11,9 +11,10 @@ SSTT's web build is vendored in `extra/third-party/sstt` by the third-party sync
 In this directory:
 
 * `make test` checks the `@type` tests of `compiler/testSuite/semtype` and of `fixtures`; it fails if SSTT disagrees with a test or rejects a translation.
+* `make pairs` checks the random pairs of types that the compiler's long-running test `testSsttPairs` writes to `build/sstt-pairs`, one file per pair, named by the seed of its run; each has a `@type` test giving the relation that nBallerina finds between the two types. The long-running workflow runs both.
 * `make calibrate TYPE_REL=dir` also checks the `@type` tests of jBallerina's `type-rel` directory.
 
-The tool reports each test that SSTT disagrees with, rejects, or that is not translated, then the count of each outcome. `-CqueryFile=file` keeps the queries sent to SSTT in `file`.
+The tool reports each test that SSTT disagrees with, with the definitions it needs, or that SSTT rejects or that is not translated; then the count of each outcome. `-CqueryFile=file` keeps the queries sent to SSTT in `file`.
 
 ## Encoding
 

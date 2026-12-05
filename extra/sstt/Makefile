@@ -7,7 +7,7 @@ SSTT=$(JAVA) -jar $(abspath $(SSTT_JAR)) $(abspath run.js)
 COMPILER_PACK=../../build/pack/bala/wso2-nballerina-any-0.1.0.bala
 COMPILER_SRC=$(wildcard ../../compiler/*.bal) $(wildcard ../../compiler/modules/*/*.bal)
 SUITE=../../compiler/testSuite
-TARGETS=all clean test calibrate
+TARGETS=all clean test calibrate pairs
 
 all: $(SSTT_JAR)
 
@@ -23,6 +23,10 @@ test: $(SSTT_JAR)
 calibrate: $(SSTT_JAR)
 	-cd $(SUITE) && $(SSTT) semtype/*-t*.bal
 	-cd $(TYPE_REL)/.. && $(SSTT) $(notdir $(TYPE_REL))/*.bal
+
+# Checks the pairs of types written by the compiler's long-running test testSsttPairs
+pairs: $(SSTT_JAR)
+	$(SSTT) ../../build/sstt-pairs/*.bal
 
 $(SSTT_JAR): $(wildcard *.bal) $(COMPILER_PACK)
 	$(BAL) build --target-dir $(BUILD_DIR) $(BAL_BUILD_FLAGS)

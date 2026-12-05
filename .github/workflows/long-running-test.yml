@@ -10,6 +10,8 @@ on:
       - .github/long-running-test.sh
       - compiler/tests/propositionGenerator.bal
       - compiler/tests/testSemtypePropositions.bal
+      - compiler/tests/ssttPairs.bal
+      - extra/sstt/**
       - compiler/modules/types.regex/tests/regextest.bal
   workflow_dispatch:
 
@@ -22,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [testSubtyping, testNonEmptyTypes, testReturnTypes, testRandomRegexGeneration]
+        test: [testSubtyping, testNonEmptyTypes, testReturnTypes, testRandomRegexGeneration, testSsttPairs]
     steps:
       - uses: actions/checkout@v7
       - name: Cache jBallerina
@@ -46,3 +48,11 @@ jobs:
           # XXX resolving a chain of type definitions recurses once per link, so long generated chains overflow the default 1 MB stack (#68)
           JAVA_TOOL_OPTIONS: -Xss8m
         run: ./.github/long-running-test.sh ${{ matrix.test }} 30m
+      # SSTT's web build needs Wasm GC
+      - uses: actions/setup-node@v7
+        if: matrix.test == 'testSsttPairs'
+        with:
+          node-version: 22
+      - name: Check pairs against SSTT
+        if: matrix.test == 'testSsttPairs'
+        run: make -C extra/sstt pairs

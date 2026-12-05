@@ -19,6 +19,12 @@ if test $kind == p; then
     status=$?
     expected=134 # SIGABRT
     grep -v ballerina/lang $out | head -n 2 | sed -e 's/.*bal:/'"$balFile"':/' | diff -u "$2" -
+elif test $kind == r; then
+    "./$1" >"$out" 2>"$out.err"
+    status=$?
+    expected=1
+    cat "$out.err" >>"$out"
+    diff -u "$2" "$out"
 else
     "./$1" >"$out"
     status=$?

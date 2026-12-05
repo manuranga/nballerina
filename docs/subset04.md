@@ -258,3 +258,4 @@ Other additions:
 * [#150](https://github.com/ballerina-platform/ballerina-spec/issues/150#issuecomment-876052364) - operands are evaluated left to right
 * [#814](https://github.com/ballerina-platform/ballerina-spec/issues/814) - improved typing rules for `==` and `!=`
 * [#887](https://github.com/ballerina-platform/ballerina-spec/issues/887) - improved treatment of unreachability
+* an `if` or `while` condition that always panics is a compile-time error: one built from literals whose evaluation fails, extending [#1168](https://github.com/ballerina-platform/ballerina-spec/issues/1168#issuecomment-1251000500) beyond const-expr

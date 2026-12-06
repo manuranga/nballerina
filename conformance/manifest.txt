@@ -35,7 +35,7 @@ lang/expressions/additive-expr/decimal_addition.balt 13580191 in
 lang/expressions/additive-expr/decimal_addition.balt 79884dda in
 lang/expressions/additive-expr/decimal_addition.balt a20aa025 in
 lang/expressions/additive-expr/decimal_addition.balt 706b8b0a in
-lang/expressions/additive-expr/decimal_addition.balt 5fb89ee0 in
+lang/expressions/additive-expr/decimal_addition.balt 5fb89ee0 out semantic: returning an error from main
 lang/expressions/additive-expr/decimal_addition.balt 756c579d out syntax: unexpected let
 lang/expressions/additive-expr/decimal_addition.balt dd3fba8a out syntax: unexpected 5
 lang/expressions/additive-expr/decimal_addition.balt 2fe87786 out syntax: unexpected var
@@ -69,7 +69,7 @@ lang/expressions/additive-expr/decimal_subtraction.balt e757e5b9 in
 lang/expressions/additive-expr/decimal_subtraction.balt 9b257fb8 in
 lang/expressions/additive-expr/decimal_subtraction.balt a20aa025 in
 lang/expressions/additive-expr/decimal_subtraction.balt dc8405aa in
-lang/expressions/additive-expr/decimal_subtraction.balt 40a4e647 in
+lang/expressions/additive-expr/decimal_subtraction.balt 40a4e647 out semantic: returning an error from main
 lang/expressions/additive-expr/decimal_subtraction.balt eb0de7a0 out syntax: unexpected let
 lang/expressions/additive-expr/decimal_subtraction.balt 56b99296 out syntax: unexpected 5
 lang/expressions/additive-expr/decimal_subtraction.balt c1f8225c out syntax: unexpected var
@@ -105,7 +105,7 @@ lang/expressions/additive-expr/float_addition.balt a1334db8 in
 lang/expressions/additive-expr/float_addition.balt 897966db in
 lang/expressions/additive-expr/float_addition.balt e8572a52 in
 lang/expressions/additive-expr/float_addition.balt ee8e97cf in
-lang/expressions/additive-expr/float_addition.balt d7d8c004 in
+lang/expressions/additive-expr/float_addition.balt d7d8c004 out semantic: returning an error from main
 lang/expressions/additive-expr/float_addition.balt 2a517185 out syntax: unexpected let
 lang/expressions/additive-expr/float_addition.balt 34a514c3 out syntax: unexpected 5
 lang/expressions/additive-expr/float_addition.balt 04e2838f out syntax: unexpected float
@@ -142,7 +142,7 @@ lang/expressions/additive-expr/float_subtraction.balt c093090e in
 lang/expressions/additive-expr/float_subtraction.balt 943fb0cb in
 lang/expressions/additive-expr/float_subtraction.balt e8572a52 in
 lang/expressions/additive-expr/float_subtraction.balt 025d7153 in
-lang/expressions/additive-expr/float_subtraction.balt bc7481df in
+lang/expressions/additive-expr/float_subtraction.balt bc7481df out semantic: returning an error from main
 lang/expressions/additive-expr/float_subtraction.balt 9a222b1d out syntax: unexpected let
 lang/expressions/additive-expr/float_subtraction.balt a5b4e8cb out syntax: unexpected 5
 lang/expressions/additive-expr/float_subtraction.balt 70a3714d out syntax: unexpected float
@@ -271,7 +271,7 @@ lang/expressions/additive-expr/integer_addition.balt 51f2b0b8 in
 lang/expressions/additive-expr/integer_addition.balt d9a92c32 in
 lang/expressions/additive-expr/integer_addition.balt ce9bdbe4 in
 lang/expressions/additive-expr/integer_addition.balt 14b210be in
-lang/expressions/additive-expr/integer_addition.balt 35a8b06e in
+lang/expressions/additive-expr/integer_addition.balt 35a8b06e out semantic: returning an error from main
 lang/expressions/additive-expr/integer_addition.balt c64c94e1 out syntax: unexpected let
 lang/expressions/additive-expr/integer_addition.balt 24ef5bf7 in
 lang/expressions/additive-expr/integer_addition.balt a53ca1a4 out syntax: unexpected 5
@@ -401,7 +401,7 @@ lang/expressions/additive-expr/integer_subtraction.balt fc5d19f4 in
 lang/expressions/additive-expr/integer_subtraction.balt d9a92c32 in
 lang/expressions/additive-expr/integer_subtraction.balt ed44a28f in
 lang/expressions/additive-expr/integer_subtraction.balt 270611d7 in
-lang/expressions/additive-expr/integer_subtraction.balt dff12ea8 in
+lang/expressions/additive-expr/integer_subtraction.balt dff12ea8 out semantic: returning an error from main
 lang/expressions/additive-expr/integer_subtraction.balt f7aa47b5 out syntax: unexpected let
 lang/expressions/additive-expr/integer_subtraction.balt 78316f4c in
 lang/expressions/additive-expr/integer_subtraction.balt eb178698 out syntax: unexpected 5
@@ -437,7 +437,7 @@ lang/expressions/additive-expr/string_addition.balt fc6f78c9 out syntax: unexpec
 lang/expressions/additive-expr/string_addition.balt 6130e3b2 in
 lang/expressions/additive-expr/string_addition.balt 250dfcb1 in
 lang/expressions/additive-expr/string_addition.balt 6876eb85 out syntax: unexpected ?
-lang/expressions/additive-expr/string_addition.balt dcbe1c86 in
+lang/expressions/additive-expr/string_addition.balt dcbe1c86 out semantic: returning an error from main
 lang/expressions/additive-expr/string_addition.balt ddfa5371 out syntax: unexpected string
 lang/expressions/additive-expr/string_xml_addition.balt eb6ae869 out syntax: unexpected xml
 lang/expressions/additive-expr/string_xml_addition.balt 27ace908 out syntax: unexpected xml
@@ -553,7 +553,7 @@ lang/expressions/binary-bitwise-expression/binary_bitwise_and_expr.balt 57c12d93
 lang/expressions/binary-bitwise-expression/binary_bitwise_and_expr.balt 78d9ffdf in
 lang/expressions/binary-bitwise-expression/binary_bitwise_and_expr.balt d005f41f in
 lang/expressions/binary-bitwise-expression/binary_bitwise_and_expr.balt 7576fa0d in
-lang/expressions/binary-bitwise-expression/binary_bitwise_and_expr.balt 6c23f5c5 in
+lang/expressions/binary-bitwise-expression/binary_bitwise_and_expr.balt 6c23f5c5 out semantic: returning an error from main
 lang/expressions/binary-bitwise-expression/binary_bitwise_or_expr.balt f12b75f5 in
 lang/expressions/binary-bitwise-expression/binary_bitwise_or_expr.balt 9070e617 in
 lang/expressions/binary-bitwise-expression/binary_bitwise_or_expr.balt 0d768418 in
@@ -598,7 +598,7 @@ lang/expressions/binary-bitwise-expression/binary_bitwise_or_expr.balt 3bc558af 
 lang/expressions/binary-bitwise-expression/binary_bitwise_or_expr.balt fd23b1db in
 lang/expressions/binary-bitwise-expression/binary_bitwise_or_expr.balt 12a68e99 in
 lang/expressions/binary-bitwise-expression/binary_bitwise_or_expr.balt a9773323 in
-lang/expressions/binary-bitwise-expression/binary_bitwise_or_expr.balt fbd41b83 in
+lang/expressions/binary-bitwise-expression/binary_bitwise_or_expr.balt fbd41b83 out semantic: returning an error from main
 lang/expressions/binary-bitwise-expression/binary_bitwise_xor_expr.balt 228fe045 in
 lang/expressions/binary-bitwise-expression/binary_bitwise_xor_expr.balt 5d82be01 in
 lang/expressions/binary-bitwise-expression/binary_bitwise_xor_expr.balt 909ebd40 in
@@ -643,7 +643,7 @@ lang/expressions/binary-bitwise-expression/binary_bitwise_xor_expr.balt f0f25f8d
 lang/expressions/binary-bitwise-expression/binary_bitwise_xor_expr.balt ed8c56f7 in
 lang/expressions/binary-bitwise-expression/binary_bitwise_xor_expr.balt fd8bf36b in
 lang/expressions/binary-bitwise-expression/binary_bitwise_xor_expr.balt d81e9bc8 in
-lang/expressions/binary-bitwise-expression/binary_bitwise_xor_expr.balt 0147fb07 in
+lang/expressions/binary-bitwise-expression/binary_bitwise_xor_expr.balt 0147fb07 out semantic: returning an error from main
 lang/expressions/error_constructor.balt da446853 in
 lang/expressions/error_constructor.balt 4af62549 out syntax: unexpected <
 lang/expressions/error_constructor.balt 3aabc233 out syntax: unexpected <
@@ -721,7 +721,7 @@ lang/expressions/is-expr/is_expr.balt 9cf035fb out syntax: unexpected is
 lang/expressions/is-expr/is_expr.balt 45484f3c in
 lang/expressions/is-expr/is_expr.balt 00c4693b in
 lang/expressions/is-expr/is_expr.balt 5defa45d out syntax: unexpected 1
-lang/expressions/is-expr/is_expr.balt ae362159 in
+lang/expressions/is-expr/is_expr.balt ae362159 out semantic: returning an error from main
 lang/expressions/is-expr/is_expr.balt b0cdb68f out syntax: unexpected trap
 lang/expressions/is-expr/is_expr.balt 29bb2d9b out syntax: unexpected from
 lang/expressions/is-expr/is_expr.balt 09fed8f1 out syntax: unexpected xml
@@ -811,7 +811,7 @@ lang/expressions/is-expr/negation_is_expr.balt 9234b1a6 out syntax: unexpected !
 lang/expressions/is-expr/negation_is_expr.balt 07494178 in
 lang/expressions/is-expr/negation_is_expr.balt 3ed55167 in
 lang/expressions/is-expr/negation_is_expr.balt 6acfcc88 out syntax: unexpected 1
-lang/expressions/is-expr/negation_is_expr.balt 3f196d81 in
+lang/expressions/is-expr/negation_is_expr.balt 3f196d81 out semantic: returning an error from main
 lang/expressions/is-expr/negation_is_expr.balt 1fd09877 out syntax: unexpected trap
 lang/expressions/is-expr/negation_is_expr.balt b0a9785f out syntax: unexpected from
 lang/expressions/is-expr/negation_is_expr.balt 1a7f42e1 out syntax: unexpected xml
@@ -983,7 +983,7 @@ lang/expressions/list_constructor.balt e8c68a73 in
 lang/expressions/list_constructor.balt 15d32190 in
 lang/expressions/list_constructor.balt fe00716c in
 lang/expressions/list_constructor.balt 080f9ab7 out syntax: unexpected ?
-lang/expressions/list_constructor.balt af2ee835 in
+lang/expressions/list_constructor.balt af2ee835 out semantic: returning an error from main
 lang/expressions/list_constructor.balt 3edec688 out syntax: unexpected trap
 lang/expressions/list_constructor.balt 6c0bfb63 out syntax: unexpected from
 lang/expressions/list_constructor.balt fd6f4bb7 out syntax: unexpected from
@@ -1370,7 +1370,7 @@ lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt 1
 lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt d9436570 out syntax: unexpected let
 lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt e712529f in
 lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt 187aeefb out syntax: unexpected ?
-lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt c94e74d5 in
+lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt c94e74d5 out semantic: returning an error from main
 lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt 2c87c772 out syntax: unexpected from
 lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt 3626fdb0 in
 lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt 9d2edd57 in
@@ -1385,7 +1385,7 @@ lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt 1
 lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt fd3ae32d in
 lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt 868ad21e in
 lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt b69a3c48 in
-lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt 6579059b in
+lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt 6579059b out semantic: returning an error from main
 lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt 97ae424a out syntax: unexpected pos
 lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt 8a779881 out syntax: unexpected int
 lang/expressions/member-access-expr/fixed_length_array_member_access_expr.balt dc1f656f in
@@ -1414,7 +1414,7 @@ lang/expressions/member-access-expr/map_member_access_expr.balt 4fc09270 out syn
 lang/expressions/member-access-expr/map_member_access_expr.balt a01dcc1c out syntax: unexpected let
 lang/expressions/member-access-expr/map_member_access_expr.balt 9445b824 in
 lang/expressions/member-access-expr/map_member_access_expr.balt af64119a out syntax: unexpected ?
-lang/expressions/member-access-expr/map_member_access_expr.balt 64e81542 in
+lang/expressions/member-access-expr/map_member_access_expr.balt 64e81542 out semantic: returning an error from main
 lang/expressions/member-access-expr/map_member_access_expr.balt d4f55591 in
 lang/expressions/member-access-expr/map_member_access_expr.balt 201f2a91 in
 lang/expressions/member-access-expr/map_member_access_expr.balt a3e7cb95 in
@@ -1422,7 +1422,7 @@ lang/expressions/member-access-expr/map_member_access_expr.balt 1db8bb85 out syn
 lang/expressions/member-access-expr/map_member_access_expr.balt 3a51d6fb out syntax: unexpected let
 lang/expressions/member-access-expr/map_member_access_expr.balt fc95d700 in
 lang/expressions/member-access-expr/map_member_access_expr.balt 1720fa87 in
-lang/expressions/member-access-expr/map_member_access_expr.balt 34e2317b in
+lang/expressions/member-access-expr/map_member_access_expr.balt 34e2317b out semantic: returning an error from main
 lang/expressions/member-access-expr/map_member_access_expr.balt d51f9e37 out syntax: unexpected "name"
 lang/expressions/member-access-expr/map_member_access_expr.balt b787302f out syntax: unexpected map
 lang/expressions/member-access-expr/map_member_access_expr.balt eebfc2ff in
@@ -1454,7 +1454,7 @@ lang/expressions/member-access-expr/non_fixed_length_array_member_access_expr.ba
 lang/expressions/member-access-expr/non_fixed_length_array_member_access_expr.balt b8526d06 out syntax: unexpected let
 lang/expressions/member-access-expr/non_fixed_length_array_member_access_expr.balt c790d433 in
 lang/expressions/member-access-expr/non_fixed_length_array_member_access_expr.balt 6cbb31b5 out syntax: unexpected ?
-lang/expressions/member-access-expr/non_fixed_length_array_member_access_expr.balt 60a32c74 in
+lang/expressions/member-access-expr/non_fixed_length_array_member_access_expr.balt 60a32c74 out semantic: returning an error from main
 lang/expressions/member-access-expr/non_fixed_length_array_member_access_expr.balt d9ccd24f out syntax: unexpected from
 lang/expressions/member-access-expr/non_fixed_length_array_member_access_expr.balt 83e55bb7 in
 lang/expressions/member-access-expr/non_fixed_length_array_member_access_expr.balt a029ec48 in
@@ -1469,7 +1469,7 @@ lang/expressions/member-access-expr/non_fixed_length_array_member_access_expr.ba
 lang/expressions/member-access-expr/non_fixed_length_array_member_access_expr.balt a6e68004 in
 lang/expressions/member-access-expr/non_fixed_length_array_member_access_expr.balt 38c8e7e1 in
 lang/expressions/member-access-expr/non_fixed_length_array_member_access_expr.balt d44a88cf in
-lang/expressions/member-access-expr/non_fixed_length_array_member_access_expr.balt e68f2d88 in
+lang/expressions/member-access-expr/non_fixed_length_array_member_access_expr.balt e68f2d88 out semantic: returning an error from main
 lang/expressions/member-access-expr/non_fixed_length_array_member_access_expr.balt 152e97b5 out syntax: unexpected pos
 lang/expressions/member-access-expr/non_fixed_length_array_member_access_expr.balt 6345e53c out syntax: unexpected int
 lang/expressions/member-access-expr/non_fixed_length_array_member_access_expr.balt d5a61f22 in
@@ -1500,7 +1500,7 @@ lang/expressions/member-access-expr/record_member_aceess_expr.balt 82de7f61 out 
 lang/expressions/member-access-expr/record_member_aceess_expr.balt 59a3d9d0 out syntax: unexpected let
 lang/expressions/member-access-expr/record_member_aceess_expr.balt 5f272751 in
 lang/expressions/member-access-expr/record_member_aceess_expr.balt cc9f14ca out syntax: unexpected ?
-lang/expressions/member-access-expr/record_member_aceess_expr.balt 6afcdb92 in
+lang/expressions/member-access-expr/record_member_aceess_expr.balt 6afcdb92 out semantic: returning an error from main
 lang/expressions/member-access-expr/record_member_aceess_expr.balt 2f16ccb7 in
 lang/expressions/member-access-expr/record_member_aceess_expr.balt 14f6db73 in
 lang/expressions/member-access-expr/record_member_aceess_expr.balt 099b5023 in
@@ -1508,7 +1508,7 @@ lang/expressions/member-access-expr/record_member_aceess_expr.balt 602b3ab6 out 
 lang/expressions/member-access-expr/record_member_aceess_expr.balt be35635f out syntax: unexpected let
 lang/expressions/member-access-expr/record_member_aceess_expr.balt be247b08 in
 lang/expressions/member-access-expr/record_member_aceess_expr.balt 7b3dd3d1 in
-lang/expressions/member-access-expr/record_member_aceess_expr.balt e223e567 in
+lang/expressions/member-access-expr/record_member_aceess_expr.balt e223e567 out semantic: returning an error from main
 lang/expressions/member-access-expr/record_member_aceess_expr.balt 73f00439 out syntax: unexpected "name"
 lang/expressions/member-access-expr/record_member_aceess_expr.balt 7803fa37 out syntax: unexpected Person
 lang/expressions/member-access-expr/record_member_aceess_expr.balt 36572d20 out syntax: unexpected var
@@ -1643,7 +1643,7 @@ lang/expressions/member-access-expr/tuple_member_access_expr.balt 028e847c out s
 lang/expressions/member-access-expr/tuple_member_access_expr.balt 475b5820 out syntax: unexpected let
 lang/expressions/member-access-expr/tuple_member_access_expr.balt f08d1452 in
 lang/expressions/member-access-expr/tuple_member_access_expr.balt e3d720ca out syntax: unexpected ?
-lang/expressions/member-access-expr/tuple_member_access_expr.balt 1f8b5227 in
+lang/expressions/member-access-expr/tuple_member_access_expr.balt 1f8b5227 out semantic: returning an error from main
 lang/expressions/member-access-expr/tuple_member_access_expr.balt 1420ab29 in
 lang/expressions/member-access-expr/tuple_member_access_expr.balt 4b9aa689 in
 lang/expressions/member-access-expr/tuple_member_access_expr.balt 72c8589c in
@@ -1655,7 +1655,7 @@ lang/expressions/member-access-expr/tuple_member_access_expr.balt 330cc598 in
 lang/expressions/member-access-expr/tuple_member_access_expr.balt 6ad30460 in
 lang/expressions/member-access-expr/tuple_member_access_expr.balt 5fffd47e in
 lang/expressions/member-access-expr/tuple_member_access_expr.balt 8b02791f in
-lang/expressions/member-access-expr/tuple_member_access_expr.balt cca5a1be in
+lang/expressions/member-access-expr/tuple_member_access_expr.balt cca5a1be out semantic: returning an error from main
 lang/expressions/member-access-expr/tuple_member_access_expr.balt 252b8b64 out syntax: unexpected ?
 lang/expressions/member-access-expr/tuple_member_access_expr.balt 96ceeb6d out syntax: unexpected [
 lang/expressions/member-access-expr/tuple_member_access_expr.balt a88a0361 out syntax: unexpected var
@@ -1910,8 +1910,8 @@ lang/expressions/multiplicative-expr/division.balt 9d3b4727 in
 lang/expressions/multiplicative-expr/division.balt f4dd6cd3 in
 lang/expressions/multiplicative-expr/division.balt 223276b8 in
 lang/expressions/multiplicative-expr/division.balt 34eda29c out syntax: unexpected 2
-lang/expressions/multiplicative-expr/division.balt 10ac5cdd in
-lang/expressions/multiplicative-expr/division.balt 18f07896 in
+lang/expressions/multiplicative-expr/division.balt 10ac5cdd out semantic: returning an error from main
+lang/expressions/multiplicative-expr/division.balt 18f07896 out semantic: returning an error from main
 lang/expressions/multiplicative-expr/division.balt 8f15f737 out syntax: unexpected toBalString
 lang/expressions/multiplicative-expr/division.balt d5a68212 out syntax: unexpected toBalString
 lang/expressions/multiplicative-expr/division.balt bded2b84 out semantic: langlib constant int:MAX_VALUE
@@ -2026,8 +2026,8 @@ lang/expressions/multiplicative-expr/multiplication.balt edcd4984 in
 lang/expressions/multiplicative-expr/multiplication.balt 1d29c201 in
 lang/expressions/multiplicative-expr/multiplication.balt 52398c7d in
 lang/expressions/multiplicative-expr/multiplication.balt e49992e1 out syntax: unexpected 2
-lang/expressions/multiplicative-expr/multiplication.balt 74620532 in
-lang/expressions/multiplicative-expr/multiplication.balt bf768997 in
+lang/expressions/multiplicative-expr/multiplication.balt 74620532 out semantic: returning an error from main
+lang/expressions/multiplicative-expr/multiplication.balt bf768997 out semantic: returning an error from main
 lang/expressions/multiplicative-expr/multiplication.balt 84292aab out syntax: unexpected toBalString
 lang/expressions/multiplicative-expr/multiplication.balt e151f438 out syntax: unexpected toBalString
 lang/expressions/multiplicative-expr/multiplication.balt e06cb8fa out semantic: langlib constant int:MAX_VALUE
@@ -2225,8 +2225,8 @@ lang/expressions/multiplicative-expr/remainder.balt 738b774a in
 lang/expressions/multiplicative-expr/remainder.balt 4a81f5f4 in
 lang/expressions/multiplicative-expr/remainder.balt 9689e6a4 in
 lang/expressions/multiplicative-expr/remainder.balt c2c5652b out syntax: unexpected 2
-lang/expressions/multiplicative-expr/remainder.balt 52555840 in
-lang/expressions/multiplicative-expr/remainder.balt c15d16d8 in
+lang/expressions/multiplicative-expr/remainder.balt 52555840 out semantic: returning an error from main
+lang/expressions/multiplicative-expr/remainder.balt c15d16d8 out semantic: returning an error from main
 lang/expressions/multiplicative-expr/remainder.balt 71675a2f out syntax: unexpected toBalString
 lang/expressions/multiplicative-expr/remainder.balt f3473fd2 out syntax: unexpected toBalString
 lang/expressions/multiplicative-expr/remainder.balt 4630a0e7 out semantic: langlib constant int:MAX_VALUE
@@ -2422,7 +2422,7 @@ lang/expressions/range-expr/range_expr_exclusive.balt 74ef6e55 out syntax: unexp
 lang/expressions/range-expr/range_expr_exclusive.balt 674fb451 in
 lang/expressions/range-expr/range_expr_exclusive.balt 53c00afa in
 lang/expressions/range-expr/range_expr_exclusive.balt 5425484e in
-lang/expressions/range-expr/range_expr_exclusive.balt 4f63b5f7 in
+lang/expressions/range-expr/range_expr_exclusive.balt 4f63b5f7 out semantic: returning an error from main
 lang/expressions/range-expr/range_expr_exclusive.balt 45a48cba out syntax: unexpected let
 lang/expressions/range-expr/range_expr_exclusive.balt 701df384 out syntax: unexpected <
 lang/expressions/range-expr/range_expr_exclusive.balt dac2eef8 out syntax: unexpected 5
@@ -3364,7 +3364,7 @@ lang/expressions/shift-expression/left_shift.balt 80ef05dc in
 lang/expressions/shift-expression/left_shift.balt 4469c2d8 in
 lang/expressions/shift-expression/left_shift.balt 9e8e35d0 in
 lang/expressions/shift-expression/left_shift.balt cf48c9fe out syntax: unexpected 2
-lang/expressions/shift-expression/left_shift.balt bd5da19d in
+lang/expressions/shift-expression/left_shift.balt bd5da19d out semantic: returning an error from main
 lang/expressions/shift-expression/left_shift.balt bd954d6c in
 lang/expressions/shift-expression/left_shift.balt 71545715 out syntax: unexpected readonly
 lang/expressions/shift-expression/right_shift.balt 93f90ec4 in
@@ -3562,7 +3562,7 @@ lang/expressions/shift-expression/right_shift.balt 5836bff5 in
 lang/expressions/shift-expression/right_shift.balt dc416f07 in
 lang/expressions/shift-expression/right_shift.balt 5a1e749a in
 lang/expressions/shift-expression/right_shift.balt 50d20174 out syntax: unexpected 200
-lang/expressions/shift-expression/right_shift.balt 2e60fff9 in
+lang/expressions/shift-expression/right_shift.balt 2e60fff9 out semantic: returning an error from main
 lang/expressions/shift-expression/right_shift.balt 78d9ff4c in
 lang/expressions/shift-expression/right_shift.balt 26605291 out syntax: unexpected readonly
 lang/expressions/shift-expression/shift_expression.balt 3e30c073 in
@@ -3762,7 +3762,7 @@ lang/expressions/shift-expression/unsigned_right_shift.balt fa9dfdea in
 lang/expressions/shift-expression/unsigned_right_shift.balt 27dfca8d in
 lang/expressions/shift-expression/unsigned_right_shift.balt 1713a398 in
 lang/expressions/shift-expression/unsigned_right_shift.balt 9e393d0a out syntax: unexpected 200
-lang/expressions/shift-expression/unsigned_right_shift.balt cd4ca5b7 in
+lang/expressions/shift-expression/unsigned_right_shift.balt cd4ca5b7 out semantic: returning an error from main
 lang/expressions/shift-expression/unsigned_right_shift.balt 00035167 in
 lang/expressions/shift-expression/unsigned_right_shift.balt 0171285f out syntax: unexpected readonly
 lang/expressions/table_constructor_expr.balt 390d98a4 out syntax: unexpected table
@@ -3937,7 +3937,7 @@ lang/expressions/unary-expression/unary_minus_expression.balt 97740ef4 in
 lang/expressions/unary-expression/unary_minus_expression.balt c31fdc97 in
 lang/expressions/unary-expression/unary_minus_expression.balt 2367fcc2 in
 lang/expressions/unary-expression/unary_minus_expression.balt 9c5afee1 out syntax: unexpected 2
-lang/expressions/unary-expression/unary_minus_expression.balt 6da3ba06 in
+lang/expressions/unary-expression/unary_minus_expression.balt 6da3ba06 out semantic: returning an error from main
 lang/expressions/unary-expression/unary_minus_expression.balt 2e88daeb in
 lang/expressions/unary-expression/unary_minus_expression.balt f100816e in
 lang/expressions/unary-expression/unary_minus_expression.balt e864ece4 in

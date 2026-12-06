@@ -39,7 +39,7 @@ define ptr addrspace(1) @.uniformFunction1(ptr %0, ptr %1, i64 %2, i1 %3, ptr %4
   %23 = call ptr addrspace(1) @_bal_int_to_tagged(i64 %22)
   ret ptr addrspace(1) %23
 }
-define ptr addrspace(1) @_bal_main() {
+define void @_bal_main() {
   call void @_B04rootmain()
-  ret ptr addrspace(1) null
+  ret void
 }

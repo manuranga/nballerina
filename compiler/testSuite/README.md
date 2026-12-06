@@ -14,4 +14,5 @@ _K_ can be any of the following:
 * `u`: (unimplemented) this is for something that is not in the subset; it is followed by another letter saying what kind of test it will become when the subset grows to include this:
    * it can be like a `v` case with an `@output` comment
    * it can be like an `e` case with an `@error` comment
+   * it can be like an `r` case with a `@return-error` comment
 * `f`: (fail) this is for current failing test cases; it should be followed by one of the other letters

@@ -24,7 +24,7 @@ declare ptr addrspace(1) @_bal_decimal_filler_create(ptr, ptr)
 declare ptr addrspace(1) @_bal_list_filler_create(ptr, ptr)
 declare i1 @_bal_array_subtype_contains(ptr, ptr addrspace(1))
 declare void @_B04rootmain()
-define ptr addrspace(1) @_bal_main() {
+define void @_bal_main() {
   call void @_B04rootmain()
-  ret ptr addrspace(1) null
+  ret void
 }

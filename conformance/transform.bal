@@ -92,11 +92,12 @@ function readManifest(string path) returns map<string>|error {
         if line == "" || line.startsWith("#") {
             continue;
         }
-        string[] fields = re ` `.split(line);
-        if fields.length() < 3 {
+        int? idStart = line.indexOf(" ");
+        int? idEnd = idStart == () ? () : line.indexOf(" ", idStart + 1);
+        if idEnd == () {
             return error(string `bad manifest line: ${line}`);
         }
-        string key = fields[0] + " " + fields[1];
+        string key = line.substring(0, idEnd);
         if manifest.hasKey(key) {
             return error(string `duplicate manifest line: ${line}`);
         }
@@ -116,10 +117,27 @@ function readClassified(string path) returns map<string>|error {
         string result = line.substring(sep + 2);
         int? out = result.indexOf("out: ");
         string reason = out == () ? "in" : result.substring(out + "out: ".length());
-        reason = re `, but first error expected at line [0-9]+`.replace(reason, " before the first expected error");
-        classified[line.substring(0, sep)] = re ` at line [0-9]+`.replace(reason, "");
+        reason = replaceLineNumber(reason, ", but first error expected at line ", " before the first expected error");
+        classified[line.substring(0, sep)] = replaceLineNumber(reason, " at line ", "");
     }
     return classified;
+}
+
+// Replaces the first `prefix` that is followed by a line number, and the number.
+function replaceLineNumber(string s, string prefix, string replacement) returns string {
+    int? i = s.indexOf(prefix);
+    while i != () {
+        int numberStart = i + prefix.length();
+        int numberEnd = numberStart;
+        while numberEnd < s.length() && "0123456789".includes(s[numberEnd]) {
+            numberEnd += 1;
+        }
+        if numberEnd > numberStart {
+            return s.substring(0, i) + replacement + s.substring(numberEnd);
+        }
+        i = s.indexOf(prefix, i + 1);
+    }
+    return s;
 }
 
 function readCases(string path, string relPath) returns BaltCase[]|error {

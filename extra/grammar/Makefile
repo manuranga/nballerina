@@ -1,4 +1,5 @@
 BAL?=bal
+include ../../epsilon-gc.mk
 GRAMMAR_SRC=$(wildcard *.bal)
 BUILD_DIR=../../build/grammar
 GRAMMAR_JAR=$(BUILD_DIR)/bin/nballerina.grammar.jar

@@ -8,6 +8,7 @@ distinct class PointerPointer {
     int size;
 
     function init(int size) {
+         _ = loadJavaCpp(checkpanic java:getClass("org.bytedeco.llvm.global.LLVM"));
         self.jObject = jPointerPointer(size);
         self.index = 0;
         self.size = size;
@@ -30,10 +31,18 @@ function PointerPointerFromValues(Value[] values) returns PointerPointer {
     return arr;
 }
 
-function PointerPointerFromTypes(Type[] values) returns PointerPointer {
+function PointerPointerFromTypes(Context context, Type[] values) returns PointerPointer {
     PointerPointer arr = new (values.length());
     foreach var val in values {
-        arr.put(typeToLLVMType(val));
+        arr.put(typeToLLVMType(context, val));
+    }
+    return arr;
+}
+
+function PointerPointerFromMetadata(Metadata[] values) returns PointerPointer {
+    PointerPointer arr = new (values.length());
+    foreach var val in values {
+        arr.put(val.llvmMetadata);
     }
     return arr;
 }
@@ -72,10 +81,47 @@ distinct class LLVMMemoryBuffer {
             bytesRead = checkpanic jRead(inputStream, bufferHandle);
         }
         BytePointer resourcePointer = new(jBytePointerFromByteArray(checkpanic jarrays:toHandle(inputBytes, "byte")));
-        self.jObject = jLLVMCreateMemoryBufferWithMemoryRange(resourcePointer.jObject, inputBytes.length(), jBytePointerFromString(java:fromString("libBuffer")), 1);
+        // Copy, because the garbage collector may free resourcePointer's memory once this returns
+        self.jObject = jLLVMCreateMemoryBufferWithMemoryRangeCopy(resourcePointer.jObject, inputBytes.length(), jBytePointerFromString(java:fromString("libBuffer")));
     }
 }
 
+function getIntProp(int? prop) returns int {
+    if prop is int {
+        return prop;
+    }
+    return 0;
+}
+
+function getBooleanProp(boolean? prop) returns int {
+    if prop is boolean {
+        if prop {
+            return 1;
+        }
+        else {
+            return 0;
+        }
+    }
+    return 0;
+}
+
+function getMetadataProp(Metadata? metadata) returns handle {
+    if metadata is Metadata {
+        return metadata.llvmMetadata;
+    }
+    else {
+        return java:createNull();
+    }
+}
+
+function getStringProp(string? prop) returns [handle, int] {
+    if prop is string {
+        return [java:fromString(prop), prop.length()];
+    }
+    else {
+        return [java:fromString(""), 0];
+    }
+}
 
 function jPointerPointer(int size) returns handle = @java:Constructor {
     'class: "org.bytedeco.javacpp.PointerPointer",
@@ -116,8 +162,14 @@ function jBytePointerGetString(handle receiver) returns handle = @java:Method {
     paramTypes: []
 } external;
 
-function jLLVMCreateMemoryBufferWithMemoryRange(handle inputData, int inputDataLength, handle name, int nullTerminated) returns handle = @java:Method {
-    name: "LLVMCreateMemoryBufferWithMemoryRange",
+function jLLVMCreateMemoryBufferWithMemoryRangeCopy(handle inputData, int inputDataLength, handle name) returns handle = @java:Method {
+    name: "LLVMCreateMemoryBufferWithMemoryRangeCopy",
     'class: "org.bytedeco.llvm.global.LLVM",
-    paramTypes: ["org.bytedeco.javacpp.BytePointer", "long", "org.bytedeco.javacpp.BytePointer", "int"]
+    paramTypes: ["org.bytedeco.javacpp.BytePointer", "long", "org.bytedeco.javacpp.BytePointer"]
+} external;
+
+function jLLVMDisposeMemoryBuffer(handle memoryBuffer) = @java:Method {
+    name: "LLVMDisposeMemoryBuffer",
+    'class: "org.bytedeco.llvm.global.LLVM",
+    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMMemoryBufferRef"]
 } external;

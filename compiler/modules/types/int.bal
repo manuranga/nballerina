@@ -1,18 +1,25 @@
 // Implementation specific to basic type int.
 
-type IntSubtype readonly & Range[];
+public type IntSubtype readonly & Range[];
 
 // Ranges are inclusive
 // Require min <= max
-type Range readonly & record {|
+public type Range readonly & record {|
     int min;
     int max;
 |};
 
-
-public function intConst(int value) returns SemType {
+public function intConst(int value) returns ComplexSemType {
     IntSubtype t = [{ min: value, max: value }];
-    return uniformSubtype(UT_INT, t);
+    return basicSubtype(BT_INT, t);
+}
+
+public function intRange(int min, int max) returns SemType {
+    if min == int:MIN_VALUE && max == int:MAX_VALUE {
+        return INT;
+    }
+    IntSubtype t = [{ min, max }];
+    return basicSubtype(BT_INT, t);
 }
 
 function validIntWidth(boolean signed, int bits) returns error? {
@@ -40,13 +47,13 @@ public function intWidthSigned(int bits) returns SemType {
         return INT;
     }
     IntSubtype t = [{ min: -(1 << (bits - 1)), max: (1 << (bits - 1)) - 1 }];
-    return uniformSubtype(UT_INT, t);
+    return basicSubtype(BT_INT, t);
 }
 
 public function intWidthUnsigned(int bits) returns SemType {
     checkpanic validIntWidth(false, bits);
     IntSubtype t = [{ min: 0, max: (1 << bits) - 1 }];
-    return uniformSubtype(UT_INT, t);
+    return basicSubtype(BT_INT, t);
 }
 
 // Widen to UnsignedN
@@ -98,7 +105,7 @@ function intSubtypeContains(SubtypeData d, int n) returns boolean {
     return false;
 }
 
-function intSubtypeUnion(SubtypeData d1, SubtypeData d2) returns SubtypeData {
+function intSubtypeUnion(ProperSubtypeData d1, ProperSubtypeData d2) returns SubtypeData {
     IntSubtype v1 = <IntSubtype>d1;
     IntSubtype v2 = <IntSubtype>d2;
     Range[] v = rangeListUnion(v1, v2);
@@ -108,7 +115,7 @@ function intSubtypeUnion(SubtypeData d1, SubtypeData d2) returns SubtypeData {
     return v.cloneReadOnly();
 }
 
-function intSubtypeIntersect(SubtypeData d1, SubtypeData d2) returns SubtypeData {
+function intSubtypeIntersect(ProperSubtypeData d1, ProperSubtypeData d2) returns SubtypeData {
     IntSubtype v1 = <IntSubtype>d1;
     IntSubtype v2 = <IntSubtype>d2;
     Range[] v = rangeListIntersect(v1, v2);
@@ -118,20 +125,21 @@ function intSubtypeIntersect(SubtypeData d1, SubtypeData d2) returns SubtypeData
     return v.cloneReadOnly();
 }
 
-function intSubtypeDiff(SubtypeData d1, SubtypeData d2) returns SubtypeData {
-    IntSubtype v1 = <IntSubtype>d1;
-    IntSubtype v2 = <IntSubtype>d2;
-
-    Range[] v = rangeListIntersect(v1, rangeListComplement(v2));
-    if v.length() == 0 {
-        return false;
-    }
-    return v.cloneReadOnly();
-}
-
-function intSubtypeComplement(SubtypeData d) returns SubtypeData {
+function intSubtypeComplement(ProperSubtypeData d) returns SubtypeData {
     IntSubtype v = <IntSubtype>d;
     return rangeListComplement(v).cloneReadOnly();
+}
+
+function intSubtypeOverlapRange(IntSubtype subtype, Range range) returns boolean {
+    return intSubtypeIntersect(subtype, [range]) != false;
+}
+
+function intSubtypeMax(IntSubtype subtype) returns int {
+    return subtype[subtype.length() - 1].max;
+}
+
+function intSubtypeMin(IntSubtype subtype) returns int {
+    return subtype[0].min;
 }
 
 function rangeListUnion(Range[] v1, Range[] v2) returns Range[] {
@@ -273,10 +281,9 @@ function rangeListComplement(Range[] v) returns Range[] {
     return result;
 }
 
-final UniformTypeOps intOps = {
+final BasicTypeOps intOps = {
     union: intSubtypeUnion,
     intersect: intSubtypeIntersect,
-    diff: intSubtypeDiff,
     complement: intSubtypeComplement,
     isEmpty: notIsEmpty
 };

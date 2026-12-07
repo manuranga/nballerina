@@ -1,0 +1,2 @@
+# decNumber has undefined behaviour that is harmless in practice (#45)
+src:*/decNumber/*

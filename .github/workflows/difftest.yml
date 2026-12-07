@@ -1,0 +1,89 @@
+name: Differential test
+
+on:
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: 'Seed for generated programs (default: run number)'
+        required: false
+      count:
+        description: 'Number of generated programs'
+        required: false
+        default: '200'
+
+jobs:
+  difftest:
+    env:
+      JBAL_VERSION: '2201.14.2'
+      LLVM_SUFFIX: '-23'
+      NUTCRACKER_COMMIT: '7962b21bcc829b97b919e95b8c0448057975b423'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install LLVM
+        run: ./.github/install-llvm.sh 23
+      - name: Cache jBallerina
+        id: cache-jbal
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/ballerina-${{ env.JBAL_VERSION }}-*.*
+          key: jbal-${{ env.JBAL_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+      - name: Download jBallerina deb
+        if: steps.cache-jbal.outputs.cache-hit != 'true'
+        run: |
+          curl -L "https://github.com/ballerina-platform/ballerina-distribution/releases/download/v$JBAL_VERSION/ballerina-$JBAL_VERSION-swan-lake-linux-x64.deb" > $HOME/ballerina-$JBAL_VERSION-swan-lake-linux-x64.deb
+      - name: Install jBallerina deb
+        run: |
+          sudo dpkg -i $HOME/ballerina-$JBAL_VERSION-swan-lake-linux-x64.deb
+          echo "/usr/lib/ballerina/bin" >> $GITHUB_PATH
+          echo "/usr/lib/ballerina/dependencies/jdk-25.0.5+8-jre/bin" >> $GITHUB_PATH
+      - name: Check out Nutcracker
+        uses: actions/checkout@v7
+        with:
+          repository: ballerina-nutcracker/ballerina
+          ref: ${{ env.NUTCRACKER_COMMIT }}
+          path: nutcracker
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: nutcracker/go.mod
+          cache-dependency-path: nutcracker/go.sum
+      - name: Build Nutcracker
+        run: |
+          cd nutcracker
+          go build -o bal ./cli/cmd
+          echo "NUTCRACKER=$PWD/bal" >> $GITHUB_ENV
+      - name: Build
+        run: make -j2 all
+      - name: Baseline
+        run: make -C extra/difftest -j4 -k baseline
+      - name: Generated
+        run: make -C extra/difftest -j4 -k generated SEED=${{ inputs.seed || github.run_number }} COUNT=${{ inputs.count || 200 }}
+      - name: Guided
+        if: ${{ always() }}
+        run: |
+          make -C extra/difftest guided
+          cd extra/difftest
+          ./gt start ci-${{ github.run_number }} every generator at a fixed pick
+          for g in gen/*.balg; do
+            ./gt run $(basename $g .balg) --count 300
+          done
+      - name: Summary
+        if: ${{ always() }}
+        run: |
+          for f in build/difftest/baseline.txt build/difftest/generated/*/results.txt; do
+            if test -f $f; then
+              echo "### $f" >> $GITHUB_STEP_SUMMARY
+              grep -E '^[0-9]+ ' $f >> $GITHUB_STEP_SUMMARY || true
+            fi
+          done
+      - name: Archive results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: difftest results
+          path: |
+            build/difftest/baseline*
+            build/difftest/generated
+            build/difftest/guided
+            guided

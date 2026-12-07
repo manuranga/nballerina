@@ -1,0 +1,33 @@
+// Three boolean operands joined by two logical operators, as a condition and as a value,
+// for every value of the operands. A case fails if the value is not what the condition gives.
+// a: x
+// a: !x
+// op1: ||
+// op1: &&
+// b: y
+// b: !y
+// b: x
+// op2: ||
+// op2: &&
+// c: z
+// c: !z
+// c: y
+function case${n}() {
+    foreach int i in 0 ..< 8 {
+        boolean x = i % 2 == 1;
+        boolean y = (i / 2) % 2 == 1;
+        boolean z = i / 4 == 1;
+        boolean v = ${a} ${op1} ${b} ${op2} ${c};
+        io:println(i, " ", v);
+        if v != cond${n}(x, y, z) {
+            io:println("@fail value and condition differ");
+        }
+    }
+}
+
+function cond${n}(boolean x, boolean y, boolean z) returns boolean {
+    if ${a} ${op1} ${b} ${op2} ${c} {
+        return true;
+    }
+    return false;
+}

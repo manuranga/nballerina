@@ -1,7 +1,89 @@
+import ballerina/io;
 import ballerina/test;
 
-// XXX move testJsonTypes here
+import wso2/nballerina.types as t;
+// JBUG the spec's form is `wso2/nballerina.types.json`, which jBallerina rejects since `json` is a keyword
+import wso2/nballerina.types.'json as j;
+
 @test:Config {}
 function testTypesJson() returns error? {
     check testJsonTypes("tests.json");
+}
+
+@test:Config
+function testReadonlyTypesJson() returns error? {
+    check testJsonTypes("tests-readonly.json");
+}
+
+@test:Config {}
+function testMutableTypesJson() returns error? {
+    check testJsonTypes("tests-mutable.json");
+}
+
+enum Relation {
+    proper_subtype,
+    equivalent,
+    incomparable
+}
+
+type TestCase [Relation, json, json];
+
+type Tests TestCase[];
+
+function testJsonTypes(string filename) returns error? {
+    json j = check io:fileReadJson(filename);
+    TestCase[] tests = check j.fromJsonWithType();
+    int testNum = 0;
+    int[] failed = [];
+    foreach var [rel, j1, j2]  in tests {
+        testNum += 1;
+        if !runTest(rel, j1, j2, testNum) {
+            failed.push(testNum);
+        }
+    }
+    io:println("Passed ", testNum - failed.length(), "/", testNum);
+    io:println(" created ", t:bddGetCount(), " BDDs in total");
+    if failed.length() > 0 {
+        return error(string `${filename}: failed tests ${failed.toString()}`);
+    }
+}
+
+final var relationExpect = {
+   proper_subtype: [true, false],
+   equivalent: [true, true],
+   incomparable: [false, false]
+};
+
+function runTest(Relation rel, json j1, json j2, int testNum) returns boolean {
+    t:Env env = new;
+    t:Context tc = t:typeContext(env);
+    boolean firstOk = false;
+    do {
+        t:SemType t1 = check j:parse(tc, j1);
+        firstOk = true;
+        t:SemType t2 = check j:parse(tc, j2);
+        var expect = <[boolean,boolean]>relationExpect[rel];
+        return expectSubtype(testNum, j1, j2, tc, t1, t2, expect, 0)
+                && expectSubtype(testNum, j2, j1, tc, t2, t1, expect, 1);
+    }
+    on fail j:ParseError err {
+        io:println("Could not parse ", firstOk ? "second" : "first", " type in test ", testNum, ": ", err.message());
+        return false;
+    }
+}
+
+function expectSubtype(int testNum, json j1, json j2, t:Context tc, t:SemType t1, t:SemType t2, boolean[] expect, int i) returns boolean {
+    io:println("Test ", testNum, "/", i);
+    int tem = t:bddGetCount();
+    boolean b = t:isSubtype(tc, t1, t2);
+    if b == expect[i] {
+        io:println("  created ", t:bddGetCount() - tem, " BDDs");
+        return true;
+    }
+    io:println("Fail test ", testNum, ". This type");
+    io:println(j1.toBalString());
+    io:println("was ", b ? "" : "not ", "a subtype of");
+    io:println(j2.toBalString());
+    io:println("but I expected the opposite.");
+    return false;
 }

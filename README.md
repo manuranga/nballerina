@@ -78,8 +78,8 @@ The compiler has not yet got to a stage where it is useful. But if you want to p
 1. Clone the nBallerina repository.
 2. [Download](https://ballerina.io/downloads/) and [install](https://ballerina.io/learn/user-guide/getting-started/installation-options/) the latest Ballerina distribution (Swan Lake not 1.2.x)
 3. You can build the compiler by using the command `bal build` in the `compiler` directory; this will generate a file `target/bin/nballerina.jar`. This should work on any system that Ballerina works on.
-4. You can use `java -jar nballerina.jar example.bal` to compile a Ballerina module into an LLVM assembly file `example.ll` (note that only a tiny subset of the language is currently implemented, as described in the Status section).
-5. If you want to be able to turn the LLVM assembly file into something you can execute, there are additional requirements: Linux or OS X, LLVM 11 and GNU make. With these, you can build the runtime and run the tests by running `make test` in the top-level directory. This compiles and executes all the test cases and checks that they produce the right outputs. You can use e.g. `make -j8` to make it run tests in parallel.
+4. You can use `java -jar nballerina.jar example.bal` to compile a Ballerina module into an LLVM assembly file `example.ll` (note that only a tiny subset of the language is currently implemented, as described in the Status section). With `--outDir dir`, the outputs go in `dir`; adding `--rootDir root` puts each at its source's path relative to `root`, so that sources with the same name in different directories can be compiled together.
+5. If you want to be able to turn the LLVM assembly file into something you can execute, there are additional requirements: Linux or OS X, LLVM 23 and GNU make. The LLVM tools must be on the `PATH`; if they have a version suffix, as with the `clang-23` of apt.llvm.org, pass it as e.g. `LLVM_SUFFIX=-23`. With these, you can build the runtime and run the tests by running `make test` in the top-level directory. This compiles and executes all the test cases and checks that they produce the right outputs. You can use e.g. `make -j8` to make it run tests in parallel.
 
 If you want to turn the LLVM assembly into an executable, you can use the [test/run.sh](test/run.sh) command.
 
@@ -90,6 +90,12 @@ java -jar ballerina.jar --showTypes example.bal
 ```
 
 where `example.bal` is a Ballerina module containing only type definitions and const definitions.  It will print out the subtype relationships between all the defined types.
+
+To output the Ballerina intermediate representation (BIR) for a module, use
+
+```
+java -jar ballerina.jar --bir example.bal
+```
 
 ## Testing
 
@@ -103,6 +109,6 @@ For those test cases that are valid Ballerina programs, the Makefile in the [tes
 
 ## Status
 
-We have completed [subset 5](docs/subset05.md) and are working on [subset 6](docs/subset06.md).
+We have completed [subset 14](docs/subset14.md) and are working on [subset 15](docs/subset15.md).
 
 The semantic subtyping implementation is further along than the backend. It implements the subset of Ballerina's type syntax described by this [grammar](docs/type-subset.md).

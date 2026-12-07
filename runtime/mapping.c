@@ -28,61 +28,32 @@ static READONLY inline int64_t fetch(UntypedPtr table, int64_t i, int tableEleme
     FETCH_CASE(int64_t);
 }
 
-// store if the current value is -1; return value before store
-static inline int64_t replace(UntypedPtr table, int64_t i, int64_t n, int tableElementShift)  {
-#define REPLACE_CASE(T) { \
-    GC T *p = (GC T *)table; \
-    if (p[i] == (T)-1) { \
-        p[i] = n; \
-        return -1; \
-    } \
-    else { \
-        return p[i]; \
-    } \
-}
+static inline void put(UntypedPtr table, int64_t i, int64_t n, int tableElementShift)  {
+#define PUT_CASE(T) ((GC T *)table)[i] = n; return
     switch (tableElementShift & 3) {
-        case 0: REPLACE_CASE(uint8_t);
-        case 1: REPLACE_CASE(uint16_t);
-        case 2: REPLACE_CASE(uint32_t);
+        case 0: PUT_CASE(uint8_t);
+        case 1: PUT_CASE(uint16_t);
+        case 2: PUT_CASE(uint32_t);
     }
-    REPLACE_CASE(int64_t);
+    PUT_CASE(int64_t);
 }
 
-// Returns index into the map if found, otherwise -1
+// Returns index into the map if found, otherwise a negative number,
+// which can be used to insert it.
+// The negative number is -i - 1,
+// where i is the index at which it should be inserted
 static READONLY int64_t lookup(MappingPtr m, TaggedPtr key, uint64_t hash)  {
     int tableElementShift = m->tableElementShift & 3;
     int tableIndexMax = (1 << m->tableLengthShift) - 1;
     int64_t i = hash & tableIndexMax;
-    int64_t mapIndex;
     UntypedPtr table = m->table;
     for (;;) {
-        mapIndex = fetch(table, i, tableElementShift);
-        if (mapIndex == -1 || matches(m, key, mapIndex)) {
-            break;
-        }
-        if (i == 0) {
-            i = tableIndexMax;
-        }
-        else {
-            --i;
-        }
-    }
-    return mapIndex;
-}
-
-// false if already there
-static bool insert(MappingPtr m, TaggedPtr key, uint64_t hash, int64_t insertMapIndex) {
-    int tableElementShift = m->tableElementShift & 3;
-    int tableIndexMax = (1 << m->tableLengthShift) - 1;
-    int64_t i = hash & tableIndexMax;
-    UntypedPtr table = m->table;
-    for (;;) {
-        int64_t mapIndex = replace(table, i, insertMapIndex, tableElementShift);
+        int64_t mapIndex = fetch(table, i, tableElementShift);
         if (mapIndex == -1) {
             break;
         }
         if (matches(m, key, mapIndex)) {
-            return false;
+            return mapIndex;
         }
         if (i == 0) {
             i = tableIndexMax;
@@ -91,17 +62,18 @@ static bool insert(MappingPtr m, TaggedPtr key, uint64_t hash, int64_t insertMap
             --i;
         }
     }
-    return true;
+    return -i - 1; // this cannot overflow, since INT_MIN is -INT_MAX - 1
 }
 
-// This is when we know it's not a duplicate
-static void insertInit(MappingPtr m, TaggedPtr key, uint64_t hash, int64_t insertMapIndex) {
+// This is when we know it's not a duplicate.
+// We don't need to compare
+static int64_t lookupDistinct(MappingPtr m, uint64_t hash) {
     int tableElementShift = m->tableElementShift & 3;
     int tableIndexMax = (1 << m->tableLengthShift) - 1;
     int64_t i = hash & tableIndexMax;
     UntypedPtr table = m->table;
     for (;;) {
-        int64_t mapIndex = replace(table, i, insertMapIndex, tableElementShift);
+        int64_t mapIndex = fetch(table, i, tableElementShift);
         if (mapIndex == -1) {
             break;
         }
@@ -112,13 +84,24 @@ static void insertInit(MappingPtr m, TaggedPtr key, uint64_t hash, int64_t inser
             --i;
         }
     }
+    return -i - 1;
+}
+
+// lookupIndex is the negative number returned by lookup
+static void insert(MappingPtr m, int64_t lookupIndex, int64_t insertMapIndex) {
+    int tableElementShift = m->tableElementShift & 3;
+    UntypedPtr table = m->table;
+    int i = -(lookupIndex + 1);
+    put(table, i, insertMapIndex, tableElementShift);
 }
 
 static void allocTable(MappingPtr m) {
+    // We are assuming that a _bal_alloc(1 << 63) will get an out of memory panic,
+    // so we will never get to do _bal_alloc(1 << 64).
     uint64_t size = (uint64_t)1 << (m->tableLengthShift + m->tableElementShift);
     m->table = _bal_alloc(size);
     // Mark all slots as empty
-    memset(m->table, 0xFF, size);
+    memset((void *)m->table, 0xFF, size);
 }
 
 static void initTable(MappingPtr m, int64_t capacity) {
@@ -153,32 +136,46 @@ static void growTable(MappingPtr mp) {
 
 // This part does not know about the table
 
-static void initArray(GC GenericArray *ap, int64_t capacity, int shift) {
-    ap->length = 0;
-    ap->capacity = capacity;
-    if (capacity == 0) {
-        ap->members = 0;
-    }
-    else {
-        ap->members = _bal_alloc(capacity << shift);
-    }
-}
-
 static void mappingGrow(MappingPtr m) {
     growTable(m);
     GC MapField *fields = m->fArray.members;
     int64_t nFields = m->fArray.length;
     for (int64_t i = 0; i < nFields; i++) {
         TaggedPtr key = fields[i].key;
-        insertInit(m, key, _bal_string_hash(key), i);
+        insert(m, lookupDistinct(m, _bal_string_hash(key)), i);
     }
 }
 
-TaggedPtr _bal_mapping_construct(int64_t capacity) {
+static inline void mappingPush(MappingPtr mp, TaggedPtr key, TaggedPtr value, int64_t lookupIndex) {
+    int64_t len = mp->fArray.length;
+    mp->fArray.members[len].key = key;
+    mp->fArray.members[len].value = value;
+    insert(mp, lookupIndex, len);
+    len += 1;
+    mp->fArray.length = len;
+}
+
+static inline void mappingGrowPush(MappingPtr mp, TaggedPtr key, TaggedPtr value, int64_t lookupIndex) {
+    int64_t len = mp->fArray.length;
+    if (unlikely(len >= mp->fArray.capacity)) {
+        _bal_array_grow(&(mp->gArray), 0, MAP_FIELD_SHIFT);
+    }
+    // Note that array_grow does not change length.
+    // Here may insert something that is equal to the empty marker.
+    // But it doesn't matter because in this case we will rebuild anyway.
+    mappingPush(mp, key, value, lookupIndex);
+    len += 1;
+    if (len >= 1 << (mp->tableLengthShift - 1)) {
+        mappingGrow(mp);
+    }
+}
+
+TaggedPtr _bal_mapping_construct(MappingDescPtr desc, int64_t capacity) {
     MappingPtr mp = _bal_alloc(sizeof(struct Mapping));
-    initArray(&(mp->gArray), capacity, MAP_FIELD_SHIFT);
+    mp->desc = desc;
+    initGenericArray(&(mp->gArray), capacity, MAP_FIELD_SHIFT);
     initTable(mp, capacity);
-    return ptrAddFlags(mp, (uint64_t)TAG_MAPPING_RW << TAG_SHIFT);
+    return ptrAddFlags(mp, ((uint64_t)TAG_MAPPING << TAG_SHIFT)|EXACT_FLAG);
 }
 
 READONLY TaggedPtr _bal_mapping_get(TaggedPtr mapping, TaggedPtr key) {
@@ -196,34 +193,136 @@ READONLY TaggedPtr _bal_mapping_get(TaggedPtr mapping, TaggedPtr key) {
 // with distinct keys
 void _bal_mapping_init_member(TaggedPtr mapping, TaggedPtr key, TaggedPtr value) {
     MappingPtr mp = taggedToPtr(mapping);
-    int64_t len = mp->fArray.length;
-    mp->fArray.members[len].key = key;
-    mp->fArray.members[len].value = value;
-    mp->fArray.length = len + 1;
-    insert(mp, key, _bal_string_hash(key), len);
+    mappingPush(mp, key, value, lookupDistinct(mp, _bal_string_hash(key)));
 }
 
-Error _bal_mapping_set(TaggedPtr mapping, TaggedPtr key, TaggedPtr value) {
+// We use this in the case where exactness does not guarantee that the set will succeed.
+PanicCode _bal_mapping_inexact_set(TaggedPtr mapping, TaggedPtr key, TaggedPtr value) {
+    PanicCode code = _bal_mapping_set(mapping, key, value);
+    return code == 0 ? 0 : PANIC_MAPPING_STORE;
+}
+
+PanicCode _bal_mapping_set(TaggedPtr mapping, TaggedPtr key, TaggedPtr value) {
     MappingPtr mp = taggedToPtr(mapping);
-    int64_t len = mp->fArray.length;
-   
-    uint64_t h = _bal_string_hash(key);
-    // Here may insert something that is equal to the empty marker
-    // But it doesn't matter because in this case we will rebuild anyway
-    bool inserted = insert(mp, key, _bal_string_hash(key), len);
-    if (!inserted) {
+    MappingDescPtr mdp = mp->desc;
+    int64_t nRequiredFields = mdp->nFields;
+    
+    int64_t i = lookup(mp, key, _bal_string_hash(key));
+    if (i >= 0) {
+        MemberType memberType = i < nRequiredFields ? mdp->fieldTypes[i] : mdp->restType;
+        if (!memberTypeContainsTagged(memberType, value)) {
+            return storePanicCode(mapping, PANIC_MAPPING_STORE);
+        }
+        mp->fArray.members[i].value = value;
         return 0;
     }
-    if (unlikely(len >= mp->fArray.capacity)) {
-        _bal_array_grow(&(mp->gArray), 0, MAP_FIELD_SHIFT);
+    // If the field does not exist yet, then it can be allowed only by the rest type.
+    if (!memberTypeContainsTagged(mdp->restType, value)) {
+         return storePanicCode(mapping, PANIC_MAPPING_STORE);
     }
-    // note that array_grow does not change length
-    mp->fArray.members[len].key = key;
-    mp->fArray.members[len].value = value;
-    len += 1;
-    mp->fArray.length = len;
-    if (len >= 1 << (mp->tableLengthShift - 1)) {
-        mappingGrow(mp);
-    }
+    mappingGrowPush(mp, key, value, i);
     return 0;
+}
+
+TaggedPtrPanicCode _bal_mapping_filling_get(TaggedPtr mapping, TaggedPtr key) {
+    TaggedPtrPanicCode result;
+    MappingPtr mp = taggedToPtr(mapping);
+    int64_t i = lookup(mp, key, _bal_string_hash(key));
+    if (i >= 0) {
+        result.ptr = mp->fArray.members[i].value;
+        result.panicCode = 0;
+        return result;
+    }
+    Fillability fill;
+    TaggedPtr value = structCreateFiller(mp->desc->fillerDesc, &fill);
+    if (fill == FILL_NONE) {
+        result.panicCode = PANIC_NO_FILLER;
+        return result;
+    }
+    mappingGrowPush(mp, key, value, i);
+    result.ptr = value;
+    result.panicCode = 0;
+    return result;
+}
+
+PanicCode _bal_mapping_indexed_set(TaggedPtr mapping, int64_t i, TaggedPtr value) {
+    MappingPtr mp = taggedToPtr(mapping);
+    MemberType memberType = ((MappingDescPtr)(mp->desc))->fieldTypes[i];
+    if (!memberTypeContainsTagged(memberType, value))  {
+        return storePanicCode(mapping, PANIC_MAPPING_STORE);
+    }
+    mp->fArray.members[i].value = value;
+    return 0;
+}
+
+bool _bal_record_subtype_contains(UniformSubtypePtr stp, TaggedPtr p) {
+    if ((getTag(p) & UT_MASK) != TAG_MAPPING) {
+        return false;
+    }
+    MappingPtr mp = taggedToPtr(p);
+    MappingDescPtr mdp = mp->desc;
+    uint32_t nFields = mdp->nFields;
+    RecordSubtypePtr rstp = (RecordSubtypePtr)stp;
+    // RecordSubtype is a closed record type
+    // A subtype must be a closed record type with the same number of fields.
+    if (rstp->nFields != nFields || !memberTypeIsSubtypeSimple(mdp->restType, 0)) {
+        return false;
+    }
+    for (uint32_t i = 0; i < nFields; i++) {
+        RecordSubtypeField *tf = rstp->fields + i;
+        if (!taggedStringEqual(tf->fieldName, mp->fArray.members[i].key)) {
+            return false;
+        }
+        if (!memberTypeIsSubtypeSimple(mdp->fieldTypes[i], tf->fieldBitSet)) {
+            return false;
+        }
+    }
+    return true;    
+}
+
+bool _bal_map_subtype_contains(UniformSubtypePtr stp, TaggedPtr p) {
+    if ((getTag(p) & UT_MASK) != TAG_MAPPING) {
+        return false;
+    }
+    MappingPtr mp = taggedToPtr(p);
+    MappingDescPtr mdp = mp->desc;
+    uint32_t typeBitSet = ((MapSubtypePtr)stp)->bitSet;
+    uint32_t nRequiredFields = mdp->nFields;
+    for (int64_t i = 0; i < nRequiredFields; i++) {
+        if (!memberTypeIsSubtypeSimple(mdp->fieldTypes[i], typeBitSet)) {
+            return false;
+        }
+    }
+    return memberTypeIsSubtypeSimple(mdp->restType, typeBitSet);
+}
+
+bool _bal_mapping_eq(TaggedPtr p1, TaggedPtr p2) {
+    return _bal_mapping_eq_internal(p1, p2, 0);
+}
+
+bool _bal_mapping_eq_internal(TaggedPtr p1, TaggedPtr p2, EqStack *sp) {
+    MappingPtr mp1 = taggedToPtr(p1);
+    int64_t len = mp1->fArray.length;
+    MappingPtr mp2 = taggedToPtr(p2);
+    if (mp2->fArray.length != len) {
+        return false;
+    }
+    for (int64_t i = 0; i < len; i++) {
+        TaggedPtr key = mp1->fArray.members[i].key;
+        int64_t j = lookup(mp2, key, _bal_string_hash(key));
+        if (j < 0 || !taggedPtrEq(mp1->fArray.members[i].value, mp2->fArray.members[j].value, sp)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+typedef struct MappingFillerDesc {
+    TaggedPtr (*create)(struct MappingFillerDesc *fillerDesc, bool *hasIdentityPtr);
+    MappingDescPtr mappingDesc;
+} *MappingFillerDescPtr;
+
+TaggedPtr _bal_mapping_filler_create(MappingFillerDescPtr fillerDesc, bool *hasIdentityPtr) {
+    *hasIdentityPtr = true;
+    return _bal_mapping_construct(fillerDesc->mappingDesc, 0);
 }

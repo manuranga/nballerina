@@ -1,20 +1,60 @@
-import wso2/nballerina.bir;
 import wso2/nballerina.types as t;
 
-final [string, string[], string, readonly & t:SemType[], t:SemType][] libFunctions = [
-    ["ballerina", ["io"], "println", [t:TOP], t:NIL],
-    ["ballerina", ["lang", "string"], "length", [t:STRING], t:INT],
-    ["ballerina", ["lang", "array"], "length", [t:LIST], t:INT],
-    ["ballerina", ["lang", "array"], "push", [t:LIST, t:ANY], t:NIL],
-    ["ballerina", ["lang", "map"], "length", [t:MAPPING], t:INT],
-    ["ballerina", ["lang", "int"], "toHexString", [t:INT], t:STRING]
+type LangLibFunction [LangLibModuleName, string, readonly & t:SemType[], t:SemType];
+type LangLibModuleName "boolean"|"int"|"float"|"decimal"|"string"|"error"|"array"|"map";
+
+final readonly & LangLibFunction[] langLibFunctions = [
+    ["string", "length", [t:STRING], t:INT],
+    ["array", "length", [t:LIST], t:INT],
+    ["array", "push", [t:LIST, t:VAL], t:NIL],
+    ["map", "length", [t:MAPPING], t:INT],
+    ["int", "toHexString", [t:INT], t:STRING],
+    ["error", "message", [t:ERROR], t:STRING]
 ];
 
-function getLibFunction(bir:ModuleId id, string name) returns bir:FunctionSignature? {
-    foreach var [org, moduleNameParts, functionName, paramTypes, returnType] in libFunctions {
-        if id.organization == org && id.names == moduleNameParts && name == functionName {
+function getLangLibFunction(string mod, string func) returns t:FunctionSignature? {
+    foreach var [moduleName, functionName, paramTypes, returnType] in langLibFunctions {
+        if moduleName == mod && functionName == func {
             return { returnType, paramTypes };
         }   
     }
     return ();
 }
+
+final readonly & map<t:FunctionSignature> ioLibFunctions = {
+    println: { paramTypes: [t:LIST], returnType: t:NIL, restParamType: t:VAL }
+};
+
+type ModuleExportSemtypes readonly & map<t:SemType>;
+
+final readonly & map<Import> autoImportPrefixes = {
+    "int": {
+        moduleId: {org: "ballerina", names: ["lang", "int"]},
+        defns: {
+            Signed8: t:intWidthSigned(8),
+            Signed16: t:intWidthSigned(16),
+            Signed32: t:intWidthSigned(32),
+            Unsigned8: t:BYTE,
+            Unsigned16: t:intWidthUnsigned(16),
+            Unsigned32: t:intWidthUnsigned(32)
+        },
+        partial: true
+    },
+    "string": {
+        moduleId: {org: "ballerina", names: ["lang", "string"]},
+        defns: {
+            Char: t:STRING_CHAR
+        },
+        partial: true
+    },
+    "xml": {
+        moduleId: {org: "ballerina", names: ["lang", "xml"]},
+        defns: {
+            Element: t:XML_ELEMENT,
+            Comment: t:XML_COMMENT,
+            Text: t:XML_TEXT,
+            ProcessingInstruction: t:XML_PI
+        },
+        partial: true
+    }
+};

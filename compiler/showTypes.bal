@@ -1,25 +1,25 @@
 import ballerina/io;
 
 import wso2/nballerina.front;
+import wso2/nballerina.comm.err;
 import wso2/nballerina.types as t;
 // import wso2/nballerina.types.bdd;
 
-public function showTypes(string filename) returns error? {
-    string[] lines = check io:fileReadLines(filename);
-    string[] results = check subtypeRels(lines);
+public function showTypes(front:SourcePart[] sources) returns err:Diagnostic|io:Error? {
+    string[] results = check subtypeRels(sources);
     foreach var line in results {
         io:println(line);
     }
     // io:println("Total BDDs ", bddGetCount());
 }
 
-function subtypeRels(string[] lines) returns string[]|error {
+function subtypeRels(front:SourcePart[] sources) returns string[]|err:Diagnostic|io:Error {
     
-    var [env, m] = check front:typesFromString(lines);
+    var [env, m] = check front:typesFromString(sources);
 
-    var tc = t:typeCheckContext(env);
+    var tc = t:typeContext(env);
 
-    var entries = from var [name, t] in m.entries() order by name select [name, t];
+    [string, t:SemType][] entries = from var [name, t] in m.entries() order by name select [name, t];
     [string, string][] results = [];
     foreach int i in 0 ..< entries.length() {
         foreach int j in i + 1 ..< entries.length() {

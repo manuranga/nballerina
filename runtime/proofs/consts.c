@@ -1,0 +1,83 @@
+// Prints the runtime's constants, and the compiler's prefixed with NB_, as SMT-LIB definitions
+#include "../balrt.h"
+#include "nback.h"
+
+#define DEF(name) printf("(define-fun %s () (_ BitVec 64) #x%016" PRIx64 ")\n", #name, (uint64_t)(name))
+
+int main(void) {
+    DEF(TAG_NIL);
+    DEF(TAG_BOOLEAN);
+    DEF(TAG_INT);
+    DEF(TAG_FLOAT);
+    DEF(TAG_DECIMAL);
+    DEF(TAG_STRING);
+    DEF(TAG_ERROR);
+    DEF(TAG_TYPEDESC);
+    DEF(TAG_HANDLE);
+    DEF(TAG_FUNCTION);
+    DEF(TAG_FUTURE);
+    DEF(TAG_STREAM);
+    DEF(TAG_LIST);
+    DEF(TAG_MAPPING);
+    DEF(TAG_TABLE);
+    DEF(TAG_XML);
+    DEF(TAG_OBJECT);
+    DEF(TAG_CELL);
+    DEF(TAG_UNDEF);
+    DEF(NIL);
+    DEF(TAG_SHIFT);
+    DEF(TAG_MASK);
+    DEF(UT_MASK);
+    DEF(POINTER_MASK);
+    DEF(ALIGN_MASK);
+    DEF(IMMEDIATE_FLAG);
+    DEF(EXACT_FLAG);
+    DEF(STRING_LARGE_FLAG);
+    DEF(FUNCTION_CLOSURE_FLAG);
+    DEF(IMMEDIATE_INT_MIN);
+    DEF(IMMEDIATE_INT_MAX);
+    DEF(TAGGED_FALSE);
+    DEF(TAGGED_TRUE);
+    DEF(TAGGED_INT_ZERO);
+    DEF(TAGGED_STRING_EMPTY);
+    DEF(NB_BT_NIL);
+    DEF(NB_BT_BOOLEAN);
+    DEF(NB_BT_INT);
+    DEF(NB_BT_FLOAT);
+    DEF(NB_BT_DECIMAL);
+    DEF(NB_BT_STRING);
+    DEF(NB_BT_ERROR);
+    DEF(NB_BT_TYPEDESC);
+    DEF(NB_BT_HANDLE);
+    DEF(NB_BT_FUNCTION);
+    DEF(NB_BT_FUTURE);
+    DEF(NB_BT_STREAM);
+    DEF(NB_BT_LIST);
+    DEF(NB_BT_MAPPING);
+    DEF(NB_BT_TABLE);
+    DEF(NB_BT_XML);
+    DEF(NB_BT_OBJECT);
+    DEF(NB_BT_CELL);
+    DEF(NB_BT_UNDEF);
+    DEF(NB_TAG_SHIFT);
+    DEF(NB_POINTER_MASK);
+    DEF(NB_TAG_MASK);
+    DEF(NB_TAG_NIL);
+    DEF(NB_TAG_BOOLEAN);
+    DEF(NB_TAG_INT);
+    DEF(NB_TAG_FLOAT);
+    DEF(NB_TAG_DECIMAL);
+    DEF(NB_TAG_STRING);
+    DEF(NB_TAG_ERROR);
+    DEF(NB_TAG_FUNCTION);
+    DEF(NB_TAG_LIST);
+    DEF(NB_FLAG_IMMEDIATE);
+    DEF(NB_FLAG_EXACT);
+    DEF(NB_IMMEDIATE_INT_MIN);
+    DEF(NB_IMMEDIATE_INT_MAX);
+    DEF(NB_FUNCTION_VARIANT_NON_CAPTURING);
+    DEF(NB_FUNCTION_VARIANT_CAPTURING);
+    DEF(NB_STRING_VARIANT_MEDIUM);
+    DEF(NB_STRING_VARIANT_LARGE);
+    return 0;
+}

@@ -16,13 +16,11 @@ The implementation currently handles a subset of Ballerina type system:
 * nil, boolean, int, float, decimal, string, handle types
 * array and tuple types
 * map and record types
-    * no optional record fields yet
-    * no readonly record fields yet
 * function types
 * readonly
 * union
 * intersection
-* string, int, boolean singletons
+* string, decimal, float, int, boolean singletons
 * byte and other built-in int subtypes
 * error with detail record subtypes (but not distinct)
 * typedesc, xml (without type parameters)
@@ -40,11 +38,13 @@ The JSON  representation of types is Lisp-like, and documented in the file [`sch
 There is a [list](TODO.md) of everything still to be done to handle the whole type system. There
 are also implementation [notes](NOTES.md).
 
-The command-line interface provides a `--testJsonTypes` command-line option that checks the type relationships asserted in a JSON file. The format of
-the json file is an array of tests, where each test is a triple [R, T1 T2], where R is a string specifying the relationship that holds between T1 and T2, as follows:
+The compiler tests (`bal test` in the `compiler` directory) check the type relationships asserted in JSON files. The format of
+each JSON file is an array of tests, where each test is a triple [R, T1 T2], where R is a string specifying the relationship that holds between T1 and T2, as follows:
 
 - equivalent: T1 is a subtype of T2 and T2 is a subtype of T1
 - proper_subtype: T1 is a subtype of T2 and T2 is not a subtype of T1
 - incomparable: T1 is not a subtype of T2 and T2 is not a subtype of T1
 
-An example input file is in [tests.json](../../tests.json).
+The files are [tests.json](../../tests.json), [tests-readonly.json](../../tests-readonly.json) and [tests-mutable.json](../../tests-mutable.json).
+
+JSON representation is being replaced with s-expression based representation, and documented in the file [`types.sexpr/README.md`](../types.sexpr/README.md).

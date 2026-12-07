@@ -1,0 +1,10 @@
+#!/bin/sh
+# Guided testing of nBallerina; see README.md. Run `make guided` first.
+cd "$(dirname "$0")" || exit 2
+build=../../build
+export JAVA="${JAVA:-$(../../test/findJava.sh)}"
+export NBALLERINA_JAR="${NBALLERINA_JAR:-$build/compiler/bin/nballerina.jar}" RUNTIME="${RUNTIME:-../../runtime}"
+export ASAN_RUNTIME="${ASAN_RUNTIME:-$build/difftest/runtime-asan}" GUIDED_DIR="${GUIDED_DIR:-../../guided}"
+export CLANG="${CLANG:-clang$LLVM_SUFFIX}" LLVM_LINK="${LLVM_LINK:-llvm-link$LLVM_SUFFIX}" TIMEOUT="${TIMEOUT:-120}"
+export GRAMMAR_JAR=$build/grammar/bin/nballerina.grammar.jar SUBSET=../grammar/spec-2024R1.txt:../../docs/subset15.md
+exec "$JAVA" -jar $build/difftest/bin/nballerina.difftest.jar gt -- "$@"

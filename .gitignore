@@ -25,6 +25,12 @@ hs_err_pid*
 # Ballerina build dir
 target
 
+# top level build dir
+build/
+
+# corpora of extra/grammar that are not published
+extra/grammar/local.mk
+
 # Emacs backup files
 *~
 
@@ -43,8 +49,27 @@ target
 # Default output from C compiler
 a.out
 
+# MacOS debug symbols file
+*.dSYM
+
 # Output from jni test build
 testbuild
 
 # bal command seems to produce this
 heap-dump.hprof
+
+# nballerina is to use the latest versions of dependencies at this stage
+compiler/Dependencies.toml
+
+# Ballerina dependencies of the tools in extra
+extra/grammar/Dependencies.toml
+extra/difftest/Dependencies.toml
+extra/sstt/Dependencies.toml
+
+# Conformance test output
+conformance/out
+conformance/tests
+conformance/tests.stamp
+
+# Sessions and findings of guided testing
+/guided/

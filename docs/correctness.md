@@ -6,6 +6,8 @@ language subset, where each subset is defined by:
 * a grammar, and
 * additional semantic restrictions
 
+The Ballerina spec here means the spec that the subset targets, as amended by the changes listed in the subset's "Implemented spec changes" section.
+
 We say that a module conforms to a language subset if and only if:
 
 * the module is correct according to the Ballerina spec
@@ -22,6 +24,11 @@ of three kinds of error:
 2. semantic error
 3. unimplemented error
 
+An unimplemented error also has an id, such as `method-call`, that names
+what is not implemented, so that tools can count them; the diagnostic
+shows it after the kind, as in `unimplemented error[method-call]`. The
+ids are listed by `UnimplementedId` in `comm.diagnostic`.
+
 Correctness means that for every input:
 
 * if the input is a module that conforms to the subset, the compiler must compile it
@@ -33,7 +40,8 @@ Correctness means that for every input:
 
 * otherwise:
    * if the program does not conform to the grammar in the grammar section,
-     the compiler must reject it with a syntax error
+     the compiler must reject it with a syntax error, or with an unimplemented
+     error if it conforms to the grammar of the Ballerina spec
    * otherwise, if the program does not satisfy the semantics restrictions of the subset
      the compiler must reject it with an unimplemented error
    * otherwise, if the progam is not correct according to the Ballerina spec,

@@ -17,10 +17,24 @@ public type ObjectFileGenOptions record {|
     string? codeModel = "Default";
 |};
 
+
+final readonly & map<int> moduleFlagBehaviorToInt = {
+    "error": 0,
+    "warning": 1,
+    "require": 2,
+    "override": 3,
+    "append": 4,
+    "appendUnique": 5,
+    "max": 6
+};
+
+const LLVMAbortProcessAction = 0;
+
 public distinct class Module {
     handle LLVMModule;
     Context context;
     TargetTriple? targetTriple=();
+    DIBuilder? diBuilder=();
 
     function init(string moduleName, Context context) {
         self.context = context;
@@ -28,9 +42,21 @@ public distinct class Module {
     }
 
     function addFunction(string fnName, FunctionType fnType) returns Function {
-        handle llvmFunction = jLLVMAddFunction(self.LLVMModule, java:fromString(fnName), toLLVmFunctionType(fnType, self.context));
-        Function fn = new (llvmFunction, fnType, self.context);
-        return fn;
+        handle llvmTypeRef = typeToLLVMType(self.context, fnType);
+        handle llvmFunction = jLLVMAddFunction(self.LLVMModule, java:fromString(fnName), llvmTypeRef);
+        return new (llvmFunction, fnType, self.context, llvmTypeRef);
+    }
+
+    public function createDIBuilder() returns DIBuilder {
+        DIBuilder dBuilder = new(self, self.context);
+        self.diBuilder = dBuilder;
+        return dBuilder;
+    }
+
+    public function addModuleFlag(ModuleFlagBehavior behavior, ModuleFlag flag) {
+        var [keyObj, keyLen] = getStringProp(flag[0]);
+        Metadata val = intAsMetadata(self.context, flag[1]);
+        jLLVMAddModuleFlag(self.LLVMModule, moduleFlagBehaviorToInt.get(behavior), keyObj, keyLen, val.llvmMetadata);
     }
 
     public function addFunctionDefn(string name, FunctionType fnType) returns FunctionDefn {
@@ -41,12 +67,21 @@ public distinct class Module {
         return self.addFunction(name, fnType);
     }
 
+    function finalizeDIBuilder() {
+        DIBuilder? dBuilder = self.diBuilder;
+        if dBuilder is DIBuilder {
+            jLLVMDIBuilderFinalize(dBuilder.LLVMDIBuilder);
+        }
+    }
+
     public function printModuleToString() returns string {
+        self.finalizeDIBuilder();
         BytePointer bytePointer = new (jLLVMPrintModuleToString(self.LLVMModule));
         return bytePointer.toString();
     }
 
     public function printModuleToFile(string fileName) returns io:Error? {
+        self.finalizeDIBuilder();
         byte[] e = [];
         handle err = checkpanic jarrays:toHandle(e, "byte");
         _ = jLLVMPrintModuleToFile(self.LLVMModule, java:fromString(fileName), err);
@@ -54,13 +89,25 @@ public distinct class Module {
 
     function linkInlineLibrary() {
         LLVMMemoryBuffer runtimeMemBuffer = new;
-        runtimeMemBuffer.storeResource("balrt_inline.bc");
+        runtimeMemBuffer.storeResource(self.pickRuntime());
         Module libModule = new("balrt_inline", self.context);
         libModule.parseBitCode(runtimeMemBuffer);
+        jLLVMDisposeMemoryBuffer(runtimeMemBuffer.jObject);
         int result = jLLVMLinkModules2(self.LLVMModule, libModule.LLVMModule);
         if result != 0 {
             panic error("Failed to link the inline runtime");
         }
+    }
+
+    private function pickRuntime() returns string {
+        TargetTriple? targetTriple = self.targetTriple;
+        if targetTriple == () {
+            return "balrt_inline.bc";
+        }
+        else if targetTriple is "aarch64-linux-gnu"|"aarch64-unknown-linux-gnu" {
+            return "balrt_inline_aarch64.bc";
+        }
+        panic error("Only aarch64-linux-gnu supported as a cross compilation target");
     }
 
     // Corresponds to LLVMParseBitcodeInContext2
@@ -72,10 +119,11 @@ public distinct class Module {
     }
 
     public function printModuleToObjectFile(string fileName, *ObjectFileGenOptions opts) returns io:Error? {
-        self.linkInlineLibrary(); 
-
+        self.finalizeDIBuilder();
+        self.linkInlineLibrary();
         string optLevel = opts.optLevel ?: "Default";
-        string relocMode = opts.relocMode ?: "Default";
+        // We are defaulting to PIC (Position Independent Code) since clang defaults to PIE (Position Independent Executable)
+        string relocMode = opts.relocMode ?: "PIC";
         string codeModel = opts.codeModel ?: "Default";
         BytePointer file = new(jBytePointerFromString(java:fromString(fileName)));
         BytePointer targetTriple;
@@ -93,13 +141,18 @@ public distinct class Module {
         }
         BytePointer cpu = new(jBytePointerFromString(java:fromString("generic")));
         BytePointer features = new(jBytePointerFromString(java:fromString("")));
+        int llvmOptLevel = getLLVMCodeGenOptLevel(optLevel);
         handle jTargetMachineRef = jLLVMCreateTargetMachine(jTargetRef,
                                                             targetTriple.jObject,
                                                             cpu.jObject,
                                                             features.jObject,
-                                                            getLLVMCodeGenOptLevel(optLevel),
+                                                            0,
                                                             getLLVMRelocMode(relocMode),
                                                             getLLVMCodeModel(codeModel));
+        self.setModuleInfo(self.LLVMModule, targetTriple, jTargetMachineRef);
+        BytePointer verifyError = new(jBytePointer());
+        int _ = jLLVMVerifyModule(self.LLVMModule, LLVMAbortProcessAction, verifyError.jObject);
+        self.runOptimizationPasses(llvmOptLevel, jTargetMachineRef);
         BytePointer emitError = new(jBytePointer());
         int isEmitError = jLLVMTargetMachineEmitToFile(jTargetMachineRef, self.LLVMModule, file.jObject, 1, emitError.jObject);
         if isEmitError != 0 {
@@ -107,16 +160,29 @@ public distinct class Module {
         }
     }
 
+    function runOptimizationPasses(int optLevel, handle targetMachine) {
+        handle options = jLLVMCreatePassBuilderOptions();
+        handle err = jLLVMRunPasses(self.LLVMModule, java:fromString(string `default<O${optLevel}>`), targetMachine, options);
+        jLLVMDisposePassBuilderOptions(options);
+        if !java:isNull(err) {
+            panic error(new BytePointer(jLLVMGetErrorMessage(err)).toString());
+        }
+    }
+
+    function setModuleInfo(handle jLLVMModule, BytePointer targetTriple, handle jTargetMachineRef) {
+        jLLVMSetTarget2(self.LLVMModule, targetTriple.jObject);
+        handle targetDataRef = jLLVMCreateTargetDataLayout(jTargetMachineRef);
+        handle targetDataBP = jLLVMCopyStringRepOfTargetData(targetDataRef);
+        jLLVMSetDataLayout(jLLVMModule, targetDataBP);
+    }
+
     public function addGlobal(Type ty, string name, *GlobalProperties props) returns ConstPointerValue {
-        PointerValue val =  new (jLLVMAddGlobalInAddressSpace(self.LLVMModule, typeToLLVMType(ty), java:fromString(name), props.addressSpace));
-        if props.initializer is ConstValue {
-            ConstValue initializer = <ConstValue>props.initializer;
+        ConstPointerValue val =  new (jLLVMAddGlobalInAddressSpace(self.LLVMModule, typeToLLVMType(self.context, ty), java:fromString(name), props.addressSpace), pointerType(ty, props.addressSpace));
+        var initializer = props.initializer;
+        if !(initializer is ()) {
             jLLVMSetInitializer(val.LLVMValueRef, initializer.LLVMValueRef);
         }
-        if props.unnamedAddr {
-            jLLVMSetUnnamedAddr(val.LLVMValueRef, 1);
-        }
-        jLLVMSetLinkage(val.LLVMValueRef, linkageToInt(props.linkage));
+        self.setGlobalSymbolProperties(val, props);
         if props.isConstant {
             jLLVMSetGlobalConstant(val.LLVMValueRef, 1);
         }
@@ -126,28 +192,50 @@ public distinct class Module {
         return val;
     }
 
+    public function setInitializer(ConstPointerValue global, ConstValue|Function initializer) {
+        jLLVMSetInitializer(global.LLVMValueRef, initializer.LLVMValueRef);
+    }
+
+    public function addAlias(Type aliasTy, ConstValue aliasee, string name, *GlobalSymbolProperties props) returns ConstPointerValue {
+        ConstPointerValue val = new(jLLVMAddAlias(self.LLVMModule, typeToLLVMType(self.context, aliasTy), props.addressSpace,
+                                    aliasee.LLVMValueRef, java:fromString(name)), pointerType(aliasTy, props.addressSpace));
+        self.setGlobalSymbolProperties(val, props);
+        return val;
+    }
+
+    private function setGlobalSymbolProperties(PointerValue symbol, GlobalSymbolProperties|GlobalProperties props) {
+        if props.unnamedAddr {
+            jLLVMSetUnnamedAddr(symbol.LLVMValueRef, 1);
+        }
+        jLLVMSetLinkage(symbol.LLVMValueRef, linkageToInt(props.linkage));
+    }
+
     public function getIntrinsicDeclaration(IntrinsicFunctionName name) returns FunctionDecl {
         int id = intrinsicNameToId(name);
+        FunctionType fnType;
         if name is IntegerArithmeticIntrinsicName {
-            FunctionType fnType = {returnType: structType(["i64", "i1"]), paramTypes: ["i64", "i64"]};
-            PointerPointer paramTypes = PointerPointerFromTypes(fnType.paramTypes);
-            return new (jLLVMGetIntrinsicDeclaration(self.LLVMModule, id, paramTypes.jObject, 2), fnType, self.context);
+            fnType = { returnType: structType(["i64", "i1"]), paramTypes: ["i64", "i64"] };
         }
-        if name is "ptrmask.p1i8.i64" {
-            FunctionType fnType = {returnType: pointerType("i8", 1), paramTypes: [pointerType("i8", 1), "i64"]};
-            PointerPointer paramTypes = PointerPointerFromTypes(fnType.paramTypes);
-            return new (jLLVMGetIntrinsicDeclaration(self.LLVMModule, id, paramTypes.jObject, 2), fnType, self.context);
-
+        else if name == "expect.i1" {
+            fnType = { returnType: "i1", paramTypes: ["i1", "i1"] };
         }
-        panic error(string `${<string>name} not implemented`);
+        else {
+            fnType = { returnType: pointerType("i8", 1), paramTypes: [pointerType("i8", 1), "i64"] };
+        }
+        PointerPointer paramTypes = PointerPointerFromTypes(self.context, from var each in fnType.paramTypes select each);
+        // In cases we have multiple parameters of the same type we need to pass just one to get the correct overloaded
+        // function. Not sure why
+        int paramCount = name is IntegerArithmeticIntrinsicName|"expect.i1" ? 1 : fnType.paramTypes.length();
+        return new (jLLVMGetIntrinsicDeclaration(self.LLVMModule, id, paramTypes.jObject, paramCount), fnType, self.context,
+                    jLLVMIntrinsicGetType(self.context.LLVMContext, id, paramTypes.jObject, paramCount));
     }
 
     public function setTarget(TargetTriple targetTriple) {
         self.targetTriple = targetTriple;
         jLLVMSetTarget(self.LLVMModule, java:fromString(targetTriple));
     }
-}
 
+}
 
 function getLLVMCodeGenOptLevel(LLVMCodeGenOptLevel codeGenLevel) returns int {
     match codeGenLevel {
@@ -275,6 +363,12 @@ function jLLVMSetTarget(handle moduleRef, handle target) = @java:Method {
     paramTypes: ["org.bytedeco.llvm.LLVM.LLVMModuleRef", "java.lang.String"]
 } external;
 
+function jLLVMSetTarget2(handle moduleRef, handle target) = @java:Method {
+    name: "LLVMSetTarget",
+    'class: "org.bytedeco.llvm.global.LLVM",
+    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMModuleRef", "org.bytedeco.javacpp.BytePointer"]
+} external;
+
 function jLLVMSetInitializer(handle globalVar, handle constVar) = @java:Method {
     name: "LLVMSetInitializer",
     'class: "org.bytedeco.llvm.global.LLVM",
@@ -339,4 +433,77 @@ function jLLVMLinkModules2(handle dest, handle src) returns int = @java:Method {
     name: "LLVMLinkModules2",
     'class: "org.bytedeco.llvm.global.LLVM",
     paramTypes: ["org.bytedeco.llvm.LLVM.LLVMModuleRef", "org.bytedeco.llvm.LLVM.LLVMModuleRef"]
+} external;
+
+function jLLVMAddModuleFlag(handle m, int behavior, handle k, int kLen, handle val) = @java:Method {
+    name: "LLVMAddModuleFlag",
+    'class: "org.bytedeco.llvm.global.LLVM",
+    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMModuleRef", "int", "java.lang.String", "long", "org.bytedeco.llvm.LLVM.LLVMMetadataRef"]
+} external;
+
+function jLLVMAddAlias(handle m, handle valueTy, int addressSpace, handle aliasee, handle name) returns handle = @java:Method {
+    name: "LLVMAddAlias2",
+    'class: "org.bytedeco.llvm.global.LLVM",
+    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMModuleRef", "org.bytedeco.llvm.LLVM.LLVMTypeRef", "int", "org.bytedeco.llvm.LLVM.LLVMValueRef", "java.lang.String"]
+} external;
+
+function jLLVMDIBuilderFinalize(handle dBuilder) = @java:Method {
+    name: "LLVMDIBuilderFinalize",
+    'class: "org.bytedeco.llvm.global.LLVM",
+    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMDIBuilderRef"]
+} external;
+
+function jLLVMCreateTargetDataLayout(handle targetMachineRef) returns handle = @java:Method {
+    name: "LLVMCreateTargetDataLayout",
+    'class: "org.bytedeco.llvm.global.LLVM",
+    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMTargetMachineRef"]
+} external;
+
+function jLLVMCopyStringRepOfTargetData(handle targetDataRef) returns handle = @java:Method {
+    name: "LLVMCopyStringRepOfTargetData",
+    'class: "org.bytedeco.llvm.global.LLVM",
+    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMTargetDataRef"]
+} external;
+
+function jLLVMSetDataLayout(handle moduleRef, handle targetDataLayoutRef) = @java:Method {
+    name: "LLVMSetDataLayout",
+    'class: "org.bytedeco.llvm.global.LLVM",
+    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMModuleRef", "org.bytedeco.javacpp.BytePointer"]
+} external;
+
+function jLLVMCreatePassBuilderOptions() returns handle = @java:Method {
+    name: "LLVMCreatePassBuilderOptions",
+    'class: "org.bytedeco.llvm.global.LLVM",
+    paramTypes: []
+} external;
+
+function jLLVMDisposePassBuilderOptions(handle options) = @java:Method {
+    name: "LLVMDisposePassBuilderOptions",
+    'class: "org.bytedeco.llvm.global.LLVM",
+    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMPassBuilderOptionsRef"]
+} external;
+
+function jLLVMRunPasses(handle moduleRef, handle passes, handle targetMachine, handle options) returns handle = @java:Method {
+    name: "LLVMRunPasses",
+    'class: "org.bytedeco.llvm.global.LLVM",
+    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMModuleRef", "java.lang.String", "org.bytedeco.llvm.LLVM.LLVMTargetMachineRef",
+                 "org.bytedeco.llvm.LLVM.LLVMPassBuilderOptionsRef"]
+} external;
+
+function jLLVMGetErrorMessage(handle err) returns handle = @java:Method {
+    name: "LLVMGetErrorMessage",
+    'class: "org.bytedeco.llvm.global.LLVM",
+    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMErrorRef"]
+} external;
+
+function jLLVMIntrinsicGetType(handle context, int id, handle params, int paramCount) returns handle = @java:Method {
+    name: "LLVMIntrinsicGetType",
+    'class: "org.bytedeco.llvm.global.LLVM",
+    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMContextRef", "int", "org.bytedeco.javacpp.PointerPointer", "long"]
+} external;
+
+function jLLVMVerifyModule(handle moduleRef, int failureAction, handle err) returns int = @java:Method {
+    name: "LLVMVerifyModule",
+    'class: "org.bytedeco.llvm.global.LLVM",
+    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMModuleRef", "int", "org.bytedeco.javacpp.BytePointer"]
 } external;

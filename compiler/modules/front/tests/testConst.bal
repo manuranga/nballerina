@@ -1,28 +1,31 @@
 import ballerina/test;
-import wso2/nballerina.err;
 import wso2/nballerina.types as t;
 import wso2/nballerina.front.syntax as s;
 
-
-type ConstEvalTest [string,SimpleConst];
-
-class TestFoldContext {
-    // JBUG error if next line uncommented
-    // *FoldContext;
-    function lookupConst(string varName) returns s:FLOAT_ZERO|t:Value?|FoldError {
-        return ();
-    }
-    function semanticErr(err:Message msg, err:Position? pos = (), error? cause = ()) returns err:Semantic {
-        return err:semantic(msg, pos=pos, cause=cause);
-    }
-}
+type ConstEvalTest [string, t:SingleValue];
 
 @test:Config{ dataProvider: validConstExprs }
-function testConstExpr(string src, SimpleConst expected) {
-    s:Expr parsed = checkpanic s:parseExpression([src]);
-    TestFoldContext cx = new;
-    var result = foldExpr(cx, (), parsed);
-    test:assertTrue(result is s:ConstValueExpr && result.value == expected, "got: " + (result is s:ConstValueExpr ? result.value.toString()  : "not constant"));
+function testConstExpr(string src, t:SingleValue expected) {
+    s:SourceFile file = s:createSourceFile([src], { filename: "<internal>" });
+    s:Expr parsed = checkpanic s:parseExpression(file);
+    ModuleSymbols mod = { tc: t:typeContext(new) };
+    s:ConstDefn defn = {
+        startPos: 0,
+        endPos: 0,
+        namePos: 0,
+        name: "dummy",
+        part: {
+            file,
+            importDecls: [],
+            defns: [],
+            partIndex: 0
+        },
+        expr: parsed,
+        td: (),
+        vis: "public"
+    };
+    var result = resolveConstDefn(mod, defn);
+    test:assertTrue(result !is error && result[1] == expected, "got: " + (result is error ? "error" : result[1].toBalString()));
 }
 
 function validConstExprs() returns map<ConstEvalTest> {

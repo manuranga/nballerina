@@ -1,14 +1,5 @@
 import ballerina/jballerina.java;
 
-function toLLVmFunctionType(FunctionType fnType, Context context) returns handle {
-    int paramCount = fnType.paramTypes.length();
-    PointerPointer paramType = new (paramCount);
-    foreach var ty in fnType.paramTypes {
-        paramType.put(typeToLLVMType(ty));
-    }
-    return jLLVMFunctionType(typeToLLVMType(fnType.returnType), paramType.jObject, paramCount, 0);
-}
-
 // LLVM C-API don't differentiate between function declarations and definitions
 public type FunctionDefn Function;
 
@@ -27,66 +18,70 @@ function linkageToInt(Linkage linkage) returns int {
 }
 
 public distinct class Function {
-    handle LLVMFunction;
-    FunctionType fnType;
-    Context context;
-    function init(handle llvmFunction, FunctionType fnType, Context context) {
-        self.LLVMFunction = llvmFunction;
+    final handle LLVMValueRef;
+    final FunctionType fnType;
+    final Context context;
+    final PointerType ty;
+    final handle LLVMTypeRef;
+    function init(handle llvmFunction, FunctionType fnType, Context context, handle llvmType) {
+        self.LLVMValueRef = llvmFunction;
         jLLVMSetFunctionCallConv(llvmFunction, 0);
         self.fnType = fnType;
         self.context = context;
+        self.ty = pointerType(fnType);
+        self.LLVMTypeRef = llvmType;
     }
 
     public function getParam(int index) returns Value {
-        return new (jLLVMGetParam(self.LLVMFunction, index));
+        Type paramTy = self.fnType.paramTypes[index];
+        return dataValue(jLLVMGetParam(self.LLVMValueRef, index), paramTy);
     }
 
     public function appendBasicBlock(string? label = ()) returns BasicBlock {
         string bbLabel = label ?: "";
-        BasicBlock bb = new (jLLVMAppendBasicBlockInContext(self.context.LLVMContext, self.LLVMFunction, java:fromString(bbLabel)));
+        BasicBlock bb = new (jLLVMAppendBasicBlockInContext(self.context.LLVMContext, self.LLVMValueRef, java:fromString(bbLabel)));
         return bb;
     }
 
     public function setLinkage(Linkage linkage) {
         int linkageVal = linkageToInt(linkage);
-        jLLVMSetLinkage(self.LLVMFunction, linkageVal);
+        jLLVMSetLinkage(self.LLVMValueRef, linkageVal);
     }
 
     public function addEnumAttribute(EnumAttribute attribute) {
-        handle? attributeName = ();
-        int? index = ();
-        int? attributeNameLength = ();
-        if attribute is FunctionEnumAttribute {
-            index = -1;
-            attributeName = java:fromString(attribute);
-            string attributeContent = attribute;
-            attributeNameLength = attributeContent.length();
-        } else {
-            if attribute[0] == "return" {
+        int index;
+        string attributeContent;
+        match attribute {
+            ["return", var attr] => {
                 index = 0;
-            } else {
-                index = <int>attribute[0] + 1;
+                attributeContent = attr;
             }
-            string attributeContent = attribute[1];
-            attributeNameLength = attributeContent.length();
-            attributeName = java:fromString(attributeContent);
+            ["param", var i, var attr] => {
+                index = i + 1;
+                attributeContent = attr;
+            }
+            var attr => {
+                index = -1;
+                attributeContent = <FunctionEnumAttribute>attr;
+            }
         }
-        if attributeName is () || index is () || attributeNameLength is (){
-            panic error("Failed to convert the given attribute");
-        } else {
-            int attrKind = jLLVMGetEnumAttributeKindForName(attributeName, attributeNameLength);
-            handle attr = jLLVMCreateEnumAttribute(self.context.LLVMContext, attrKind, 0);
-            jLLVMAddAttributeAtIndex(self.LLVMFunction, index, attr);
-        }
+        handle attributeName = java:fromString(attributeContent);
+        int attrKind = jLLVMGetEnumAttributeKindForName(attributeName, attributeContent.length());
+        handle attr = jLLVMCreateEnumAttribute(self.context.LLVMContext, attrKind, 0);
+        jLLVMAddAttributeAtIndex(self.LLVMValueRef, index, attr);
     }
 
     public function setGC(string? name) {
         if name is string {
-            jLLVMSetGC(self.LLVMFunction, java:fromString(name));
+            jLLVMSetGC(self.LLVMValueRef, java:fromString(name));
         } 
         else {
-            jLLVMSetGC(self.LLVMFunction, java:fromString(""));
+            jLLVMSetGC(self.LLVMValueRef, java:fromString(""));
         }
+    }
+
+    public function setSubprogram(Metadata metadata) {
+        jLLVMSetSubprogram(self.LLVMValueRef, metadata.llvmMetadata);
     }
 }
 
@@ -149,4 +144,10 @@ function jLLVMSetGC(handle fn, handle name) = @java:Method {
     name: "LLVMSetGC",
     'class: "org.bytedeco.llvm.global.LLVM",
     paramTypes: ["org.bytedeco.llvm.LLVM.LLVMValueRef", "java.lang.String"]
+} external;
+
+function jLLVMSetSubprogram(handle fn, handle sp) = @java:Method {
+    name: "LLVMSetSubprogram",
+    'class: "org.bytedeco.llvm.global.LLVM",
+    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMValueRef", "org.bytedeco.llvm.LLVM.LLVMMetadataRef"]
 } external;

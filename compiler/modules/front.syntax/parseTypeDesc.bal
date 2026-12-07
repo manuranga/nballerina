@@ -1,109 +1,88 @@
 // Parsing of type descriptors
-import wso2/nballerina.err;
-
-// This is for the subset we currently support in the compiler
-function parseInlineTypeDesc(Tokenizer tok) returns InlineTypeDesc|err:Syntax {
-    Token? t = tok.current();
-    if t == "any" {
-        check tok.advance();
-        t = tok.current();
-        if t == "[" {
-            check tok.advance();
-            check tok.expect("]");
-            InlineArrayTypeDesc td = {};
-            return td;
-        }
-        return "any";
-    }
-    else if t is InlineBasicTypeDesc {
-        check tok.advance();
-        return parseInlineUnionTypeDesc(tok, t);
-    }
-    else if t is "map" {
-        check tok.advance();
-        check tok.expect("<");
-        check tok.expect("any");
-        check tok.expect(">");
-        InlineMapTypeDesc td = {};
-        return td;
-    }
-    return parseError(tok, "expected type descriptor");    
-}
-
-function parseInlineUnionTypeDesc(Tokenizer tok, InlineBasicTypeDesc td) returns InlineTypeDesc|err:Syntax {
-    InlineAltTypeDesc left = check parseInlineOptionalTypeDesc(tok, td);
-    while true {
-        Token? t = tok.current();
-        if t != "|" {
-            break;
-        }
-        check tok.advance();
-        t = tok.current();
-        if !(t is InlineBasicTypeDesc) {
-            return parseError(tok, "expected basic type name after |");
-        }
-        else {
-            check tok.advance();
-            var right = check parseInlineOptionalTypeDesc(tok, t);
-            InlineUnionTypeDesc u = { left, right };
-            left = u;
-        }
-    }
-    return left;
-}
-
-function parseInlineOptionalTypeDesc(Tokenizer tok, InlineBasicTypeDesc td) returns InlineAltTypeDesc|err:Syntax {
-    Token? t = tok.current();
-    if t == "?" {
-        check tok.advance();
-        return { left: td, right: "()" };
-    }
-    return td;
-}
+import wso2/nballerina.comm.err;
 
 function parseTypeDesc(Tokenizer tok) returns TypeDesc|err:Syntax {
-    if tok.current() == "function" {
-        check tok.advance();
-        return parseFunctionTypeDesc(tok);
-    }
     return parseUnion(tok);
 }
 
 function parseUnion(Tokenizer tok) returns TypeDesc|err:Syntax {
+    Position startPos = tok.currentStartPos();
     TypeDesc td = check parseIntersection(tok);
-    while tok.current() == "|" {
-        check tok.advance();
-        TypeDesc right = check parseIntersection(tok);
-        BinaryTypeDesc bin = { op: "|", left: td, right };
-        td = bin;
+    if tok.current() == "|" {
+        td = check finishBinaryTypeDesc(tok, "|", td, startPos);
     }
     return td;
 }
 
 function parseIntersection(Tokenizer tok) returns TypeDesc|err:Syntax {
-    TypeDesc td = check parsePostfixTypeDesc(tok);
-    while tok.current() == "&" {
-        check tok.advance();
-        TypeDesc right = check parsePostfixTypeDesc(tok);
-        BinaryTypeDesc bin = { op: "&", left: td, right };
-        td = bin;
+    Position startPos = tok.currentStartPos();
+    TypeDesc td = check parseUnaryTypeDesc(tok);
+    if tok.current() == "&" {
+        td = check finishBinaryTypeDesc(tok, "&", td, startPos);
     }
     return td;
 }
 
+function finishBinaryTypeDesc(Tokenizer tok, BinaryTypeOp op, TypeDesc lhs, Position startPos) returns BinaryTypeDesc|err:Syntax {
+    TypeDesc[] tds = [lhs];
+    Position[] opPos = [];
+    while tok.current() == op {
+        opPos.push(tok.currentStartPos());
+        check tok.advance();
+        TypeDesc right = op == "|" ? check parseIntersection(tok) : check parseUnaryTypeDesc(tok);
+        tds.push(right);
+    }
+    Position endPos = tok.previousEndPos();
+    return { startPos, endPos, opPos, op, tds };
+}
+
+function parseUnaryTypeDesc(Tokenizer tok) returns TypeDesc|err:Syntax {
+    if tok.current() == "!" {
+        Position startPos = tok.currentStartPos();
+        check tok.advance();
+        TypeDesc td = check parseUnaryTypeDesc(tok);
+        Position endPos = tok.previousEndPos();
+        UnaryTypeDesc unary = { startPos, endPos, op: "!", opPos: startPos, td };
+        return unary;
+    }
+    return parsePostfixTypeDesc(tok);
+}
+
 function parsePostfixTypeDesc(Tokenizer tok) returns TypeDesc|err:Syntax {
+    Position startPos = tok.currentStartPos();
     TypeDesc td = check parsePrimaryTypeDesc(tok);
     while true {
         if tok.current() == "?" {
+            Position opPos = tok.currentStartPos();
+            Position endPos = tok.currentEndPos();
             check tok.advance();
-            BinaryTypeDesc bin =  { op: "|", left: td, right: "()" };
-            td = bin;
+            UnaryTypeDesc optionalTd = {
+                startPos,
+                endPos,
+                op: "?",
+                opPos,
+                td
+            };
+            td = optionalTd;
         }
         else if tok.current() == "[" {
-            check tok.advance();
-            check tok.expect("]");
-            ListTypeDesc list = { members: [], rest: td };
-            td = list;
+            SimpleConstExpr?[] dimensions = [];
+            Position endPos;
+            while true {
+                check tok.advance();
+                if tok.current() == "]" {
+                    dimensions.push(());
+                } 
+                else {
+                    dimensions.push(check parseArrayLengthExpr(tok));
+                }
+                endPos = check tok.expectEnd("]");
+                if tok.current() != "[" {
+                    break;
+                }
+            }
+            ArrayTypeDesc array = { startPos, endPos, member: td , dimensions };
+            td = array;
         }
         else {
             break;
@@ -112,154 +91,133 @@ function parsePostfixTypeDesc(Tokenizer tok) returns TypeDesc|err:Syntax {
     return td;
 }
 
-final map<BuiltinIntSubtypeDesc> BUILTIN_INT_SUBTYPES = {
-    Signed8: "sint8",
-    Signed16: "sint16",
-    Signed32: "sint32",
-    Unsigned8: "uint8",
-    Unsigned16: "uint16",
-    Unsigned32: "uint32"
-};
-
 // Tokenizer is on first token of the type descriptor
 // Afterwards it is on the token immediately following the type descriptor
 function parsePrimaryTypeDesc(Tokenizer tok) returns TypeDesc|err:Syntax {
     Token? cur = tok.current();
+    Position startPos = tok.currentStartPos();
     match cur {
+        "function" => {
+            if tok.peek() == "(" {
+                check tok.advance();
+                return parseFunctionTypeDesc(tok);
+            }
+            else {
+                Position endPos = tok.currentEndPos();
+                check tok.advance();
+                // JBUG should not need cast #30191
+                return { startPos, endPos, builtinTypeName: <BuiltinTypeName>cur };
+            }
+        }
         "(" => {
             check tok.advance();
+            Position endPos;
             if tok.current() == ")" {
+                endPos = tok.currentEndPos();
                 check tok.advance();
-                return "()";
+                return { startPos, endPos, builtinTypeName: "null" };
             }
             TypeDesc td = check parseTypeDesc(tok);
-            check tok.expect(")");
-            return td;
+            endPos = check tok.expectEnd(")");
+            return { startPos, endPos, op: "(", opPos: startPos, td };
         }
         "boolean"
         | "decimal"
         | "float"
-        | "string"
-        | "xml"
         | "typedesc"
         | "handle"
         | "any"
+        | "anydata"
         | "never"
         | "json"
-        |  "readonly" => {
+        | "readonly"
+        | "null" => {
+            Position endPos = tok.currentEndPos();
             check tok.advance();
             // JBUG should not need cast #30191
-            return <LeafTypeDesc>cur;
+            return { startPos, endPos, builtinTypeName: <BuiltinTypeName>cur };
+        }
+        "string"
+        |"int" => {
+            Position qNamePos = tok.currentStartPos();
+            Position endPos = tok.currentEndPos();
+            check tok.advance();
+            if !tok.currentIsNoSpaceColon() {
+                // JBUG should not need cast #30191
+                return { startPos, endPos, builtinTypeName: <BuiltinTypeName>cur };
+            }
+            check tok.advance();
+            string typeName = check tok.expectIdentifier();
+            endPos = tok.previousEndPos();
+            return { startPos, endPos, prefix: <string>cur, typeName, qNamePos };
+        }
+        "xml" => {
+            Position pos = tok.currentStartPos();
+            Position endPos = tok.currentEndPos();
+            check tok.advance();
+            if tok.currentIsNoSpaceColon() {
+                check tok.advance();
+                string typeName = check tok.expectIdentifier();
+                endPos = tok.previousEndPos();
+                return { startPos, endPos, prefix: <string>cur, typeName, qNamePos: pos };
+            }
+            else if tok.current() == "<" {
+                TypeDesc constituent = check parseTypeParam(tok);
+                endPos = tok.previousEndPos();
+                return { startPos, endPos, constituent, pos };
+            }
+            return  { startPos, endPos, builtinTypeName: <BuiltinTypeName>cur };
         }
         "byte" => {
+            Position endPos = tok.currentEndPos();
             check tok.advance();
-            return "uint8";
+            return { startPos, endPos, builtinTypeName: "byte" };
         }
         "[" => {
             return parseTupleTypeDesc(tok);
         }
         "map" => {
             check tok.advance();
-            return <MappingTypeDesc>{ rest: check parseTypeParam(tok), fields: [] };
+            var rest = check parseTypeParam(tok);
+            Position endPos = tok.previousEndPos();
+            return { startPos, endPos, rest, fields: () };
         }
         "error" => {
+            Position endPos = tok.currentEndPos();
             check tok.advance();
             if tok.current() != "<" {
-                return "error";
+                return { startPos, endPos, builtinTypeName: "error" };
             }
-            return <ErrorTypeDesc>{ detail: check parseTypeParam(tok) };
-        }        
+            var detail = check parseTypeParam(tok);
+            endPos = tok.previousEndPos();
+            return { startPos, endPos, detail };
+        }
         "record" => {
-            return parseRecordTypeDesc(tok);         
+            return parseRecordTypeDesc(tok, startPos);
         }
-        "int" => {
+        "object" => {
+            return parseObjectTypeDesc(tok, startPos);
+        }
+        "table" => {
             check tok.advance();
-            if tok.current() != ":" {
-                return "int";
-            }
+            TypeDesc row = check parseTypeParam(tok);
+            Position endPos = tok.previousEndPos();
+            return { startPos, endPos, row };
+        }
+        [IDENTIFIER, var identifier] => {
+            Position qNamePos = tok.currentStartPos();
             check tok.advance();
-            Token? t = tok.current();
-            if t is [IDENTIFIER, string] {
-                var name = t[1];
-                BuiltinIntSubtypeDesc? desc = BUILTIN_INT_SUBTYPES[name];
-                if !(desc is ()) {
-                    check tok.advance();
-                    return desc;
-                }
-                return tok.err("unrecognized integer subtype '" + name + "'");
-            }
-            // match falls through to parseError
+            var [prefix, typeName] = check parseOptQualIdentifier(tok, identifier);
+            Position endPos = tok.previousEndPos();
+            return { startPos, endPos, prefix, typeName, qNamePos };
         }
-        [IDENTIFIER, var ref] => {
-            TypeDescRef r = { ref, pos: tok.currentPos() };
-            check tok.advance();
-            return r;
-        }
-        [STRING_LITERAL, var str] => {
-            check tok.advance();
-            return <SingletonTypeDesc>{ value: str };
-        }
-        [DECIMAL_NUMBER, _]
-        | [HEX_INT_LITERAL, _]
-        | [DECIMAL_FP_NUMBER, _, _] => {
-            return parseNumericLiteralTypeDesc(tok, ());
-        }
-        "-" => {
-            err:Position signPos = tok.currentPos();
-            check tok.advance();
-            return parseNumericLiteralTypeDesc(tok, signPos);
-        }
-        "true" => {
-            check tok.advance();
-            return <SingletonTypeDesc>{ value: true };
-        }
-        "false" => {
-            check tok.advance();
-            return <SingletonTypeDesc>{ value: false };
-        }
+    }
+    Position endPos = tok.currentEndPos();
+    SimpleConstExpr valueExpr = check parseSimpleConstExpr(tok);
+    if valueExpr is ExtendedLiteralExpr {
+        return { startPos, endPos, valueExpr };
     }
     return parseError(tok);
-}
-
-// It would be cleaner to handle this using const folding, but there are obstacles:
-// it treats conversion errors as semantic errors, but at this point we can only return syntax errors;
-// we don't have what we need to create a context.
-// Another approach would be to have a kind of TypeDesc that refers to an NumericLiteralExpr and then convert in resolveTypes.
-// XXX Revisit when floats (and maybe decimals) are fully incorporated in the front-end.
-function parseNumericLiteralTypeDesc(Tokenizer tok, err:Position? signPos = ()) returns SingletonTypeDesc|err:Syntax {
-    NumericLiteralExpr expr = check parseNumericLiteralExpr(tok);
-    if expr is FpLiteralExpr {
-        var f = float:fromString(expr.untypedLiteral);
-        if f is error {
-            return tok.err(`invalid float literal ${expr.untypedLiteral}`); // don't think this should happen
-        }
-        else {
-            float value = f;
-            if signPos != () {
-                value = -value;
-            }
-            return { value };
-        }
-    }
-    else {
-        var n = intFromIntLiteral(expr.base, expr.digits);
-        if n is error {
-            return tok.err(`invalid integer literal ${expr.digits}`);
-        }
-        else {
-            int value;
-            if signPos == () {
-                value = n;
-            }
-            else if n == int:MIN_VALUE {
-                return tok.err(`-${expr.digits} overflows`);
-            }
-            else {
-                value = -n;
-            }
-            return { value };
-        }
-    }
 }
 
 function parseTypeParam(Tokenizer tok) returns TypeDesc|err:Syntax {
@@ -272,56 +230,74 @@ function parseTypeParam(Tokenizer tok) returns TypeDesc|err:Syntax {
 }
 
 // current token should be "("
-function parseFunctionTypeDesc(Tokenizer tok, string[]? paramNames = ()) returns FunctionTypeDesc|err:Syntax {
+function parseFunctionTypeDesc(Tokenizer tok, FunctionParam[]? namedParams = ()) returns FunctionTypeDesc|err:Syntax {
     // skip "function"
+    Position startPos = tok.currentStartPos();
     check tok.expect("(");
-    TypeDesc[] args = [];
+    FunctionTypeParam[] params = namedParams ?: [];
     while true {
         if tok.current() == ")" {
             break;
         }
-        args.push(check parseTypeDesc(tok));
-        match tok.current() {
-            [IDENTIFIER, var paramName] => {
-                if !(paramNames is ()) {
-                    paramNames.push(paramName);
-                }
-                check tok.advance();
+        Position paramStartPos = tok.currentStartPos();
+        TypeDesc td = check parseTypeDesc(tok);
+        if tok.current() == "..." {
+            check tok.advance();
+            params.push(check finishParam(tok, td, paramStartPos, namedParams == (), true));
+            if tok.current() == ")" {
+                break;
             }
-            _ => {
-                if !(paramNames is ()) {
-                    return parseError(tok);
-                }
+            else {
+                return parseError(tok, "parameter after rest parameter");
             }
+        }
+        else {
+            params.push(check finishParam(tok, td, paramStartPos, namedParams == (), false));
         }
         if tok.current() == "," {
             check tok.advance();
         }
     }
+    Position endPos = tok.previousEndPos();
     // on ")"
     check tok.advance();
-    TypeDesc ret;
+    TypeDesc? ret = ();
     if tok.current() == "returns" {
         check tok.advance();
         ret = check parseTypeDesc(tok);
     }
-    else {
-        ret = "()";
+    endPos = tok.previousEndPos();
+    return { startPos, endPos, params, ret };
+}
+
+function finishParam(Tokenizer tok, TypeDesc typeDesc, Position startPos, boolean allowUnnamed, boolean isRest) returns FunctionTypeParam|FunctionParam|err:Syntax {
+    Token? t = tok.current();
+    if !allowUnnamed || t is [IDENTIFIER, string] {
+        return finishFunctionParam(tok, typeDesc, startPos, isRest);
     }
-    return <FunctionTypeDesc>{ args, ret };
+    return { startPos, endPos: tok.previousEndPos(), name: (), namePos: (), td: typeDesc, isRest };
+}
+
+function finishFunctionParam(Tokenizer tok, TypeDesc typeDesc, Position startPos, boolean isRest) returns FunctionParam|err:Syntax {
+    Position namePos = tok.currentStartPos();
+    string name = check tok.expectIdentifier();
+    return { startPos, endPos: tok.currentEndPos(), name, namePos, td: typeDesc, isRest };
 }
 
 // current token is []
-function parseTupleTypeDesc(Tokenizer tok) returns ListTypeDesc|err:Syntax {
+function parseTupleTypeDesc(Tokenizer tok) returns TupleTypeDesc|err:Syntax {
     TypeDesc[] members = [];
-    TypeDesc rest = "never";
+    Position startPos = tok.currentStartPos();
     check tok.advance();
+    Position endPos = tok.currentEndPos();
+    TypeDesc? rest = ();
     if tok.current() != "]" {
         while true {
             TypeDesc td = check parseTypeDesc(tok);
             if tok.current() == "..." {
                 rest = td;
                 check tok.advance();
+                break;
             }
             else {
                 members.push(td);
@@ -336,35 +312,132 @@ function parseTupleTypeDesc(Tokenizer tok) returns ListTypeDesc|err:Syntax {
             return parseError(tok);
         }
     }
+    endPos = tok.currentEndPos();
     check tok.advance();
-    return {members, rest};
+    return { startPos, endPos, members, rest };
 }
 
-function parseRecordTypeDesc(Tokenizer tok) returns MappingTypeDesc|err:Syntax {
+function parseRecordTypeDesc(Tokenizer tok, Position startPos) returns MappingTypeDesc|err:Syntax {
     check tok.advance();
-    check tok.expect("{|");
+    match tok.current() {
+        "{|" => {
+            return parseExclusiveRecordTypeDesc(tok, startPos);
+        }
+        "{" => {
+            return parseInclusiveRecordTypeDesc(tok, startPos);
+        }
+        _ => {
+            return parseError(tok);
+        }
+    }
+}
+
+function parseObjectTypeDesc(Tokenizer tok, Position startPos) returns ObjectTypeDesc|err:Syntax {
+    check tok.advance();
+    check tok.expect("{");
+    MemberDesc[] members = [];
+    while tok.current() != "}" {
+        Position fieldStartPos = tok.currentStartPos();
+        // We can have fields with function values
+        check tok.expect("public");
+        boolean isMethod = tok.current() == "function" && tok.peek() != "(";
+        MemberDesc memberDesc = isMethod ? check parseMethodMemberDesc(tok, fieldStartPos):
+                                           check parseFieldMemberDesc(tok, fieldStartPos);
+        members.push(memberDesc);
+    }
+    Position endPos = tok.currentEndPos();
+    check tok.advance();
+    return { startPos, endPos, members };
+}
+
+function parseFieldMemberDesc(Tokenizer tok, Position startPos) returns FieldMemberDesc|err:Syntax {
+    TypeDesc td = check parseTypeDesc(tok);
+    Position namePos = tok.currentStartPos();
+    string name = check tok.expectIdentifier();
+    Position endPos = check tok.expectEnd(";");
+    return { name, namePos, td, startPos, endPos };
+}
+
+function parseMethodMemberDesc(Tokenizer tok, Position startPos) returns MethodMemberDesc|err:Syntax {
+    check tok.advance();
+    Position namePos = tok.currentStartPos();
+    string name;
+    Token? t = tok.current();
+    match t {
+        [IDENTIFIER, var identifier] => {
+            name = identifier;
+        }
+        "map"|"start" => {
+            // JBUG cast
+            name = <string>t;
+        }
+        _ => {
+            // JBUG name is not initialized otherwise
+            name = "";
+            return parseError(tok, "expected a valid method name");
+        }
+    }
+    check tok.advance();
+    // passing [] to parseFunctionTypeDesc to ensure parameters are named
+    FunctionTypeDesc td = check parseFunctionTypeDesc(tok, []);
+    Position endPos = check tok.expectEnd(";");
+    return { name, namePos, td, startPos, endPos };
+}
+
+function parseExclusiveRecordTypeDesc(Tokenizer tok, Position startPos) returns MappingTypeDesc|err:Syntax {
+    check tok.advance();
     FieldDesc[] fields = [];
     TypeDesc? rest = ();
     while tok.current() != "|}" {
-        if !(rest is ()) {
+        if rest != () {
             return parseError(tok);
         }
-        TypeDesc td = check parseTypeDesc(tok);
-        match tok.current() {
-            "..." => {
-                rest = td;
-                check tok.advance();
-            }
-            [IDENTIFIER, var name] => {
-                check tok.advance();
-                fields.push({name, typeDesc: td});
-            }
-            _ => {
-                return parseError(tok);
-            }
+        Position fieldStartPos = tok.currentStartPos();
+        boolean ro = false;
+        if tok.current() == "readonly" {
+            ro = true;
+            check tok.advance();
         }
-        check tok.expect(";");
+        TypeDesc td = check parseTypeDesc(tok);
+        if tok.current() == "..." {
+            rest = td;
+            check tok.advance();
+            check tok.expect(";");
+        }
+        else {
+            fields.push(check parseFieldDesc(tok, td, ro, fieldStartPos));
+        }
     }
+    Position endPos = tok.currentEndPos();
     check tok.advance();
-    return { fields, rest: rest ?: "never" };
+    return { startPos, endPos, fields, rest };
+}
+
+function parseInclusiveRecordTypeDesc(Tokenizer tok, Position startPos) returns MappingTypeDesc|err:Syntax {
+    check tok.advance();
+    FieldDesc[] fields = [];
+    while tok.current() != "}" {
+        Position fieldStartPos = tok.currentStartPos();
+        boolean ro = false;
+        if tok.current() == "readonly" {
+            ro = true;
+            check tok.advance();
+        }
+        TypeDesc td = check parseTypeDesc(tok);
+        fields.push(check parseFieldDesc(tok, td, ro, fieldStartPos));
+    }
+    Position endPos = tok.currentEndPos();
+    check tok.advance();
+    return { startPos, endPos, fields, rest: INCLUSIVE_RECORD_TYPE_DESC };
+}
+
+function parseFieldDesc(Tokenizer tok, TypeDesc typeDesc, boolean ro, Position startPos) returns FieldDesc|err:Syntax {
+    string name = check tok.expectIdentifier();
+    boolean opt = false;
+    if tok.current() == "?" {
+        opt = true;
+        check tok.advance();
+    }
+    Position endPos = check tok.expectEnd(";");
+    return { startPos, endPos, name, typeDesc, ro, opt };
 }

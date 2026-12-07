@@ -1,89 +1,124 @@
 import wso2/nballerina.bir;
-import wso2/nballerina.front;
 import wso2/nballerina.nback;
-import wso2/nballerina.err;
-import wso2/nballerina.print.llvm;
+import wso2/nballerina.comm.err;
+import wso2/nballerina.comm.diagnostic as d;
 
 import ballerina/io;
 import ballerina/file;
 
-type CompileError err:Any?|io:Error;
+type CompileError err:Diagnostic|io:Error|file:Error;
 
-public type Options record {|
-    boolean testJsonTypes = false;
+public type Options record {
     boolean showTypes = false;
+    int? debugLevel;
+    // outDir also implies treating each file as a separate module
     string? outDir = ();
+    // With outDir, each output goes at its source's path relative to rootDir, rather than directly in outDir
+    string? rootDir = ();
+    string? expectOutDir = ();
     string? gc = ();
-|};
+    string? htmlError = ();
+    boolean bir = false;
+    *OutputOptions;
+};
 
-const LOWER = "abcdefghijklmnopqrstuvwxyz";
-const UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-const string VALID_GC_NAME_CHARS = LOWER + UPPER + "-_";
-# The preferred output extension for the output filename.
-const OUTPUT_EXTENSION = ".ll";
+const DEFAULT_ROOT_MODULE_NAME = "root";
+final bir:ModuleId DEFAULT_ROOT_MODULE_ID = { org: "", names: [DEFAULT_ROOT_MODULE_NAME] };
+
 const SOURCE_EXTENSION = ".bal";
+const TEST_EXTENSION = ".balt";
 public function main(string[] filenames, *Options opts) returns error? {
-    string? gc = check validGcName(opts.gc);
-    foreach string filename in filenames {
-        if opts.testJsonTypes {
-            check testJsonTypes(filename);
-            continue;
+    if filenames.length() == 0 {
+        return error("no input files");
+    }
+    if opts.showTypes {
+        if filenames.length() > 1 {
+            return error("multiple input files not supported with --showTypes");
         }
-        if opts.showTypes {
-            check showTypes(filename);
-            continue;
-        }
-        check compileFile(filename, gc, opts);
-    }  
-}
-
-function validGcName(string? gcName) returns string|error? {
-    if gcName is () {
-        return ();
-    } 
+        check printDiagnostic(showTypes([{ filename: filenames[0] }]));
+        return;
+    }
+    nback:Options nbackOptions = {
+        gcName: check nback:validGcName(opts.gc),
+        debugLevel: check nback:validDebugLevel(opts.debugLevel)
+    };
+    int errorFileCount = 0;
+    d:Printer dPrinter;
+    string? errorFilename = opts.htmlError;
+    if errorFilename != () {
+        dPrinter = new d:HtmlPrinter(errorFilename);
+    }
     else {
-        foreach var c in gcName {
-            if !VALID_GC_NAME_CHARS.includes(c) { 
-                return error("invalid gc name " + gcName); 
+        dPrinter = new d:ConsolePrinter(io:stderr);
+    }
+    foreach string filename in filenames {
+        var [basename, ext] = basenameExtension(filename);
+        if ext == SOURCE_EXTENSION {
+            string outputBasename = check chooseOutputBasename(basename, opts);
+            Emitter emitter;
+            if opts.bir {
+                emitter = new BirEmitter(outputBasename);
+            }
+            else {
+                emitter = new LlvmEmitter(outputBasename, nbackOptions, opts);
+            }
+            CompileError? err = compileBalFile({ filename }, basename, emitter);
+            if err is err:Internal {
+                panic error(d:toString(err.detail()), err);
+            }
+            else if err is err:Diagnostic {
+                errorFileCount += 1;
+                dPrinter.print(err.detail());
+            }
+            else {
+                _ = check err;
             }
         }
-        return gcName;
+        else if ext == TEST_EXTENSION {
+            error? err = compileBaltFile(filename, basename, check file:parentPath(check chooseOutputBasename(basename, opts)), nbackOptions, opts);
+            if err != () {
+                errorFileCount += 1;
+                io:println(err.message());
+            }
+        }
+        else if ext == () {
+            return error("input filename must have a .bal or .balt extension");
+        }
+        else {
+            return error(d:messageFormat(`unsupported extension ${ext}`));
+        }
+    }
+    check dPrinter.close();
+    if errorFileCount != 0 {
+        string files = errorFileCount == 1 ? "file" : "files";
+        return error(string `compilation of ${errorFileCount} ${files} failed`);
     }
 }
 
-//  outputFilename of () means don't output anything
-function compileFile(string filename, string? gcName, *Options opts) returns CompileError {
-    string? outputFileName = checkpanic chooseOutputFilename(filename, opts.outDir);
-    bir:ModuleId id = {
-       names: [filename],
-       organization: "dummy"
-    };
-    bir:Module birMod = check front:loadModule(filename, id);
-    llvm:Context context = new;
-    llvm:Module llMod = check nback:buildModule(birMod, context, {gcName: gcName});
-
-    if nback:target != "" {
-        llMod.setTarget(nback:target);
+function printDiagnostic(CompileError? err) returns CompileError? {
+    if err is err:Diagnostic {
+        foreach string line in d:format(err.detail()) {
+            io:fprintln(io:stderr, line);
+        }
     }
-
-    if outputFileName != () {
-        check llMod.printModuleToFile(outputFileName);
-    }
+    return err;
 }
 
-function chooseOutputFilename(string sourceFilename, string? outDir) returns string|error? {
-    string filename;
+// Basename here means filename without extension
+function chooseOutputBasename(string sourceBasename, Options opts) returns string|error {
+    string? outDir = opts.outDir;
+    string? rootDir = opts.rootDir;
     if outDir == () {
-        filename = sourceFilename;
+        return sourceBasename;
+    }
+    else if rootDir == () {
+        return check file:joinPath(outDir, check file:basename(sourceBasename));
     }
     else {
-        filename = check file:joinPath(outDir, check file:basename(sourceFilename));
+        string outputBasename = check file:joinPath(outDir, check file:relativePath(rootDir, sourceBasename));
+        check file:createDir(check file:parentPath(outputBasename), file:RECURSIVE);
+        return outputBasename;
     }
-    var [base, extension] = basenameExtension(filename);
-    if extension != SOURCE_EXTENSION {
-        return error("filename must end with " + SOURCE_EXTENSION);
-    }
-    return base + OUTPUT_EXTENSION;
 }
 
 // Note that this converts extension to lower case

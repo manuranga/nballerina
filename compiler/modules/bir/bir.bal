@@ -1,20 +1,28 @@
 import wso2/nballerina.types as t;
-import wso2/nballerina.err;
+import wso2/nballerina.comm.err;
+import wso2/nballerina.comm.diagnostic as d;
 
 public type SemType t:SemType;
+public type Position d:Position;
+public type File d:File;
 
 public type Module object {
     public function getId() returns ModuleId;
     // A SemType of a potentially recursive type uses integers to refer to definitions
     // which are in arrays in this.
-    public function getTypeCheckContext() returns t:TypeCheckContext;
-    public function getFunctionDefns() returns readonly & FunctionDefn[];
+    public function getTypeContext() returns t:Context;
+    public function getFunctions() returns Function[];
+    public function hasCaptureInsn(int i) returns boolean;
     public function generateFunctionCode(int i) returns FunctionCode|err:Semantic|err:Unimplemented;
-    public function getPrefixForModuleId(ModuleId id) returns string?;
+    public function symbolToString(int partIndex, Symbol sym) returns string;
+    // Get the File for a give part index
+    public function getPartFile(int partIndex) returns File;
+    public function getPartFiles() returns File[];
+    public function finish() returns err:Semantic?;
 };
 
 public type ModuleId readonly & record {|
-    string? organization = ();
+    string org;
     [string, string...] names;
     // this omits the version, because programs cannot have two versions of the same module
 |};
@@ -32,15 +40,31 @@ public type ModuleDefn record {|
 # A label is an index of a basic block in the basicBlock.
 public type Label int;
 
+# A RegionIndex is an index of a region in the regions array.
+public type RegionIndex int;
+
+public type Function FunctionDefn | AnonFunction;
+
+public type FunctionBase record {|
+    FunctionDecl decl;
+    # The position of the definition
+    Position position;
+    # The index of the function in the module
+    int index;
+    readonly...;
+|};
+
 # The definition of a function.
 public type FunctionDefn readonly & record {|
     *ModuleDefn;
-    # Name within the module
-    InternalSymbol symbol;
-    # The signature of the function
-    FunctionSignature signature;
-    # The position of the definition
-    err:Position position;
+    *FunctionBase;
+    # Index of source part in which the definition occurs
+    int partIndex;
+|};
+
+public type AnonFunction readonly & record {|
+    *FunctionBase;
+    Function parent;
 |};
 
 public type InternalSymbol readonly & record {|
@@ -50,29 +74,18 @@ public type InternalSymbol readonly & record {|
 
 public type Symbol InternalSymbol|ExternalSymbol;
 
-public function symbolToString(Module mod, Symbol sym) returns string {
-    string prefix;
-    if sym is InternalSymbol {
-        prefix = "";
-    }
-    else {
-        ModuleId modId = sym.module;
-        string? importPrefix = mod.getPrefixForModuleId(modId);
-        if importPrefix == () {
-            string? org = modId.organization;
-            string orgString = org == () ? "" : org + "/";
-            prefix = "{" + orgString  + ".".'join(...sym.module.names) + "}";
-        }
-        else {
-            prefix = importPrefix + ":";
-        }
-    }
-    return prefix + sym.identifier;
-}
+public type FunctionRef ExternalFunctionRef | InternalFunctionRef;
 
-public type FunctionRef readonly & record {|
-    Symbol symbol;
-    FunctionSignature signature;
+public type ExternalFunctionRef readonly & record {|
+    ExternalSymbol symbol;
+    t:FunctionSignature erasedSignature;
+    t:FunctionSignature signature;
+|};
+
+public type InternalFunctionRef readonly & record {|
+    int index;
+    t:FunctionSignature erasedSignature;
+    t:FunctionSignature signature;
 |};
 
 # A function's code is represented as a factored control flow graph.
@@ -88,18 +101,26 @@ public type FunctionCode record {|
     BasicBlock[] blocks = [];
     # Registers indexed by number
     Register[] registers = [];
+    # Single-entry single-exit regions
+    Region[] regions = [];
 |};
 
-# This represents the signature of a function definition.
-# We don't need to convert this to a `SemType` unless
-# the definition is converted to a function value,
-# by referencing the name of the function as a variable
-# reference.
-public type FunctionSignature readonly & record {|
-    SemType returnType;
-    SemType[] paramTypes;
-    SemType? restParamType = ();
+# This is sufficient until we support named parameters and default values.
+public type FunctionDecl t:FunctionSignature;
+
+public type Region record {|
+    Label entry;
+    Label? exit = ();
+    RegionIndex? parent = ();
+    RegionKind kind;
 |};
+
+public enum RegionKind {
+    # Region whose entry block has a CondBranchInsn and is the destination of a backward branch
+    REGION_LOOP,
+    # Region whose entry block has a CondBranchInsn and is not a destination of a backward branch
+    REGION_COND
+}
 
 # A basic block.
 # Normal control flow proceeds implicitly through the members of the insns array.
@@ -133,23 +154,148 @@ public function createBasicBlock(FunctionCode code, string? name = ()) returns B
     return bb;
 }
 
+public function discardBasicBlocksFrom(FunctionCode code, BasicBlock firstToDiscard) {
+    code.blocks.setLength(firstToDiscard.label);
+}
+
 public function lastInsnRef(BasicBlock bb) returns InsnRef {
     return { block: bb.label, index: bb.insns.length() - 1 };
 }
 
-public type Register readonly & record {|
+public const PARAM_REGISTER_KIND = "param";
+public const VAR_REGISTER_KIND = "var";
+public const FINAL_REGISTER_KIND = "final";
+public const CAPTURED_REGISTER_KIND = "captured";
+
+public const NARROW_REGISTER_KIND = "narrow";
+public const TMP_REGISTER_KIND = "tmp";
+public const ASSIGN_TMP_REGISTER_KIND = "=tmp";
+
+public type DeclRegisterKind PARAM_REGISTER_KIND|VAR_REGISTER_KIND|FINAL_REGISTER_KIND;
+public type RegisterKind DeclRegisterKind|CAPTURED_REGISTER_KIND|NARROW_REGISTER_KIND|TMP_REGISTER_KIND|ASSIGN_TMP_REGISTER_KIND;
+
+public type RegisterBase record {|
+    RegisterKind kind;
     # Unique identifier within a function
     # Always >= 0
     int number;
     SemType semType;
-    string? varName;
+    Position? pos;
+    string? name;
 |};
 
-public function createRegister(FunctionCode code, SemType semType, string? varName = ()) returns Register {
-    int number = code.registers.length();
-    Register r = { number, semType, varName };
+public type DeclRegister ParamRegister|VarRegister|FinalRegister;
+public type Register DeclRegister|NarrowRegister|TmpRegister|AssignTmpRegister|CapturedRegister;
+
+public type RegisterScope readonly & record {|
+    RegisterScope? scope;
+    Position startPos;
+    Position endPos;
+|};
+
+public type DeclRegisterBase record {|
+    *RegisterBase;
+    RegisterScope scope;
+    Position pos;
+    string name;
+    DeclRegisterKind kind;
+|};
+
+public type TmpRegister readonly & record {|
+    *RegisterBase;
+    TMP_REGISTER_KIND kind = TMP_REGISTER_KIND;
+|};
+
+public type AssignTmpRegister readonly & record {|
+    *RegisterBase;
+    ASSIGN_TMP_REGISTER_KIND kind = ASSIGN_TMP_REGISTER_KIND;
+|};
+
+public type CapturedRegister readonly & record {|
+    *RegisterBase;
+    CAPTURED_REGISTER_KIND kind = CAPTURED_REGISTER_KIND;
+    CapturableRegister captured;
+    RegisterScope scope;
+    string name;
+|};
+
+public type NarrowRegister readonly & record {|
+    *RegisterBase;
+    // Register that was narrowed. Could be another NarrowRegister.
+    Register underlying;
+    // It's name comes from the underlying register.
+    () name = ();
+    NARROW_REGISTER_KIND kind = NARROW_REGISTER_KIND;
+|};
+
+public type ParamRegister readonly & record {|
+    *DeclRegisterBase;
+    PARAM_REGISTER_KIND kind = PARAM_REGISTER_KIND;
+|};
+
+public type VarRegister readonly & record {|
+    *DeclRegisterBase;
+    VAR_REGISTER_KIND kind = VAR_REGISTER_KIND;
+|};
+
+public type FinalRegister readonly & record {|
+    *DeclRegisterBase;
+    FINAL_REGISTER_KIND kind = FINAL_REGISTER_KIND;
+|};
+
+public function createVarRegister(FunctionCode code, SemType semType, Position pos, string name, RegisterScope scope) returns VarRegister {
+    VarRegister r = { number: code.registers.length(), semType, pos, name, scope };
     code.registers.push(r);
     return r;
+}
+
+public function createFinalRegister(FunctionCode code, SemType semType, Position pos, string name, RegisterScope scope) returns FinalRegister {
+    FinalRegister r = { number: code.registers.length(), semType, pos, name, scope };
+    code.registers.push(r);
+    return r;
+}
+
+public function createNarrowRegister(FunctionCode code, SemType semType, Register underlying, Position? pos = ()) returns NarrowRegister {
+    NarrowRegister r = { number: code.registers.length(), underlying, semType, pos };
+    code.registers.push(r);
+    return r;
+}
+
+public function createCapturedRegister(FunctionCode code, SemType semType, CapturableRegister captured, string name, RegisterScope scope, Position? pos = ()) returns CapturedRegister {
+    CapturedRegister r = { number: code.registers.length(), captured, semType, pos, scope, name };
+    code.registers.push(r);
+    return r;
+}
+
+public function createParamRegister(FunctionCode code, SemType semType, Position pos, string name, RegisterScope scope) returns ParamRegister {
+    ParamRegister r = { number: code.registers.length(), semType, pos, name, scope };
+    code.registers.push(r);
+    return r;
+}
+
+public function createTmpRegister(FunctionCode code, SemType semType, Position? pos = (), string? name = ()) returns TmpRegister {
+    TmpRegister r = { number: code.registers.length(), semType, pos, name };
+    code.registers.push(r);
+    return r;
+}
+
+public function createAssignTmpRegister(FunctionCode code, SemType semType, Position? pos = (), string? name = ()) returns AssignTmpRegister {
+    AssignTmpRegister r = { number: code.registers.length(), semType, pos, name };
+    code.registers.push(r);
+    return r;
+}
+
+public function getRegister(FunctionCode code, int number) returns Register {
+    return code.registers[number];
+}
+
+public function unnarrow(Register reg) returns Register {
+    if reg is NarrowRegister {
+        return unnarrow(reg.underlying);
+    }
+    else {
+        return reg;
+    }
 }
 
 public type ArithmeticBinaryOp "+" | "-" | "*" | "/" | "%";
@@ -164,6 +310,11 @@ public enum InsnName {
     INSN_INT_BITWISE_BINARY,
     INSN_FLOAT_ARITHMETIC_BINARY,
     INSN_FLOAT_NEGATE,
+    INSN_DECIMAL_ARITHMETIC_BINARY,
+    INSN_CONVERT_TO_INT,
+    INSN_CONVERT_TO_FLOAT,
+    INSN_CONVERT_TO_DECIMAL,
+    INSN_DECIMAL_NEGATE,
     INSN_COMPARE,
     INSN_EQUALITY,
     INSN_BOOLEAN_NOT,
@@ -171,67 +322,129 @@ public enum InsnName {
     INSN_LIST_GET,
     INSN_LIST_SET,
     INSN_MAPPING_CONSTRUCT_RW,
+    // MappingGetInsn has two potential names
     INSN_MAPPING_GET,
+    INSN_MAPPING_FILLING_GET,
     INSN_MAPPING_SET,
     INSN_STR_CONCAT,
+    INSN_ERROR_CONSTRUCT,
     INSN_RET,
     INSN_ABNORMAL_RET,
-    INSN_CALL,
+    INSN_CALL_DIRECT,
+    INSN_CALL_INDIRECT,
+    INSN_CAPTURE,
     INSN_INVOKE,
     INSN_ASSIGN,
-    INSN_COND_NARROW,
     INSN_TYPE_CAST,
     INSN_TYPE_TEST,
     INSN_BRANCH,
     INSN_COND_BRANCH,
+    INSN_TYPE_COND_BRANCH,
+    INSN_TYPE_MERGE,
     INSN_CATCH,
     INSN_PANIC
 }
 
-# All instructions are a subtype of this.
-public type InsnBase record {
+# The fields common to all instructions.
+public type InsnBase record {|
     # The name of the instruction.
     # The name says what kind of instruction it is.
     # Whether an instruction is a terminator or a PPI is determined
     # just by its name.
     InsnName name;
-};
+    # Position based on the AST node that generated the instruction
+    Position pos;
+|};
+
+public type ResultInsnBase record {|
+    *InsnBase;
+    TmpRegister result;
+|};
 
 public type Insn 
     IntArithmeticBinaryInsn|IntNoPanicArithmeticBinaryInsn|IntBitwiseBinaryInsn
     |FloatArithmeticBinaryInsn|FloatNegateInsn
+    |DecimalArithmeticBinaryInsn|DecimalNegateInsn
+    |ConvertToIntInsn|ConvertToFloatInsn|ConvertToDecimalInsn
     |BooleanNotInsn|CompareInsn|EqualityInsn
     |ListConstructInsn|ListGetInsn|ListSetInsn
     |MappingConstructInsn|MappingGetInsn|MappingSetInsn
-    |StringConcatInsn|RetInsn|AbnormalRetInsn|CallInsn
-    |AssignInsn|CondNarrowInsn|TypeCastInsn|TypeTestInsn
-    |BranchInsn|CondBranchInsn|CatchInsn|PanicInsn;
+    |StringConcatInsn|RetInsn|AbnormalRetInsn|CallDirectInsn|CallIndirectInsn|CaptureInsn
+    |AssignInsn|TypeCastInsn|TypeTestInsn|TypeMergeInsn
+    |BranchInsn|TypeCondBranchInsn|CondBranchInsn|CatchInsn|PanicInsn|ErrorConstructInsn;
 
 public type Operand ConstOperand|Register;
-public type SimpleConstOperand ()|boolean|int|float;
-public type ConstOperand SimpleConstOperand|string;
-public type StringOperand string|Register;
-public type IntOperand int|Register;
-public type FloatOperand float|Register;
-public type BooleanOperand boolean|Register;
-public type FunctionOperand FunctionRef|Register;
+
+public type ConstOperand readonly & record {|
+    t:SemType semType;
+    t:SingleValue|FunctionRef value;
+|};
+
+public type SingleValueConstOperand  readonly & record {|
+    t:SemType semType;
+    t:SingleValue value;
+|};
+
+public type NilConstOperand readonly & record {|
+    t:SemType semType;
+    () value;
+|};
+
+public final NilConstOperand NIL_OPERAND = { value: (), semType: t:NIL };
+
+public type BooleanConstOperand readonly & record {|
+    t:SemType semType;
+    boolean value;
+|};
+
+public type IntConstOperand readonly & record {|
+    t:SemType semType;
+    int value;
+|};
+
+public type DecimalConstOperand readonly & record {|
+    t:SemType semType;
+    decimal value;
+|};
+
+public type FloatConstOperand readonly & record {|
+    t:SemType semType;
+    float value;
+|};
+
+public type StringConstOperand readonly & record {|
+    t:SemType semType;
+    string value;
+|};
+
+public type FunctionConstOperand readonly & record {|
+    t:SemType semType;
+    FunctionRef value;
+|};
+
+public type IntOperand IntConstOperand|Register;
+public type FloatOperand FloatConstOperand|Register;
+public type DecimalOperand DecimalConstOperand|Register;
+public type BooleanOperand BooleanConstOperand|Register;
+public type StringOperand StringConstOperand|Register;
+
+public function operandHasType(t:Context tc, Operand operand, t:SemType semType) returns boolean {
+    return t:isSubtype(tc, operand.semType, semType);
+}
 
 # Perform a arithmetic operand on ints with two operands.
 # This is a PPI.
 public type IntArithmeticBinaryInsn readonly & record {|
-    *InsnBase;
+    *ResultInsnBase;
     INSN_INT_ARITHMETIC_BINARY name = INSN_INT_ARITHMETIC_BINARY;
     ArithmeticBinaryOp op;
-    Register result;
     IntOperand[2] operands;
-    err:Position position;
 |};
 
 # Concatenate strings, returns a new string
 public type StringConcatInsn readonly & record {|
-    *InsnBase;
+    *ResultInsnBase;
     INSN_STR_CONCAT name = INSN_STR_CONCAT;
-    Register result;
     StringOperand[2] operands;
 |};
 
@@ -239,111 +452,159 @@ public type StringConcatInsn readonly & record {|
 # It is an optimization to be used only when the compiler can prove that a panic is impossible;
 # the NO_PANIC version of % must not be used if first operand is int:MIN_VALUE and second operand is -1.
 public type IntNoPanicArithmeticBinaryInsn readonly & record {|
-    *InsnBase;
+    *ResultInsnBase;
     INSN_INT_NO_PANIC_ARITHMETIC_BINARY name = INSN_INT_NO_PANIC_ARITHMETIC_BINARY;
     ArithmeticBinaryOp op;
-    Register result;
     IntOperand[2] operands;
 |};
 
 public type IntBitwiseBinaryInsn readonly & record {|
-    *InsnBase;
+    *ResultInsnBase;
     INSN_INT_BITWISE_BINARY name = INSN_INT_BITWISE_BINARY;
     BitwiseBinaryOp op;
-    Register result;
     IntOperand[2] operands;
 |};
 
 # Perform logical not operation on a boolean.
 public type BooleanNotInsn readonly & record {|
-    *InsnBase;
+    *ResultInsnBase;
     INSN_BOOLEAN_NOT name = INSN_BOOLEAN_NOT;
-    Register result;
     Register operand;
 |};
 
 // This is not a PPI
 public type FloatArithmeticBinaryInsn readonly & record {|
-    *InsnBase;
+    *ResultInsnBase;
     INSN_FLOAT_ARITHMETIC_BINARY name = INSN_FLOAT_ARITHMETIC_BINARY;
     ArithmeticBinaryOp op;
-    Register result;
     FloatOperand[2] operands;
-    err:Position position;
+|};
+
+// This panics for overflows, invalid decimals, divide by zero.
+// So this is a PPI.
+public type DecimalArithmeticBinaryInsn readonly & record {|
+    *ResultInsnBase;
+    INSN_DECIMAL_ARITHMETIC_BINARY name = INSN_DECIMAL_ARITHMETIC_BINARY;
+    ArithmeticBinaryOp op;
+    DecimalOperand[2] operands;
 |};
 
 public type FloatNegateInsn readonly & record {|
-    *InsnBase;
+    *ResultInsnBase;
     INSN_FLOAT_NEGATE name = INSN_FLOAT_NEGATE;
-    Register result;
     Register operand;
 |};
 
-public type OrderType "float"|"int"|"boolean"|"string";
-# This does ordered comparision
+public type DecimalNegateInsn readonly & record {|
+    *ResultInsnBase;
+    INSN_DECIMAL_NEGATE name = INSN_DECIMAL_NEGATE;
+    Register operand;
+|};
+
+# If the operand is a float or decimal, then convert it to an int.
+# Otherwise leave the operand unchanged.
+# The intersection of the operand type with float|decimal must be non-empty.
+# The result type must be `(T - (float|decimal))|int`,
+# where T is the operand type.
+# This panics if the conversion cannot be performed, so is a PPI.
+public type ConvertToIntInsn readonly & record {|
+    *ResultInsnBase;
+    INSN_CONVERT_TO_INT name = INSN_CONVERT_TO_INT;
+    Register operand;
+|};
+
+# If the operand is an int or decimal, then convert it to a float.
+# Otherwise leave the operand unchanged.
+# The intersection of the operand type with int|decimal must be non-empty.
+# The result type must be `(T - (int|decimal))|float`,
+# where T is the operand type.
+# This is not a PPI.
+public type ConvertToFloatInsn readonly & record {|
+    *ResultInsnBase;
+    INSN_CONVERT_TO_FLOAT name = INSN_CONVERT_TO_FLOAT;
+    Register operand;
+|};
+
+# If the operand is an int or float, then convert it to a decimal.
+# Otherwise leave the operand unchanged.
+# The intersection of the operand type with int|float must be non-empty.
+# The result type must be `(T - (int|float))|decimal`,
+# where T is the operand type.
+# This panics if the conversion cannot be performed, so is a PPI.
+public type ConvertToDecimalInsn readonly & record {|
+    *ResultInsnBase;
+    INSN_CONVERT_TO_DECIMAL name = INSN_CONVERT_TO_DECIMAL;
+    Register operand;
+|};
+
+# This does ordered comparison
 # Equality and inequality are done by equal
 public type CompareInsn readonly & record {|
-    *InsnBase;
+    *ResultInsnBase;
     INSN_COMPARE name = INSN_COMPARE;
     OrderOp op;
-    OrderType orderType;
-    Register result;
     Operand[2] operands;
 |};
 
 # Constructs a new mutable list value.
 public type ListConstructInsn readonly & record {|
+    *ResultInsnBase;
     INSN_LIST_CONSTRUCT_RW name = INSN_LIST_CONSTRUCT_RW;
     // The type of the result gives the inherent type of the constructed list
-    Register result;
     Operand[] operands;
 |};
 
 # Gets a member of a list at a specified index.
 # This is a PPI (since the index may be out of bounds).
 public type ListGetInsn readonly & record {|
+    *ResultInsnBase;
     INSN_LIST_GET name = INSN_LIST_GET;
-    Register result;
-    Register list;
-    IntOperand operand;
-    err:Position position;
+    // fill must be false unless the result type is a subtype of list or mapping
+    boolean fill = false;  // if true do a filling read
+    [Register, IntOperand] operands;
 |};
 
 # Sets a member of a list at a specified index.
 # This is a PPI (since the index may be out of bounds).
 public type ListSetInsn readonly & record {|
+    *InsnBase;
     INSN_LIST_SET name = INSN_LIST_SET;
-    Register list;
-    IntOperand index;
-    // operand is the value to store in the list
-    Operand operand;
-    err:Position position;
+    [Register, IntOperand, Operand] operands;
 |};
 
 # Constructs a new mutable list value.
 public type MappingConstructInsn readonly & record {|
+    *ResultInsnBase;
     INSN_MAPPING_CONSTRUCT_RW name = INSN_MAPPING_CONSTRUCT_RW;
     // The type of the result gives the inherent type of the constructed list
-    Register result;
     string[] fieldNames;
     Operand[] operands;
 |};
 
 # Gets a member of a mapping with a specified key.
-# This returns nil if there is no such member.
-# So this is not a PPI
+# INSN_MAPPING_GET returns nil if there is no such member; this is not a PPI.
+# INSN_MAPPING_FILLING_GET fills if there is no such member; this is a PPI
+# The filling version 
 public type MappingGetInsn readonly & record {|
-    INSN_MAPPING_GET name = INSN_MAPPING_GET;
-    Register result;
+    *ResultInsnBase;
+    INSN_MAPPING_GET|INSN_MAPPING_FILLING_GET name;
     [Register, StringOperand] operands;
 |};
 
 # Sets a member of a mapping with a specified key.
 # This is a PPI.
 public type MappingSetInsn readonly & record {|
+    *InsnBase;
     INSN_MAPPING_SET name = INSN_MAPPING_SET;
     [Register, StringOperand, Operand] operands;
-    err:Position position;
+|};
+
+# Constructs an error value.
+# Operand must be of type string.
+public type ErrorConstructInsn readonly & record {|
+    *ResultInsnBase;
+    INSN_ERROR_CONSTRUCT name = INSN_ERROR_CONSTRUCT;
+    StringOperand operand;
 |};
 
 # This does equality expressions.
@@ -353,29 +614,102 @@ public type MappingSetInsn readonly & record {|
 // Should this mean this is a PPI? Should we distinguish these as different
 // kind of instruction.
 public type EqualityInsn readonly & record {|
-    *InsnBase;
+    *ResultInsnBase;
     INSN_EQUALITY name = INSN_EQUALITY;
     EqualityOp op;
-    Register result;
     Operand[2] operands;
 |};
 
-# Call a function.
-# This is a not a terminator.
-# This is a PPI. A panic in the called function
+public type FunctionOperand FunctionConstOperand|Register;
+
+# The common supertype of the two call instructions.
+# The following applies to both instructions.
+# It is not a terminator.
+# It will be a PPI. A panic in the called function
 # goes to the onPanic label in the basic block.
+# (This isn't implemented yet, since we haven't implemented `trap`.)
 # Regardless of where the function itself panics,
 # any function call could result in a stack overflow panic.
-# XXX This does not handle functions that don't return
-# (i.e. with return type of never)
-public type CallInsn readonly & record {|
-    *InsnBase;
-    # Position in the source that resulted in the instruction
-    err:Position? position;
-    INSN_CALL name = INSN_CALL;
-    Register result;
-    FunctionOperand func;
-    Operand[] args;
+# It can also panic due to memory allocation for uniform function call
+# (Panics due to memory allocation are not handled gracefully)
+#
+# The first operand is the function value to be called;
+# this operand must be a subtype of the function basic type.
+# The remaining operands are the arguments.
+# A function value has an inherent type, which is determined
+# by the declared parameter types and return type; these types are
+# called atomic types. In an atomic function type, the type of the parameters
+# of the function is represented as a tuple type; when the function is declared
+# with a rest parameter, the last member descriptor in the tuple type
+# will be a rest descriptor.
+# In general, function types can be unions and intersections of atomic function types.
+# The semantics of function call in Ballerina are that the arguments
+# are a list. Static type checking of a call ensures that the list of arguments passed to
+# a function value belongs to the tuple type for the parameters of the inherent type
+# of the function value.
+# In all cases, it is the responsibility of the caller to deal with rest arguments
+# in the call expression, by splicing the rest argument into the list of all the arguments;
+# the call instructions assume this splicing has already taken place.
+# In the normal case, it is similarly the responsibility of the callee to handle
+# rest parameters in the function definition, by constructing a list from the corresponding
+# trailing part of the list of all the arguments, before binding this list to the rest parameter.
+# However, in some cases it is possible to shortcut the callee's handling of the rest
+# parameter, by having the caller construct the list to be bound to the rest parameter;
+# we call this shortcut `restParamIsList`.
+# The two instructions differ in how they distinguish the case `restParamIsList` is in effect.
+# A t:FunctionSignature represents the parameter types after the list has been
+# constructed for the rest parameter.
+# SUBSET We do not yet support functions with a return type of never
+public type CallInsnBase record {|
+    *ResultInsnBase;
+    # The name of call instruction.
+    INSN_CALL_DIRECT|INSN_CALL_INDIRECT name;
+    # The operands of the instruction.
+    # The first member of the list is the function to be called;
+    # the remaining members are the arguments.
+    [FunctionOperand, Operand...] operands;
+|};
+
+# Call a function, when the function value is constant.
+# This means that the function to be called is known at compile-time.
+# At the machine code level, it can potentially be implemented by
+# a branch to a known address.
+# It also implies that the type of the function is atomic and so there
+# is a single tuple type known at compile time for the arguments.
+# With this instruction, we therefore do not need additional information to
+# determine whether `restParamIsList` is in effect:
+# it is in effect if and only if this tuple type ends with a rest descriptor.
+public type CallDirectInsn readonly & record {|
+    *CallInsnBase;
+    INSN_CALL_DIRECT name = INSN_CALL_DIRECT;
+    [FunctionConstOperand, Operand...] operands;
+|};
+
+# Call a function value, when the function value is not constant.
+# At the machine code level, this will typically be implemented by
+# an indirect branch.
+# The `restParamIsList` field determines whether `restParamIsList`
+# is in effect (as described above in `CallInsnBase`).
+# If `restParamIsList` is true, then the type of the first operand,
+# which is a function type, must be atomic.
+public type CallIndirectInsn readonly & record {|
+    *CallInsnBase;
+    INSN_CALL_INDIRECT name = INSN_CALL_INDIRECT;
+    [Register, Operand...] operands;
+    boolean restParamIsList;
+|};
+
+# A NarrowRegister is captured by value, so it must not narrow a VarRegister.
+public type CapturableRegister CapturedRegister|DeclRegister|NarrowRegister;
+
+# Create a function value from an AnonFunction.
+# The operands are the values for the captured registers.
+public type CaptureInsn readonly & record {|
+    *ResultInsnBase;
+    INSN_CAPTURE name = INSN_CAPTURE;
+    # Given functionIndex could be used in only one CaptureInsn
+    int functionIndex;
+    [CapturableRegister...] operands;
 |};
 
 # Assign a value to a register.
@@ -384,7 +718,7 @@ public type CallInsn readonly & record {|
 public type AssignInsn readonly & record {|
     *InsnBase;
     INSN_ASSIGN name = INSN_ASSIGN;
-    Register result;
+    AssignTmpRegister|VarRegister|FinalRegister|CapturedRegister result;
     Operand operand;
 |};
 
@@ -397,12 +731,10 @@ public type AssignInsn readonly & record {|
 # typeof(result) <: typeof(operand)
 # semType not empty
 public type TypeCastInsn readonly & record {|
-    *InsnBase;
+    *ResultInsnBase;
     INSN_TYPE_CAST name = INSN_TYPE_CAST;
-    Register result;
     Register operand;
     SemType semType;
-    err:Position position;
 |};
 
 
@@ -414,57 +746,38 @@ public type TypeCastInsn readonly & record {|
 # and can require memory allocation and thus can potentially
 # panic. Probably need to distinguish these.
 public type TypeTestInsn readonly & record {|
-    *InsnBase;
+    *ResultInsnBase;
     INSN_TYPE_TEST name = INSN_TYPE_TEST;
     # Gets result of test.
     # Must be exactly type boolean
-    Register result;
     # Holds value to be tested.
     Register operand;
     SemType semType;
+    boolean negated;
 |};
 
-
-# A type narrowing that is based on the result of one or more previous instructions.
-# The result in each case is a boolean and the instruction is a TypeTestInsn or an EqualInsn.
-# Usually this would require a TypeCastInsn, but the compiler emits this
-# to support Ballerina's type narrowing feature, when it knows the cast
-# would succeed.
-# The basis field describes the basis for the narrowing.
-# This can can be verified in two parts.
-# First, verify that the data flow through the basic blocks guarantees instructions
-# must have had the results describe in the basis field.
-# In particular, a block referenced in an InsnResult must end
-# with a CondBranchInsn whose operand comes from the result of the condition
-# (possibly via a BooleanNotInsn).
-# Second, verify that the results described in the basis field justify the
-# narrowing.
-public type CondNarrowInsn readonly & record {|
+# Branch to one of two labels depending on whether operand belongs to semType,
+# narrowing operand to ifTrueRegister or ifFalseRegister on entry to the destination.
+# The TypeCondBranchInsn is the only predecessor of ifTrue and of ifFalse.
+# This is a terminator.
+public type TypeCondBranchInsn readonly & record {|
     *InsnBase;
-    INSN_COND_NARROW name = INSN_COND_NARROW;
-    Register result;
+    INSN_TYPE_COND_BRANCH name = INSN_TYPE_COND_BRANCH;
     Register operand;
-    Result basis;
+    t:SemType semType;
+    Label ifTrue;
+    Label ifFalse;
+    NarrowRegister ifTrueRegister;
+    NarrowRegister ifFalseRegister;
 |};
 
-public type Result InsnResult|OrResult|AndResult;
-
-public type OrResult readonly & record {|
-    Result[] or;
-|};
-
-public type AndResult readonly & record {|
-    Result[] and;
-|};
-
-// An instruction that is the basis of a narrowing.
-// The execution of the instruction having the specified result
-// is the basis for the narrowing.
-public type InsnResult readonly & record {|
-    // Where the insn is
-    InsnRef insn;
-    // Result of the insn
-    boolean result;
+public type TypeMergeInsn readonly & record {|
+    *InsnBase;
+    INSN_TYPE_MERGE name = INSN_TYPE_MERGE;
+    NarrowRegister result;
+    // operands.length() > 1 && operands.length() == predecessors.length()
+    Register[] operands;
+    Label[] predecessors;
 |};
 
 # Return normally from a function.
@@ -507,9 +820,8 @@ public type PanicInsn readonly & record {|
 # with the panic to be stored in the result register.
 # This is a very simplified form of a LLVM landingpad.
 public type CatchInsn readonly & record {|
-    *InsnBase;
+    *ResultInsnBase;
     INSN_CATCH name = INSN_CATCH;
-    Register result;
 |};
 
 # Conditionally branch to one of two labels based on a boolean operand.
@@ -529,6 +841,7 @@ public type BranchInsn readonly & record {|
     *InsnBase;
     INSN_BRANCH name = INSN_BRANCH;
     Label dest;
+    boolean backward = false;
 |};
 
 
@@ -546,12 +859,17 @@ final readonly & map<true> PPI_INSNS = {
     // panicking but for now we don't
     // If we allow this, we need to be careful about not generating
     // code from the catch block if the only PPIs in the basic block are calls.
-    // [INSN_CALL]: true,
+    // [INSN_CALL_DIRECT]: true,
+    // [INSN_CALL_INDIRECT]: true,
     [INSN_PANIC]: true,
     [INSN_INT_ARITHMETIC_BINARY]: true,
+    [INSN_DECIMAL_ARITHMETIC_BINARY]: true,
+    [INSN_CONVERT_TO_INT]: true,
+    [INSN_CONVERT_TO_DECIMAL]: true,
     [INSN_TYPE_CAST]: true,
     [INSN_LIST_GET]: true,
     [INSN_LIST_SET]: true,
+    [INSN_MAPPING_FILLING_GET]: true,
     [INSN_MAPPING_SET]: true
 };
 

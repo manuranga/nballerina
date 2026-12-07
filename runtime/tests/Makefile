@@ -1,12 +1,14 @@
-TESTPROGS=string_hash string_cmp string_concat string_len immediate_string tagged_ptr
+# Make sure these are in .gitignore
+TESTPROGS=string_hash string_cmp string_concat string_len immediate_string tagged_ptr error_print error_backtrace1 error_backtrace2 demangle list_construct
 # following will test balrt_inline, and must be named inlinert_*
-TESTINLINERTPROGS=inlinert_float
+TESTINLINERTPROGS=inlinert_float inlinert_int inlinert_string inlinert_list
 TESTPROG_STAMPS=$(addsuffix .stamp, $(TESTPROGS) $(TESTINLINERTPROGS))
 TESTPROG_PROF_RAW=$(addsuffix .profraw, $(TESTPROGS))
 TESTPROG_PROF = test.profdata
 TESTPROG_EXE=$(addprefix -object ./, $(TESTPROGS))
-
-all: $(TESTPROGS)
+SHELL=/bin/bash
+TESTLIB=$(addprefix ../,$(LL_BCS) $(LIB))
+all: $(TESTPROGS) $(TESTINLINERTPROGS)
 
 test: $(TESTPROG_STAMPS)
 
@@ -17,6 +19,11 @@ testCoverage: $(TESTPROG_PROF_RAW) $(TESTPROG_PROF)
 
 $(TESTPROG_PROF): $(TESTPROG_PROF_RAW)
 	llvm-profdata merge -sparse $(TESTPROG_PROF_RAW) -o $@
+
+error_backtrace%.stamp: error_backtrace%
+	set -o pipefail; \
+	./$< | ./error_backtrace.sh $<.txt
+	touch $@ 
 
 %.stamp: %
 	./$<
@@ -35,10 +42,16 @@ inlinert_%.bc: inlinert_unlinked_%.bc
 inlinert_%: inlinert_%.bc
 	$(CLANG) $(CFLAGS) -o ./$@ $< ../$(LIB)
 
-%: %.c
-	$(CLANG) $(CFLAGS) -o ./$@ $< ../$(LIB)
+# XXX DWARF 4, because the vendored libbacktrace reads no __debug_addr from Mach-O, which DWARF 5 needs
+$(filter error%, $(TESTPROGS)): error%: error%.c
+	$(CLANG) -gdwarf-4 -o ./$@ $< $(TESTLIB)
+
+$(filter-out error%, $(TESTPROGS)): %: %.c
+	$(CLANG) $(CFLAGS) -o ./$@ $< $(TESTLIB)
 
 clean:
 	-rm -f $(TESTPROGS) $(TESTPROG_STAMPS) $(TESTPROG_PROF_RAW) $(TESTPROG_PROF)
+
+$(TESTPROGS) $(TESTINLINERTPROGS): ../balrt.h $(TESTLIB)
 
 .PHONY: all test clean

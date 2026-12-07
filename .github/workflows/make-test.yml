@@ -6,39 +6,225 @@ on:
   pull_request:
     branches: [ main ]
   workflow_dispatch:
-  
-jobs:
-  test:
-    runs-on: ubuntu-latest
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  platforms:
+    runs-on: ubuntu-latest
+    outputs:
+      os: ${{ steps.os.outputs.os }}
     steps:
-      - uses: actions/checkout@v2
-      - name: Install LLVM
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # macOS runners are scarce, so PRs use them only for changes that may differ by platform
+      - id: os
         run: |
-          sudo apt-get install llvm-11
-      - name: Cache jBallerina
-        id: cache-jbal
-        uses: actions/cache@v2
+          if [ "${{ github.event_name }}" != pull_request ] || git diff --name-only ${{ github.event.pull_request.base.sha }} HEAD | grep -qE '^(runtime/|llvm_jni/|compiler/modules/nback/|\.github/|test/[^/]*$|[^/]*$)'; then
+            echo 'os=["ubuntu-24.04", "macos-latest"]' >> $GITHUB_OUTPUT
+          else
+            echo 'os=["ubuntu-24.04"]' >> $GITHUB_OUTPUT
+          fi
+  test:
+    needs: platforms
+    env:
+      JBAL_VERSION: '2201.14.2'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        # Homebrew has no Intel bottle of LLVM 23
+        os: ${{ fromJSON(needs.platforms.outputs.os) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - name: Cache brew for LLVM (macOS)
+        id: cache-llvm
+        if: runner.os == 'macOS'
+        uses: actions/cache@v6
         with:
           path: |
-            ~/ballerina-linux-swan-lake-beta2
-          key: jbal-slbeta2
-      - name: Download jBallerina
-        if: steps.cache-jbal.outputs.cache-hit != 'true'
+            ~/Library/Caches/Homebrew/
+          key: brew-llvm-${{ runner.arch }}
+      - name: Install LLVM (macOS)
+        if: runner.os == 'macOS'
         run: |
-          curl -L https://github.com/ballerina-platform/ballerina-distribution/releases/download/vswan-lake-beta2/ballerina-linux-swan-lake-beta2.zip > $HOME/ballerina-linux-swan-lake-beta2.zip
-          unzip "$HOME/ballerina-linux-swan-lake-beta2.zip" -d "$HOME"
-          chmod +x "$HOME/ballerina-linux-swan-lake-beta2/bin/bal"
-      - name: Install jBallerina
+          brew install --overwrite python@3.12 llvm
+          echo "$(brew --prefix llvm)/bin" >> $GITHUB_PATH
+      - name: Install LLVM (linux)
+        if: runner.os == 'Linux'
         run: |
-          echo "$HOME/ballerina-linux-swan-lake-beta2/bin/" >> $GITHUB_PATH
+          ./.github/install-llvm.sh 23
+          echo "LLVM_SUFFIX=-23" >> $GITHUB_ENV
+      - name: Cache jBallerina
+        id: cache-jbal
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/ballerina-${{ env.JBAL_VERSION }}-*.*
+          key: jbal-${{ env.JBAL_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+      - name: Download jBallerina deb
+        if: steps.cache-jbal.outputs.cache-hit != 'true' && runner.os == 'Linux'
+        run: |
+          curl -L "https://github.com/ballerina-platform/ballerina-distribution/releases/download/v$JBAL_VERSION/ballerina-$JBAL_VERSION-swan-lake-linux-x64.deb" > $HOME/ballerina-$JBAL_VERSION-swan-lake-linux-x64.deb
+      - name: Install jBallerina deb
+        if: runner.os == 'Linux'
+        run: |
+          sudo dpkg -i $HOME/ballerina-$JBAL_VERSION-swan-lake-linux-x64.deb
+          echo "/usr/lib/ballerina/bin" >> $GITHUB_PATH
+          echo "/usr/lib/ballerina/dependencies/jdk-25.0.5+8-jre/bin" >> $GITHUB_PATH
+      - name: Download jBallerina zip
+        if: steps.cache-jbal.outputs.cache-hit != 'true' && runner.os == 'macOs'
+        run: |
+          curl -L "https://github.com/ballerina-platform/ballerina-distribution/releases/download/v$JBAL_VERSION/ballerina-$JBAL_VERSION-swan-lake-macos-arm.zip" > $HOME/ballerina-$JBAL_VERSION-swan-lake-macos-arm.zip
+      - name: Install jBallerina zip
+        if: runner.os == 'macOs'
+        run: |
+          unzip -q $HOME/ballerina-$JBAL_VERSION-swan-lake-macos-arm.zip -d $HOME/jbal
+          echo "$HOME/jbal/ballerina-$JBAL_VERSION-swan-lake-macos-arm/bin" >> $GITHUB_PATH
+          echo "JAVA=$HOME/jbal/ballerina-$JBAL_VERSION-swan-lake-macos-arm/dependencies/jdk-25.0.5+8-jre/bin/java" >> $GITHUB_ENV
       - name: Test
         run: |
+          echo "useing clang=`which clang` llvm-as=`which llvm-as` bal=`which bal`"
           make -j2 test
+      # SSTT's web build needs Wasm GC
+      - uses: actions/setup-node@v7
+        if: runner.os == 'Linux'
+        with:
+          node-version: 22
+      - name: Check types against SSTT
+        if: runner.os == 'Linux'
+        run: make -C extra/sstt test
+      - name: Check test/ll is up to date
+        run: |
+          make -C test update
+          git add -A test/ll
+          git diff --cached --exit-code --stat test/ll || { echo "::error::test/ll differs from the compiler's output; run make -C test update"; exit 1; }
       - name: Archive test ouput
         if: ${{ failure() }}
-        uses: actions/upload-artifact@v2
+        uses: actions/upload-artifact@v7
         with:
-          name: test output
+          name: test output ${{ matrix.os }}
+          path: |
+            test/out
+            conformance/out
+
+  test-sanitizers:
+    env:
+      JBAL_VERSION: '2201.14.2'
+      LLVM_SUFFIX: '-23'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install LLVM
+        run: ./.github/install-llvm.sh 23
+      - name: Cache jBallerina
+        id: cache-jbal
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/ballerina-${{ env.JBAL_VERSION }}-*.*
+          key: jbal-${{ env.JBAL_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+      - name: Download jBallerina deb
+        if: steps.cache-jbal.outputs.cache-hit != 'true'
+        run: |
+          curl -L "https://github.com/ballerina-platform/ballerina-distribution/releases/download/v$JBAL_VERSION/ballerina-$JBAL_VERSION-swan-lake-linux-x64.deb" > $HOME/ballerina-$JBAL_VERSION-swan-lake-linux-x64.deb
+      - name: Install jBallerina deb
+        run: |
+          sudo dpkg -i $HOME/ballerina-$JBAL_VERSION-swan-lake-linux-x64.deb
+          echo "/usr/lib/ballerina/bin" >> $GITHUB_PATH
+          echo "/usr/lib/ballerina/dependencies/jdk-25.0.5+8-jre/bin" >> $GITHUB_PATH
+      - name: Test with sanitizers
+        env:
+          # -fno-sanitize=function until #44 is fixed
+          CFLAGS: >-
+            -O1 -g -fno-omit-frame-pointer
+            -fsanitize=address,undefined -fno-sanitize=function -fno-sanitize-recover=all
+            -fsanitize-ignorelist=${{ github.workspace }}/runtime/sanitize-ignore.txt
+          # The runtime has no GC, so everything leaks
+          ASAN_OPTIONS: detect_leaks=0
+        run: |
+          make -C compiler all
+          make -C runtime dist
+          make -C test -j4 test
+      - name: Archive test ouput
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: sanitizer test output
+          path: |
+            test/out
+
+  proofs:
+    env:
+      Z3_VERSION: '5.4.1'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check tag.h is generated from tag.bal
+        run: |
+          cd runtime && ./gentag.sh
+          git diff --exit-code tag.h || { echo "::error::runtime/tag.h differs from tag.bal; run runtime/gentag.sh"; exit 1; }
+      - name: Cache Z3
+        id: cache-z3
+        uses: actions/cache@v6
+        with:
+          path: ~/z3-${{ env.Z3_VERSION }}-x64-glibc-2.39
+          key: z3-${{ env.Z3_VERSION }}
+      # Ubuntu's Z3 4.8 times out on some of the proofs
+      - name: Download Z3
+        if: steps.cache-z3.outputs.cache-hit != 'true'
+        run: |
+          curl -sSL -o z3.zip "https://github.com/Z3Prover/z3/releases/download/z3-$Z3_VERSION/z3-$Z3_VERSION-x64-glibc-2.39.zip"
+          unzip -q z3.zip -d $HOME
+      - name: Install Z3
+        run: echo "$HOME/z3-$Z3_VERSION-x64-glibc-2.39/bin" >> $GITHUB_PATH
+      - name: Prove the value encodings
+        run: make -C runtime/proofs test
+
+  test-jni:
+    env:
+      JBAL_VERSION: '2201.14.2'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install LLVM for the runtime's bitcode
+        run: ./.github/install-llvm.sh 22
+      - name: Cache jBallerina
+        id: cache-jbal
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/ballerina-${{ env.JBAL_VERSION }}-*.*
+          key: jbal-${{ env.JBAL_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+      - name: Download jBallerina deb
+        if: steps.cache-jbal.outputs.cache-hit != 'true' && runner.os == 'Linux'
+        run: |
+          curl -L "https://github.com/ballerina-platform/ballerina-distribution/releases/download/v$JBAL_VERSION/ballerina-$JBAL_VERSION-swan-lake-linux-x64.deb" > $HOME/ballerina-$JBAL_VERSION-swan-lake-linux-x64.deb
+      - name: Install jBallerina deb
+        if: runner.os == 'Linux'
+        run: |
+          sudo dpkg -i $HOME/ballerina-$JBAL_VERSION-swan-lake-linux-x64.deb
+          echo "/usr/lib/ballerina/bin" >> $GITHUB_PATH
+          echo "/usr/lib/ballerina/dependencies/jdk-25.0.5+8-jre/bin" >> $GITHUB_PATH
+      - name: Cache maven dependencies
+        id: cache-maven
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.m2/repository
+          key: maven-${{ hashFiles('llvm_jni/pom.xml') }}
+      - name: Test JNI
+        run: |
+          cd llvm_jni
+          make test -j 6 BAL_CONFIG=BallerinaLinuxAMD64.toml
+      - name: Archive test ouput
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: jni test output
           path: |
             test/out

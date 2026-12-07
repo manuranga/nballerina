@@ -1,0 +1,13 @@
+<project>
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>org.wso2</groupId>
+    <artifactId>nBallerina</artifactId>
+    <version>0.1</version>
+    <dependencies>
+        <dependency>
+            <groupId>org.bytedeco</groupId>
+            <artifactId>llvm-platform</artifactId>
+            <version>22.1.8-1.5.14</version>
+        </dependency>
+    </dependencies>
+</project>

@@ -1,121 +1,406 @@
-// There is an integer for each uniform type.
-// Uniform types are like basic types except that each selectively immutable
-// basic type is split into two uniform types, one immutable and on mutable.
+import wso2/nballerina.comm.lib;
 
-// JBUG #31751 bad, sad if UT_OBJECT_RW + 1
-public const UT_COUNT = 0x17;
+// There is an integer for each basic type.
 
-const int UT_MASK = (1 << UT_COUNT) - 1;
+public const VT_COUNT = BT_OBJECT + 1;
 
-const int UT_COUNT_RO = 0x10;
-const int UT_READONLY = (1 << UT_COUNT_RO) - 1;
+const int VT_MASK = (1 << VT_COUNT) - 1;
 
-const int UT_RW_MASK = UT_MASK & ~UT_READONLY;
+const int VT_COUNT_INHERENTLY_IMMUTABLE = 0xA;
+public const int VT_INHERENTLY_IMMUTABLE = (1 << VT_COUNT_INHERENTLY_IMMUTABLE) - 1;
 
+public type BasicTypeCode
+    BT_NIL|BT_BOOLEAN|BT_INT|BT_FLOAT|BT_DECIMAL
+    |BT_STRING|BT_ERROR|BT_TYPEDESC|BT_HANDLE|BT_FUNCTION
+    |BT_FUTURE|BT_STREAM
+    |BT_LIST|BT_MAPPING|BT_TABLE|BT_XML|BT_OBJECT
+    |BT_CELL|BT_UNDEF;
 
-public type UniformTypeCode
-    UT_NIL|UT_BOOLEAN|UT_INT|UT_FLOAT|UT_DECIMAL
-    |UT_STRING|UT_ERROR|UT_FUNCTION|UT_TYPEDESC|UT_HANDLE
-    |UT_XML_RO|UT_LIST_RO|UT_MAPPING_RO|UT_TABLE_RO|UT_OBJECT_RO
-    |UT_XML_RW|UT_LIST_RW|UT_MAPPING_RW|UT_TABLE_RW|UT_OBJECT_RW
-    |UT_STREAM|UT_FUTURE;
+type Atom RecAtom|TypeAtom;
 
-type InternedListAtomicType readonly & record {|
-    ListAtomicType atom;
+type RecAtom int;
+
+type TypeAtom readonly & record {|
     int index;
+    AtomicType atomicType;
 |};
 
-type InternedMappingAtomicType readonly & record {|
-    MappingAtomicType atom;
-    int index;
-|};
+type AtomicType ListAtomicType|MappingAtomicType|CellAtomicType|FunctionAtomicType;
 
-public class Env {
-    final ListAtomicType[] listDefs;
-    final MappingAtomicType[] mappingDefs;
-    final FunctionAtomicType[] functionDefs = [];
-    final table<InternedListAtomicType> key(atom) internedListAtomicTypes = table [];
-    final table<InternedMappingAtomicType> key(atom) internedMappingAtomicTypes = table [];
 
-    public function init() {
-        self.mappingDefs = [ MAPPING_SUBTYPE_RO ];
-        self.listDefs = [ LIST_SUBTYPE_RO ];
+// All the SemTypes used in any type operation (e.g. isSubtype) must have been created using the Env.
+public isolated class Env {
+    private final table<AtomEntry> key(shape) atomTable = table [];
+    private int atomCount = 0;
+    // Set up index 0 to be used by VAL_READONLY
+    private final ListAtomicType?[] recListAtoms = [ LIST_ATOMIC_RO ];
+    private final MappingAtomicType?[] recMappingAtoms = [ MAPPING_ATOMIC_RO ];
+    private final FunctionAtomicType?[] recFunctionAtoms = [];
+    // Count of the total number of non-nil members
+    // of recListAtoms, recMappingAtoms and recFunctionAtoms
+    private int recAtomCount = 2;
+
+    public isolated function init() {
+        // Reserving the first two indexes of atomTable to represent cell VAL and cell NEVER typeAtoms. 
+        // This is to avoid passing down env argument when doing cell type operations.
+        // Please refer to the cellSubtypeDataEnsureProper() in cell.bal
+        _ = self.cellAtom(CELL_ATOMIC_VAL);
+        _ = self.cellAtom(CELL_ATOMIC_NEVER);
+        // Reserving the next index of atomTable to represent the typeAtom required to construct
+        // equivalent subtypes of map<any|error> and (any|error)[].
+        _ = self.cellAtom(CELL_ATOMIC_INNER);
+        // Reserving the next two indexes of atomTable to represent typeAtoms related to (map<any|error>)[].
+        // This is to avoid passing down env argument when doing tableSubtypeComplement operation.
+        _ = self.cellAtom(CELL_ATOMIC_INNER_MAPPING);
+        _ = self.listAtom(LIST_ATOMIC_MAPPING);
+        // Reserving the next three indexes of atomTable to represent typeAtoms related to readonly type.
+        // This is to avoid requiring context when referring to readonly type.
+        // CELL_ATOMIC_INNER_MAPPING_RO & LIST_ATOMIC_MAPPING_RO are typeAtoms reuquired to construct readonly & (map<readonly>)[]
+        // which is then used for readonly table type when constructing VAL_READONLY.
+        _ = self.cellAtom(CELL_ATOMIC_INNER_MAPPING_RO);
+        _ = self.listAtom(LIST_ATOMIC_MAPPING_RO);
+        _ = self.cellAtom(CELL_ATOMIC_INNER_RO);
     }
-    public function simpleArrayMemberType(SemType t) returns UniformTypeBitSet? {
-        return simpleArrayMemberType(t, self.listDefs);
+
+    // Tests whether the Env is ready for use.
+    // It is ready only if all the recursive atoms that have been allocated
+    // have been defined.
+    public isolated function isReady() returns boolean {
+        lock {
+            return self.recAtomCount
+                   == (self.recListAtoms.length()
+                       + self.recMappingAtoms.length()
+                       + self.recFunctionAtoms.length());
+        }  
     }
-    public function simpleMapMemberType(SemType t) returns UniformTypeBitSet? {
-        return simpleMapMemberType(t, self.mappingDefs);
+
+    isolated function listAtom(ListAtomicType atomicType) returns TypeAtom {
+        return self.typeAtom(atomicType);
+    }
+
+    isolated function mappingAtom(MappingAtomicType atomicType) returns TypeAtom {
+        return self.typeAtom(atomicType);
+    }
+
+    isolated function functionAtom(FunctionAtomicType atomicType) returns TypeAtom {
+        return self.typeAtom(atomicType);
+    }
+
+    isolated function cellAtom(CellAtomicType atomicType) returns TypeAtom {
+        return self.typeAtom(atomicType);
+    }
+
+    private isolated function typeAtom(AtomicType atomicType) returns TypeAtom {
+        readonly & anydata shape = shallowShape(atomicType).cloneReadOnly();
+        lock {
+            AtomEntry? entry = self.atomTable[shape];
+            while entry != () {
+                if entry.atom.atomicType == atomicType {
+                    return entry.atom;
+                }
+                entry = entry.next;
+            }
+            TypeAtom atom = { index: self.atomCount, atomicType };
+            self.atomCount += 1;
+            self.atomTable.put({ shape, atom, next: self.atomTable[shape] });
+            return atom;
+        }
+    }
+
+    isolated function listAtomType(Atom atom) returns ListAtomicType {
+        if atom is RecAtom {
+            return self.getRecListAtomType(atom);
+        }
+        else {
+            return <ListAtomicType>atom.atomicType;
+        }
+    }
+
+    isolated function mappingAtomType(Atom atom) returns MappingAtomicType {
+        if atom is RecAtom {
+            return self.getRecMappingAtomType(atom);
+        }
+        else {
+            return <MappingAtomicType>atom.atomicType;
+        }
+    }
+
+    isolated function functionAtomType(Atom atom) returns FunctionAtomicType {
+        if atom is RecAtom {
+            return self.getRecFunctionAtomType(atom);
+        }
+        else {
+            return <FunctionAtomicType>atom.atomicType;
+        }
+    }
+
+    isolated function recListAtom() returns RecAtom {
+        lock {
+            int result = self.recListAtoms.length();
+            self.recListAtoms.push(());
+            return result;
+        }
+    }
+
+    isolated function recMappingAtom() returns RecAtom {
+        lock {
+            int result = self.recMappingAtoms.length();
+            self.recMappingAtoms.push(());
+            return result;
+        }
+    }
+
+    isolated function recFunctionAtom() returns RecAtom {
+        lock {
+            int result = self.recFunctionAtoms.length();
+            self.recFunctionAtoms.push(());
+            return result;
+        }
+    }
+
+    isolated function setRecListAtomType(RecAtom ra, ListAtomicType atomicType) {
+        lock {
+            self.recListAtoms[ra] = atomicType;
+            self.recAtomCount += 1;
+        }
+    }
+
+    isolated function setRecMappingAtomType(RecAtom ra, MappingAtomicType atomicType) {
+        lock {
+            self.recMappingAtoms[ra] = atomicType;
+            self.recAtomCount += 1;
+        }
+    }
+
+    isolated function setRecFunctionAtomType(RecAtom ra, FunctionAtomicType atomicType) {
+        lock {
+            self.recFunctionAtoms[ra] = atomicType;
+            self.recAtomCount += 1;
+        }
+    }
+
+    isolated function getRecListAtomType(RecAtom ra) returns ListAtomicType {
+        lock {
+            return <ListAtomicType>self.recListAtoms[ra];
+        }
+    }
+    
+    isolated function getRecMappingAtomType(RecAtom ra) returns MappingAtomicType {
+        lock {
+            return <MappingAtomicType>self.recMappingAtoms[ra];
+        }
+    }
+
+    isolated function getRecFunctionAtomType(RecAtom ra) returns FunctionAtomicType {
+        lock {
+            return <FunctionAtomicType>self.recFunctionAtoms[ra];
+        }
     }
 }
 
-public type BddMemo record {|
-    readonly Bdd bdd;
-    boolean? isEmpty = ();
+// JBUG Env.atomTable is naturally table<TypeAtom> key(atomicType); chained by shape because of the jBallerina weakness at BddNode.hash
+type AtomEntry readonly & record {|
+    anydata shape;
+    TypeAtom atom;
+    // Entry of another atom with the same shape
+    AtomEntry? next;
 |};
 
-type BddMemoTable table<BddMemo> key(bdd);
+// Returns a copy of v with each BddNode replaced by its hash
+isolated function shallowShape(anydata v) returns anydata {
+    if v is BddNode {
+        return v.hash;
+    }
+    else if v is anydata[] {
+        return from var x in v select shallowShape(x);
+    }
+    else if v is map<anydata> {
+        return map from var [k, x] in v.entries() select [k, shallowShape(x)];
+    }
+    return v;
+}
 
-public type TypeCheckContext record {|
-    readonly ListAtomicType[] listDefs;
-    readonly MappingAtomicType[] mappingDefs;
-    readonly FunctionAtomicType[] functionDefs;
+function cellAtomType(Atom atom) returns CellAtomicType {
+    return <CellAtomicType>(<TypeAtom>atom).atomicType;
+}
+
+// See memoSubtypeIsEmpty for what these mean.
+type MemoEmpty boolean|"loop"|"cyclic"|"provisional"|();
+
+// JBUG naturally table<BddMemo> key(bdd); chained by hash because of the jBallerina weakness at BddNode.hash
+type BddMemo record {|
+    readonly int hash;
+    readonly Bdd bdd;
+    MemoEmpty empty = ();
+    // Memo of another Bdd with the same hash
+    BddMemo? next;
+|};
+
+type BddMemoTable table<BddMemo> key(hash);
+
+type ComparableMemo record {|
+    readonly SemType semType1;
+    readonly SemType semType2;
+    // SUBSET We assume recursive types aren't comparable, reconsider after adding tuples.
+    boolean comparable = false;
+|};
+
+type SingletonMemo readonly & record {|
+    boolean|int|decimal|float|string value;
+    ComplexSemType semType;
+|};
+
+type FillerMemo record {|
+    readonly SemType semType;
+    Filler? filler;
+|};
+
+public type Filler WrappedSingleValue|MappingFiller|ListFiller;
+
+public type ListFiller readonly & record {|
+    ListAtomicType atomic;
+    SemType semType;
+    Filler[] memberFillers;
+|};
+
+public type MappingFiller readonly & record {|
+    MappingAtomicType atomic;
+    SemType semType;
+|};
+
+type FunctionTypeMemo readonly & record {|
+    FunctionSignature signature;
+    SemType semType;
+|};
+
+type FunctionSignatureMemo readonly & record {|
+    FunctionAtomicType atomic;
+    FunctionSignature signature;
+|};
+
+// Used in testing types.regex to create context without a Module
+public function contextFromEnv(Env env) returns Context {
+    return new(env);
+}
+
+// Operations on types require a Context.
+// There can be multiple contexts for the same Env.
+// Whereas an Env is isolated, a Context is not isolated.
+// A Context can memoize expensive operations.
+// Each strand should create its own Context. 
+public class Context {
+    public final Env env;
     BddMemoTable listMemo = table [];
     BddMemoTable mappingMemo = table [];
     BddMemoTable functionMemo = table [];
-|};
 
-type ProperSubtypeData StringSubtype|FloatSubtype|IntSubtype|BooleanSubtype|BddNode;
+    // Contains all BddMemo entries in above table
+    // with empty == "provisional".
+    BddMemo[] memoStack = [];
+
+    final table<ComparableMemo> key(semType1, semType2) comparableMemo = table [];
+    final table<SingletonMemo> key(value) singletonMemo = table [];
+    final table<FillerMemo> key(semType) fillerMemo = table [];
+    final table<FunctionTypeMemo> key(signature) functionAtomicTypeMemo = table [];
+    final table<FunctionSignatureMemo> key(atomic) functionSignatureMemo = table [];
+
+    SemType? anydataMemo = ();
+    SemType? jsonMemo = ();
+
+    function init(Env env) {
+        self.env = env;
+    }
+
+    function listAtomType(Atom atom) returns ListAtomicType {
+        if atom is RecAtom {
+            return self.env.getRecListAtomType(atom);
+        }
+        else {
+            return <ListAtomicType>atom.atomicType;
+        }
+    }
+
+    function mappingAtomType(Atom atom) returns MappingAtomicType {
+        if atom is RecAtom {
+            return self.env.getRecMappingAtomType(atom);
+        }
+        else {
+            return <MappingAtomicType>atom.atomicType;
+        }
+    }
+
+    function functionAtomType(Atom atom) returns FunctionAtomicType {
+        if atom is RecAtom {
+            return self.env.getRecFunctionAtomType(atom);
+        }
+        else {
+            return <FunctionAtomicType>atom.atomicType;
+        }
+    }
+}
+
+public type ProperSubtypeData StringSubtype|DecimalSubtype|FloatSubtype|IntSubtype|BooleanSubtype|XmlSubtype|BddNode;
 // true means everything and false means nothing (as with Bdd)
 type SubtypeData ProperSubtypeData|boolean;
 
-type UniformSubtype [UniformTypeCode, SubtypeData];
+type BasicSubtype [BasicTypeCode, ProperSubtypeData];
 
-type BinOp function(SubtypeData t1, SubtypeData t2) returns SubtypeData;
-type UnaryOp function(SubtypeData t) returns SubtypeData;
-type UnaryTypeCheckOp function(TypeCheckContext tc, SubtypeData t) returns boolean;
+type BinOp function(ProperSubtypeData t1, ProperSubtypeData t2) returns SubtypeData;
+type UnaryOp function(ProperSubtypeData t) returns SubtypeData;
+type UnaryTypeCheckOp function(Context cx, SubtypeData t) returns boolean;
 
-function binOpPanic(SubtypeData t1, SubtypeData t2) returns SubtypeData {
+function binOpPanic(ProperSubtypeData t1, ProperSubtypeData t2) returns SubtypeData {
     panic error("binary operation should not be called");
 }
 
-function unaryOpPanic(SubtypeData t) returns SubtypeData {
+function unaryOpPanic(ProperSubtypeData t) returns SubtypeData {
     panic error("unary operation should not be called");
 }
 
-function unaryTypeCheckOpPanic(TypeCheckContext tc, SubtypeData t) returns boolean {
+function unaryTypeCheckOpPanic(Context cx, SubtypeData t) returns boolean {
     panic error("unary boolean operation should not be called");
 }
 
-type UniformTypeOps readonly & record {|
+type BasicTypeOps readonly & record {|
     BinOp union = binOpPanic;
     BinOp intersect = binOpPanic;
-    BinOp diff = binOpPanic;
+    // diff can be implemented combining intersection and complement. i.e. diff = intersect(d1, complement(d2))
+    // () is used when we want the aformentioned formula as the diff. 
+    BinOp? diff = ();
+    // The top type of a basic type could be in the form of a ComplexSemType instead of being a BasicTypeBitSet.
+    // Therefore, the complement will not always be a ProperSubtypeData.
     UnaryOp complement = unaryOpPanic;
     UnaryTypeCheckOp isEmpty = unaryTypeCheckOpPanic;
 |};
 
-final readonly & (UniformSubtype[]) EMPTY_SUBTYPES = [];
+final readonly & (BasicSubtype[]) EMPTY_SUBTYPES = [];
 
-public type UniformTypeBitSet int:Unsigned32;
+public type BasicTypeBitSet int:Unsigned32;
 
-public type SemType UniformTypeBitSet|ComplexSemType;
+public type SemType BasicTypeBitSet|ComplexSemType;
 
 public type ComplexSemType readonly & record {|
-    // For a uniform type with code c,
-    // all & (1 << c) is non-zero iff this type contains all of the uniform type
-    // some & (1 << c) is non-zero iff this type contains some but not all of the uniform type
-    UniformTypeBitSet all;
-    UniformTypeBitSet some;
+    // For a basic type with code c,
+    // all & (1 << c) is non-zero iff this type contains all of the basic type
+    // some & (1 << c) is non-zero iff this type contains some but not all of the basic type
+    BasicTypeBitSet all;
+    BasicTypeBitSet some;
     // There is one member of subtypes for each bit set in some.
-    // Ordered in increasing order of UniformTypeCode
-    SubtypeData[] subtypeDataList;
+    // Ordered in increasing order of BasicTypeCode
+    ProperSubtypeData[] subtypeDataList;
+|};
+
+// This is to represent a SemType belonging to cell basic type
+public type CellSemType readonly & record {|
+    0 all = 0;
+    BasicTypeBitSet some = CELL;
+    ProperSubtypeData[1] subtypeDataList;
 |};
 
 // subtypeList must be ordered
-function createComplexSemType(UniformTypeBitSet all, UniformSubtype[] subtypeList = []) returns ComplexSemType {
+function createComplexSemType(BasicTypeBitSet all, BasicSubtype[] subtypeList = []) returns ComplexSemType {
     int some = 0;
-    SubtypeData[] dataList = [];
+    ProperSubtypeData[] dataList = [];
     foreach var [code, data] in subtypeList {
         dataList.push(data);
         int c = code;
@@ -123,16 +408,16 @@ function createComplexSemType(UniformTypeBitSet all, UniformSubtype[] subtypeLis
     }
     return {
         all,
-        some: <UniformTypeBitSet>some,
+        some: <BasicTypeBitSet>some,
         subtypeDataList: dataList.cloneReadOnly()
     };
 }
 
-function unpackComplexSemType(ComplexSemType t) returns UniformSubtype[] {
+function unpackComplexSemType(ComplexSemType t) returns BasicSubtype[] {
     int some = t.some;
-    UniformSubtype[] subtypeList = [];
+    BasicSubtype[] subtypeList = [];
     foreach var data in t.subtypeDataList {
-        var code = <UniformTypeCode>numberOfTrailingZeros(some);
+        var code = <BasicTypeCode>lib:numberOfTrailingZeros(some);
         subtypeList.push([code, data]);
         int c = code;
         some ^= (1 << c);
@@ -140,7 +425,14 @@ function unpackComplexSemType(ComplexSemType t) returns UniformSubtype[] {
     return subtypeList;
 }
 
-function getComplexSubtypeData(ComplexSemType t, UniformTypeCode code) returns SubtypeData {
+function singleBasicSubtype(ComplexSemType t) returns BasicSubtype? {
+    if t.all == 0 && t.subtypeDataList.length() == 1 {
+        return [<BasicTypeCode>lib:numberOfTrailingZeros(t.some), t.subtypeDataList[0]];
+    }
+    return ();
+}
+
+function getComplexSubtypeData(ComplexSemType t, BasicTypeCode code) returns SubtypeData {
     int c = code;
     c = 1 << c;
     if (t.all & c) != 0 {
@@ -150,60 +442,28 @@ function getComplexSubtypeData(ComplexSemType t, UniformTypeCode code) returns S
         return false;
     }
     int loBits = t.some & (c - 1);
-    return t.subtypeDataList[loBits == 0 ? 0 : bitCount(loBits)];
+    return t.subtypeDataList[loBits == 0 ? 0 : lib:bitCount(loBits)];
 }
 
-// Count number of bits set in bits.
-// This is the Brian Kernighan algorithm.
-// There's usually a hardware instruction for this
-// typically called PopCpount
-// This is __builtin_popcount in GCC and clang
-// This won't work if bits is < 0.
-function bitCount(int bits) returns int {
-    int n = 0;
-    int v = bits;
-    while v != 0 {
-        v &= v - 1;
-        n += 1;
-    }
-    return n;
+public function basicType(BasicTypeCode code) returns BasicTypeBitSet {
+    return <BasicTypeBitSet>(1 << code);
 }
 
-
-// This should be a function in lang.int
-// Modern CPUs have a hardware instruction for this
-// This is __builtin_ctz in GCC and clang
-function numberOfTrailingZeros(int bits) returns int {
-    if bits == 0 {
-        return 64;
-    }
-    int flag = 1;
-    int n = 0;
-    while (bits & flag) == 0 {
-        n += 1;
-        flag <<= 1;
-    }
-    return n;
-}
-
-function uniformType(UniformTypeCode code) returns UniformTypeBitSet {
-    return <UniformTypeBitSet>(1 << code);
-}
-
-// Union of complete uniform types
-// bits is bit vecor indexed by UniformTypeCode
+// Union of complete basic types
+// bits is bit vecor indexed by BasicTypeCode
 // I would like to make the arg int:Unsigned32
 // but are language/impl bugs that make this not work well
-function uniformTypeUnion(int bits) returns UniformTypeBitSet {
-    return <UniformTypeBitSet>bits;
+public function basicTypeUnion(int bits) returns BasicTypeBitSet {
+    return <BasicTypeBitSet>bits;
 }
 
-function uniformSubtype(UniformTypeCode code, ProperSubtypeData data) returns SemType {
-    return createComplexSemType(0, [[code,data]]);
+function basicSubtype(BasicTypeCode code, ProperSubtypeData data) returns ComplexSemType {
+    // JBUG natural code is `createComplexSemType(0, [[code, data]])`, but the typedesc of BasicSubtype is not yet initialized when module variables call this
+    return { all: 0, some: basicType(code), subtypeDataList: [data] };
 }
 
-function subtypeData(SemType s, UniformTypeCode code) returns SubtypeData {
-    if s is UniformTypeBitSet {
+function subtypeData(SemType s, BasicTypeCode code) returns SubtypeData {
+    if s is BasicTypeBitSet {
         return (s & (1 << <int>code)) != 0;
     }
     else {
@@ -211,39 +471,62 @@ function subtypeData(SemType s, UniformTypeCode code) returns SubtypeData {
     }
 }
 
-public final UniformTypeBitSet NEVER = uniformTypeUnion(0);
-public final UniformTypeBitSet NIL = uniformType(UT_NIL);
-public final UniformTypeBitSet BOOLEAN = uniformType(UT_BOOLEAN);
-public final UniformTypeBitSet INT = uniformType(UT_INT);
-public final UniformTypeBitSet FLOAT = uniformType(UT_FLOAT);
-public final UniformTypeBitSet DECIMAL = uniformType(UT_DECIMAL);
-public final UniformTypeBitSet STRING = uniformType(UT_STRING);
-public final UniformTypeBitSet ERROR = uniformType(UT_ERROR);
-public final UniformTypeBitSet LIST_RW = uniformType(UT_LIST_RW);
-public final UniformTypeBitSet LIST = uniformTypeUnion((1 << UT_LIST_RO) | (1 << UT_LIST_RW));
-public final UniformTypeBitSet MAPPING_RW = uniformType(UT_MAPPING_RW);
-public final UniformTypeBitSet MAPPING = uniformTypeUnion((1 << UT_MAPPING_RO) | (1 << UT_MAPPING_RW));
+public final BasicTypeBitSet NEVER = basicTypeUnion(0);
+public final BasicTypeBitSet NIL = basicType(BT_NIL);
+public final BasicTypeBitSet BOOLEAN = basicType(BT_BOOLEAN);
+public final BasicTypeBitSet INT = basicType(BT_INT);
+public final BasicTypeBitSet FLOAT = basicType(BT_FLOAT);
+public final BasicTypeBitSet DECIMAL = basicType(BT_DECIMAL);
+public final BasicTypeBitSet STRING = basicType(BT_STRING);
+public final BasicTypeBitSet ERROR = basicType(BT_ERROR);
+public final BasicTypeBitSet LIST = basicType(BT_LIST);
+public final BasicTypeBitSet MAPPING = basicType(BT_MAPPING);
+public final BasicTypeBitSet TABLE = basicType(BT_TABLE);
+public final BasicTypeBitSet CELL = basicType(BT_CELL);
+public final BasicTypeBitSet UNDEF = basicType(BT_UNDEF);
 
 // matches all functions
-public final UniformTypeBitSet FUNCTION = uniformType(UT_FUNCTION);
-public final UniformTypeBitSet TYPEDESC = uniformType(UT_TYPEDESC);
-public final UniformTypeBitSet HANDLE = uniformType(UT_HANDLE);
+public final BasicTypeBitSet FUNCTION = basicType(BT_FUNCTION);
+public final BasicTypeBitSet TYPEDESC = basicType(BT_TYPEDESC);
+public final BasicTypeBitSet HANDLE = basicType(BT_HANDLE);
 
-public final UniformTypeBitSet XML = uniformTypeUnion((1 << UT_XML_RO) | (1 << UT_XML_RW));
-public final UniformTypeBitSet STREAM = uniformType(UT_STREAM);
-public final UniformTypeBitSet FUTURE = uniformType(UT_FUTURE);
+public final BasicTypeBitSet XML = basicType(BT_XML);
+public final BasicTypeBitSet OBJECT = basicType(BT_OBJECT);
+public final BasicTypeBitSet STREAM = basicType(BT_STREAM);
+public final BasicTypeBitSet FUTURE = basicType(BT_FUTURE);
 
 // this is SubtypeData|error
-public final UniformTypeBitSet TOP = uniformTypeUnion(UT_MASK);
-public final UniformTypeBitSet ANY = uniformTypeUnion(UT_MASK & ~(1 << UT_ERROR));
-public final UniformTypeBitSet READONLY = uniformTypeUnion(UT_READONLY);
-public final UniformTypeBitSet SIMPLE_OR_STRING = uniformTypeUnion((1 << UT_NIL) | (1 << UT_BOOLEAN) | (1 << UT_INT)| (1 << UT_FLOAT)| (1 << UT_DECIMAL)| (1 << UT_STRING));
+public final BasicTypeBitSet VAL = basicTypeUnion(VT_MASK);
+public final BasicTypeBitSet INNER = VAL | UNDEF;
+public final BasicTypeBitSet ANY = basicTypeUnion(VT_MASK & ~(1 << BT_ERROR));
+public final BasicTypeBitSet SIMPLE_OR_STRING = basicTypeUnion((1 << BT_NIL) | (1 << BT_BOOLEAN) | (1 << BT_INT) | (1 << BT_FLOAT) | (1 << BT_DECIMAL) | (1 << BT_STRING));
+public final BasicTypeBitSet NON_BEHAVIOURAL = basicTypeUnion((1 << BT_NIL) | (1 << BT_BOOLEAN) | (1 << BT_INT) | (1 << BT_FLOAT)| (1 << BT_DECIMAL) | (1 << BT_STRING)
+                                                                 | (1 << BT_XML) | (1 << BT_LIST) | (1 << BT_MAPPING) | (1 << BT_TABLE));
+public final BasicTypeBitSet NUMBER = basicTypeUnion((1 << BT_INT) | (1 << BT_FLOAT) | (1 << BT_DECIMAL));
 public final SemType BYTE = intWidthUnsigned(8);
+public final SemType STRING_CHAR = stringChar();
+public final SemType XML_ELEMENT = xmlSingleton(XML_PRIMITIVE_ELEMENT_RO | XML_PRIMITIVE_ELEMENT_RW);
+public final SemType XML_COMMENT = xmlSingleton(XML_PRIMITIVE_COMMENT_RO | XML_PRIMITIVE_COMMENT_RW);
+public final SemType XML_TEXT = xmlSequence(xmlSingleton(XML_PRIMITIVE_TEXT));
+public final SemType XML_PI = xmlSingleton(XML_PRIMITIVE_PI_RO | XML_PRIMITIVE_PI_RW);
+public final SemType XML_RO = createXmlSemType(XML_SUBTYPE_RO);
+
+public final ComplexSemType VAL_READONLY = createComplexSemType(
+    basicTypeUnion(VT_INHERENTLY_IMMUTABLE),
+[
+    [BT_LIST, BDD_SUBTYPE_RO],
+    [BT_MAPPING, BDD_SUBTYPE_RO],
+    [BT_TABLE, LIST_SUBTYPE_MAPPING_RO],
+    [BT_XML, XML_SUBTYPE_RO]
+]);
+
+// JBUG this and CELL_ATOMIC_INNER_MAPPING(_RO) avoid union, which makes an illegal cyclic reference via ops and Env
+final SemType INNER_READONLY = createComplexSemType(VAL_READONLY.all | UNDEF, unpackComplexSemType(VAL_READONLY));
 
 // Need this type to workaround slalpha4 bug.
 // It has to be public to workaround another bug.
 public type SubtypePairIterator object {
-    public function next() returns record {| [UniformTypeCode, SubtypeData?, SubtypeData?] value; |}?;
+    public function next() returns record {| [BasicTypeCode, ProperSubtypeData?, ProperSubtypeData?] value; |}?;
 };
 
 class SubtypePairIteratorImpl {
@@ -251,15 +534,15 @@ class SubtypePairIteratorImpl {
     *SubtypePairIterator;
     private int i1;
     private int i2;
-    private final UniformSubtype[] t1;
-    private final UniformSubtype[] t2;
-    private final UniformTypeBitSet bits;
+    private final BasicSubtype[] t1;
+    private final BasicSubtype[] t2;
+    private final BasicTypeBitSet bits;
 
-    function init(SemType t1, SemType t2, UniformTypeBitSet bits) {
+    function init(SemType t1, SemType t2, BasicTypeBitSet bits) {
         self.i1 = 0;
         self.i2 = 0;
-        self.t1 = (t1 is UniformTypeBitSet) ? [] : unpackComplexSemType(t1);
-        self.t2 = (t2 is UniformTypeBitSet) ? [] : unpackComplexSemType(t2);
+        self.t1 = (t1 is BasicTypeBitSet) ? [] : unpackComplexSemType(t1);
+        self.t2 = (t2 is BasicTypeBitSet) ? [] : unpackComplexSemType(t2);
         self.bits = bits;
     }
 
@@ -267,7 +550,7 @@ class SubtypePairIteratorImpl {
         return self;
     }
 
-    public function next() returns record {| [UniformTypeCode, SubtypeData?, SubtypeData?] value; |}? {
+    public function next() returns record {| [BasicTypeCode, ProperSubtypeData?, ProperSubtypeData?] value; |}? {
         while true {
             if self.i1 >= self.t1.length() {
                 if self.i2 >= self.t2.length() {
@@ -314,30 +597,33 @@ class SubtypePairIteratorImpl {
         return ();
     } 
 
-    private function include(UniformTypeCode code) returns boolean {
+    private function include(BasicTypeCode code) returns boolean {
         int c = code;
         return (self.bits & (1 << c)) != 0;
     }
 
-    private function get1() returns UniformSubtype {
+    private function get1() returns BasicSubtype {
         return self.t1[self.i1];
     }
 
-    private function get2() returns UniformSubtype {
+    private function get2() returns BasicSubtype {
         return self.t2[self.i2];
     }
 }
 
 
 public function union(SemType t1, SemType t2) returns SemType {
-    UniformTypeBitSet all1;
-    UniformTypeBitSet all2;
-    UniformTypeBitSet some1;
-    UniformTypeBitSet some2;
+    BasicTypeBitSet all1;
+    BasicTypeBitSet all2;
+    BasicTypeBitSet some1;
+    BasicTypeBitSet some2;
 
-    if t1 is UniformTypeBitSet {
-        if t2 is UniformTypeBitSet {
+    if t1 is BasicTypeBitSet {
+        if t2 is BasicTypeBitSet {
             return t1|t2;
+        }
+        else if t1 == 0 {
+            return t2;
         }
         else {
             all2 = t2.all;
@@ -349,7 +635,10 @@ public function union(SemType t1, SemType t2) returns SemType {
     else {
         all1 = t1.all;
         some1 = t1.some;
-        if t2 is UniformTypeBitSet {
+        if t2 is BasicTypeBitSet {
+            if t2 == 0 {
+                return t1;
+            }
             all2 = t2;
             some2 = 0;
         }
@@ -359,18 +648,18 @@ public function union(SemType t1, SemType t2) returns SemType {
         }
     }
     
-    UniformTypeBitSet all = all1 | all2;
-    UniformTypeBitSet some = (some1 | some2) & ~<int>all;
+    BasicTypeBitSet all = all1 | all2;
+    BasicTypeBitSet some = (some1 | some2) & ~<int>all;
     if some == 0 {
-        return uniformTypeUnion(all);
+        return basicTypeUnion(all);
     }
-    UniformSubtype[] subtypes = [];
+    BasicSubtype[] subtypes = [];
     foreach var [code, data1, data2] in new SubtypePairIteratorImpl(t1, t2, some) {
         SubtypeData data;
-        if data1 is () {
+        if data1 == () {
             data = <SubtypeData>data2; // if they are both null, something's gone wrong
         }
-        else if data2 is () {
+        else if data2 == () {
             data = data1;
         }
         else {
@@ -379,10 +668,11 @@ public function union(SemType t1, SemType t2) returns SemType {
         }
         if data == true {
             int c = code;
-            all |= <UniformTypeBitSet>(1 << c);
+            all |= <BasicTypeBitSet>(1 << c);
         }
         else {
-            subtypes.push([code, data]);
+            // data cannot be false since data1 and data2 are not both false
+            subtypes.push([code, <ProperSubtypeData>data]);
         }
     }
     if subtypes.length() == 0 {
@@ -392,20 +682,20 @@ public function union(SemType t1, SemType t2) returns SemType {
 }
 
 public function intersect(SemType t1, SemType t2) returns SemType {
-    UniformTypeBitSet all1;
-    UniformTypeBitSet all2;
-    UniformTypeBitSet some1;
-    UniformTypeBitSet some2;
+    BasicTypeBitSet all1;
+    BasicTypeBitSet all2;
+    BasicTypeBitSet some1;
+    BasicTypeBitSet some2;
 
-    if t1 is UniformTypeBitSet {
-        if t2 is UniformTypeBitSet {
+    if t1 is BasicTypeBitSet {
+        if t2 is BasicTypeBitSet {
             return t1&t2;
         }
         else {
             if t1 == 0 {
                 return t1;
             }
-            if t1 == UT_MASK {
+            if t1 == VT_MASK {
                 return t2;
             }
             all2 = t2.all;
@@ -417,11 +707,11 @@ public function intersect(SemType t1, SemType t2) returns SemType {
     else {
         all1 = t1.all;
         some1 = t1.some;
-        if t2 is UniformTypeBitSet {
+        if t2 is BasicTypeBitSet {
             if t2 == 0 {
                 return t2;
             }
-            if t2 == UT_MASK {
+            if t2 == VT_MASK {
                 return t1;
             }
             all2 = t2;
@@ -433,22 +723,22 @@ public function intersect(SemType t1, SemType t2) returns SemType {
         }
     }
    
-    UniformTypeBitSet all = all1 & all2;
+    BasicTypeBitSet all = all1 & all2;
 
     // some(t1 & t2) = some(t1) & some(t2)
-    UniformTypeBitSet some = (some1 | all1) & (some2 | all2);
+    BasicTypeBitSet some = (some1 | all1) & (some2 | all2);
 
     some &= ~<int>all;
     if some == 0 {
-        return uniformTypeUnion(all);
+        return basicTypeUnion(all);
     }
-    UniformSubtype[] subtypes = [];
+    BasicSubtype[] subtypes = [];
     foreach var [code, data1, data2] in new SubtypePairIteratorImpl(t1, t2, some) {
         SubtypeData data;
-        if data1 is () {
-            data = <SubtypeData>data2;
+        if data1 == () {
+            data = <ProperSubtypeData>data2;
         }
-        else if data2 is () {
+        else if data2 == () {
             data = data1;
         }
         else {
@@ -456,7 +746,8 @@ public function intersect(SemType t1, SemType t2) returns SemType {
             data = intersect(data1, data2);
         }
         if data != false {
-            subtypes.push([code, data]);
+            // data cannot be true since data1 and data2 are not both true
+            subtypes.push([code, <ProperSubtypeData>data]);
         }
     }
     if subtypes.length() == 0 {
@@ -465,14 +756,19 @@ public function intersect(SemType t1, SemType t2) returns SemType {
     return createComplexSemType(all, subtypes);    
 }
 
-public function diff(SemType t1, SemType t2) returns SemType {
-    UniformTypeBitSet all1;
-    UniformTypeBitSet all2;
-    UniformTypeBitSet some1;
-    UniformTypeBitSet some2;
+public function intersectMemberSemTypes(Env env, CellSemType t1, CellSemType t2) returns CellSemType {
+    var { ty, mut } = intersectCellAtomicType(<CellAtomicType>cellAtomicType(t1), <CellAtomicType>cellAtomicType(t2));
+    return cellContaining(env, ty, ty == UNDEF ? CELL_MUT_NONE : mut);
+}
 
-    if t1 is UniformTypeBitSet {
-        if t2 is UniformTypeBitSet {
+public function diff(SemType t1, SemType t2) returns SemType {
+    BasicTypeBitSet all1;
+    BasicTypeBitSet all2;
+    BasicTypeBitSet some1;
+    BasicTypeBitSet some2;
+
+    if t1 is BasicTypeBitSet {
+        if t2 is BasicTypeBitSet {
             return t1 & ~<int>t2;
         }
         else {
@@ -488,9 +784,9 @@ public function diff(SemType t1, SemType t2) returns SemType {
     else {
         all1 = t1.all;
         some1 = t1.some;
-        if t2 is UniformTypeBitSet {
-            if t2 == UT_MASK {
-                return <UniformTypeBitSet>0;
+        if t2 is BasicTypeBitSet {
+            if t2 == VT_MASK {
+                return <BasicTypeBitSet>0;
             }
             all2 = t2;
             some2 = 0;
@@ -502,31 +798,36 @@ public function diff(SemType t1, SemType t2) returns SemType {
     }
 
     // all(t1 \ t2) = all(t1) & not(all(t2)|some(t2))
-    UniformTypeBitSet all = all1 & ~<int>(all2 | some2);
+    BasicTypeBitSet all = all1 & ~<int>(all2 | some2);
     // some(t1 \ t2) = some(t1) & not(all(t2))
-    UniformTypeBitSet some = (all1 | some1) & ~<int>all2;
+    BasicTypeBitSet some = (all1 | some1) & ~<int>all2;
     some &= ~<int>all;
 
     if some == 0 {
-        return uniformTypeUnion(all);
+        return basicTypeUnion(all);
     }
-    UniformSubtype[] subtypes = [];
+    BasicSubtype[] subtypes = [];
     foreach var [code, data1, data2] in new SubtypePairIteratorImpl(t1, t2, some) {
         SubtypeData data;
-        if data1 is () {
+        if data1 == () {
             var complement = ops[code].complement;
-            data = complement(<SubtypeData>data2);
+            data = complement(<ProperSubtypeData>data2);
         }
-        else if data2 is () {
+        else if data2 == () {
             data = data1;
         }
         else {
-            var diff = ops[code].diff;
-            data = diff(data1, data2);
+            data = subtypeDiff(code, data1, data2);
         }
-         if data != false {
+        // JBUG `data` is not narrowed properly if you swap the order by doing `if data == true {} else if data != false {}`
+        if data !is boolean {
             subtypes.push([code, data]);
         }
+        else if data == true {
+            int c = code;
+            all |= <BasicTypeBitSet>(1 << c);
+        }
+        // No need to consider `data == false` case. The `some` variable above is not used to create the SemType
     }
     if subtypes.length() == 0 {
         return all;
@@ -534,27 +835,57 @@ public function diff(SemType t1, SemType t2) returns SemType {
     return createComplexSemType(all, subtypes);        
 }
 
+function subtypeDiff(BasicTypeCode code, ProperSubtypeData d1, ProperSubtypeData d2) returns SubtypeData {
+    var diff = ops[code].diff;
+    if diff != () {
+        return diff(d1, d2);
+    }
+    var complement = ops[code].complement;
+    SubtypeData d2Complement = complement(d2);
+    if d2Complement is boolean {
+        if d2Complement {
+            return d1;
+        }
+        else {
+            return false;
+        }
+    }
+    var intersect = ops[code].intersect;
+    return intersect(d1, d2Complement);
+}
+
 public function complement(SemType t) returns SemType {
-    return diff(TOP, t);
+    return diff(VAL, t);
 }
 
-public function isNever(SemType t) returns boolean {
-    return t is UniformTypeBitSet && t == 0;
+public function isCyclic(Context cx, SemType t) returns boolean {
+    if !isEmpty(cx, t) {
+        return false;
+    }
+    BddNode[] subtypes = toBddSubtypes(cx, t);
+    boolean listSubtype = isSubtypeSimple(t, LIST);
+    foreach var subtype in subtypes {
+        boolean cyclic = listSubtype ? listBddIsCyclic(cx, subtype) : mappingBddIsCyclic(cx, subtype);
+        if cyclic {
+            return true;
+        }
+    }
+    return false;
 }
 
-public function isEmpty(TypeCheckContext tc, SemType t) returns boolean {
-    if t is UniformTypeBitSet {
+public function isEmpty(Context cx, SemType t) returns boolean {
+    if t is BasicTypeBitSet {
         return t == 0;
     }
     else {
         if t.all != 0 {
-            // includes all of one or more uniform types
+            // includes all of one or more basic types
             return false;
         }
         foreach var st in unpackComplexSemType(t) {
             var [code, data] = st;
             var isEmpty = ops[code].isEmpty;
-            if !isEmpty(tc, data) {
+            if !isEmpty(cx, data) {
                 return false;
             }
         }
@@ -562,13 +893,17 @@ public function isEmpty(TypeCheckContext tc, SemType t) returns boolean {
     }
 }
     
-public function isSubtype(TypeCheckContext tc, SemType t1, SemType t2) returns boolean { 
-    return isEmpty(tc, diff(t1, t2));
+public function isSubtype(Context cx, SemType t1, SemType t2) returns boolean { 
+    return isEmpty(cx, diff(t1, t2));
 }
 
-public function isSubtypeSimple(SemType t1, UniformTypeBitSet t2) returns boolean {
+public function includesSome(SemType t1, SemType t2) returns boolean {
+    return intersect(t1, t2) != NEVER;
+}
+
+public function isSubtypeSimple(SemType t1, BasicTypeBitSet t2) returns boolean {
     int bits;
-    if t1 is UniformTypeBitSet {
+    if t1 is BasicTypeBitSet {
         bits = t1;
     }
     else {
@@ -577,183 +912,697 @@ public function isSubtypeSimple(SemType t1, UniformTypeBitSet t2) returns boolea
     return (bits & ~<int>t2) == 0;
 }
 
+public function isSameType(Context cx, SemType t1, SemType t2) returns boolean {
+    return t1 == t2 || (isSubtype(cx, t1, t2) && isSubtype(cx, t2, t1));
+}
+
+public function widenToBasicTypes(SemType t) returns BasicTypeBitSet {
+    if t is BasicTypeBitSet {
+        return t;
+    }
+    else {
+        return <BasicTypeBitSet>(t.all | t.some);
+    }
+}
+
+public function basicTypeCode(BasicTypeBitSet bitSet) returns BasicTypeCode? {
+    if lib:bitCount(bitSet) != 1 {
+        return ();
+    }
+    return <BasicTypeCode>lib:numberOfTrailingZeros(bitSet);
+}
+
+public function comparable(Context cx, SemType t1, SemType t2) returns boolean {
+    SemType semType = diff(union(t1, t2), NIL);
+    if isSubtypeSimple(semType, SIMPLE_OR_STRING) {
+        int nOrderings = lib:bitCount(widenToBasicTypes(semType));
+        return nOrderings <= 1;
+    }
+    if isSubtypeSimple(semType, LIST) {
+        return comparableNillableList(cx, t1, t2);
+    }
+    return false;
+}
+
+// t1, t2 must be subtype of LIST|?
+function comparableNillableList(Context cx, SemType t1, SemType t2) returns boolean {
+    ComparableMemo? memoized = cx.comparableMemo[t1, t2];
+    if memoized != () {
+        return memoized.comparable;
+    }
+    ComparableMemo memo = { semType1: t1, semType2: t2 };
+    cx.comparableMemo.add(memo);
+    var [ranges1, memberTypes1] = listAllMemberTypesInner(cx, t1);
+    var [ranges2, memberTypes2] = listAllMemberTypesInner(cx, t2);
+    foreach var [_, i1, i2] in combineRanges(ranges1, ranges2) {
+        if i1 != () && i2 != () && !comparable(cx, memberTypes1[i1], memberTypes2[i2]) {
+            memo.comparable = false;
+            return false;
+        }
+    }
+    memo.comparable = true;
+    return true;
+}
+
+public function listAtomicFillableFrom(Context cx, ListAtomicType atomic, int specLength) returns boolean {
+    return specLength >= atomic.members.fixedLength || specLength >= listAtomicMinLengthWithFill(cx, atomic);
+}
+
+// Number of members that must be specified in the list constructor
+// Potentially memoizable
+public function listAtomicMinLengthWithFill(Context cx, ListAtomicType atomic) returns int {
+    readonly & CellSemType[] members = atomic.members.initial;
+    int i = members.length();
+    while i > 0 && filler(cx, cellInner(members[i - 1])) != () {
+        i -= 1;
+    }
+    return i == members.length() ? atomic.members.fixedLength : i;
+}
+
+public function filler(Context cx, SemType semType) returns Filler? {
+    FillerMemo? existing = cx.fillerMemo[semType];
+    if existing != () {
+        return existing.filler;
+    }
+    FillerMemo memo = { semType, filler: () };
+    // This is to handle recursive tuples
+    cx.fillerMemo.add(memo);
+    Filler? f = computeFiller(cx, semType);
+    memo.filler = f;
+    return f;
+}
+
+function computeFiller(Context cx, SemType t) returns Filler? {
+    if containsNil(t) {
+        return { value: () };
+    }
+    BasicTypeBitSet bitSet = widenToBasicTypes(t);
+    SingleValue value = ();
+    match basicTypeCode(bitSet) {
+        BT_BOOLEAN => {
+            value = false;
+        }
+        BT_INT => {
+            value = 0; 
+        }
+        BT_DECIMAL => {
+            value = 0d;
+        }
+        BT_FLOAT => {
+            value = 0f;
+        }
+        BT_STRING => {
+            value = "";
+        }
+    }
+    if value != () && (t is BasicTypeBitSet || containsConst(t, value)) {
+        return { value };
+    }
+    WrappedSingleValue? wrapped = singleShape(t);
+    if wrapped != () {
+        return wrapped;
+    }
+    MappingAtomicType? mat = mappingAtomicType(cx, t);
+    if mat != () && mat.names.length() == 0 {
+        return { atomic: mat, semType: t };
+    }
+    ListAtomicType? lat = listAtomicType(cx, t);
+    if lat != () {
+        Filler[] memberFillers = [];
+        foreach var memberType in lat.members.initial {
+            Filler? f = filler(cx, cellInner(memberType));
+            if f is () {
+                return ();
+            }
+            memberFillers.push(f);
+        }
+        return { atomic: lat, semType: t,  memberFillers: memberFillers.cloneReadOnly() };
+    }
+    return ();
+}
+
 // If t is a non-empty subtype of a built-in unsigned int subtype (Unsigned8/16/32),
 // then return the smallest such subtype. Otherwise, return t.
 public function widenUnsigned(SemType t) returns SemType {
-    if t is UniformTypeBitSet {
+    if t is BasicTypeBitSet {
         return t;
     }
     else {
         if !isSubtypeSimple(t, INT) {
             return t;
         }
-        SubtypeData data = intSubtypeWidenUnsigned(subtypeData(t, UT_INT));
+        SubtypeData data = intSubtypeWidenUnsigned(subtypeData(t, BT_INT));
         if data is boolean {
             return INT;
         }
         else {
-            return uniformSubtype(UT_INT, data);
+            return basicSubtype(BT_INT, data);
         }
     }
 }
 
-// This is a temporary API that identifies when a SemType corresponds to a type T[]
-// where T is a union of complete basic types.
-function simpleArrayMemberType(SemType t, ListAtomicType[] listDefs) returns UniformTypeBitSet? {
-    if t is UniformTypeBitSet {
-        return t == LIST ? TOP : ();
+public function booleanSubtype(SemType t) returns BooleanSubtype|boolean {
+    return <boolean|BooleanSubtype>subtypeData(t, BT_BOOLEAN);
+}
+
+// Describes the subtype of int included in the type: true/false mean all or none of string
+public function intSubtype(SemType t) returns IntSubtype|boolean {
+    return <boolean|IntSubtype>subtypeData(t, BT_INT);
+}
+
+public function floatSubtype(SemType t) returns FloatSubtype|boolean {
+    return <boolean|FloatSubtype>subtypeData(t, BT_FLOAT);
+}
+
+public function decimalSubtype(SemType t) returns DecimalSubtype|boolean {
+    return <boolean|DecimalSubtype>subtypeData(t, BT_DECIMAL);
+}
+
+public function stringSubtype(SemType t) returns StringSubtype|boolean {
+    return <boolean|StringSubtype>subtypeData(t, BT_STRING);
+}
+
+public function listSubtype(SemType t) returns Bdd {
+    return <boolean|Bdd>subtypeData(t, BT_LIST);
+}
+
+public function mappingSubtype(SemType t) returns Bdd {
+    return <boolean|Bdd>subtypeData(t, BT_MAPPING);
+}
+
+public function objectSubtype(SemType t) returns Bdd {
+    return <boolean|Bdd>subtypeData(t, BT_OBJECT);
+}
+
+public function tableSubtype(SemType t) returns Bdd {
+    return <boolean|Bdd>subtypeData(t, BT_TABLE);
+}
+
+public function xmlSubtype(SemType t) returns XmlSubtype|boolean {
+    return <boolean|XmlSubtype>subtypeData(t, BT_XML);
+}
+
+public function errorSubtype(SemType t) returns Bdd {
+    return <boolean|Bdd>subtypeData(t, BT_ERROR);
+}
+
+public function functionSubtype(SemType t) returns Bdd {
+    return <boolean|Bdd>subtypeData(t, BT_FUNCTION);
+}
+
+// Constraints on a subtype of `int`.
+public type IntSubtypeConstraints readonly & record {|
+    // all values in the subtype are >= min
+    int min;
+    // all values in the subtype are <= max
+    int max;
+    // does the subtype contain all values between min and max?
+    boolean all;
+|};
+
+// Returns `()` if `t` is not a proper, non-empty subtype of `int`.
+// i.e. returns `()` if `t` contains all or non of `int`.
+public function intSubtypeConstraints(SemType t) returns IntSubtypeConstraints? {
+    var intSubtype = intSubtype(t);
+    if intSubtype is boolean {
+        return ();
+    }
+    int len = intSubtype.length();
+    return { min: intSubtypeMin(intSubtype), max: intSubtypeMax(intSubtype), all: len == 1 };
+}
+
+public function listAtomicSimpleArrayMemberTypeInner(ListAtomicType? atomic) returns BasicTypeBitSet? {
+    if atomic != () && atomic.members.fixedLength == 0 {
+        SemType memberType = cellInnerVal(atomic.rest);
+        if memberType is BasicTypeBitSet {
+            return memberType;
+        }
+    }
+    return ();   
+}
+
+final readonly & ListMemberTypes LIST_MEMBER_TYPES_ALL = [[{ min: 0, max: int:MAX_VALUE }], [VAL]];
+final readonly & ListMemberTypes LIST_MEMBER_TYPES_NONE = [[], []];
+
+public function listAllMemberTypesInner(Context cx, SemType t) returns ListMemberTypes {
+    if t is BasicTypeBitSet {
+        return (t & LIST) != 0 ? LIST_MEMBER_TYPES_ALL : LIST_MEMBER_TYPES_NONE;
     }
     else {
+        Range[] ranges = [];
+        SemType[] types = [];
+        Range[] allRanges = bddListAllRanges(cx, <Bdd>getComplexSubtypeData(t, BT_LIST), []);
+        foreach Range r in allRanges {
+            SemType m = listMemberTypeInnerVal(cx, t, intConst(r.min));
+            if m != NEVER {
+                ranges.push(r);
+                types.push(m);
+            }
+        }
+        return [ranges, types];
+    }
+}
+
+public function listAtomicType(Context cx, SemType t) returns ListAtomicType? {
+    ListAtomicType listAtomicInner = LIST_ATOMIC_INNER;
+    if t is BasicTypeBitSet {
+        return t == LIST ? listAtomicInner : ();
+    }
+    else {
+        Env env = cx.env;
         if !isSubtypeSimple(t, LIST) {
             return ();
         }
-        Bdd[] bdds = [<Bdd>getComplexSubtypeData(t, UT_LIST_RO), <Bdd>getComplexSubtypeData(t, UT_LIST_RW)];
-        UniformTypeBitSet[] memberTypes = [];
-        foreach var bdd in bdds {
-            if bdd is boolean {
-                if bdd {
-                    memberTypes.push(TOP);
-                }
-                else {
-                    return ();
-                }
-            }
-            else {
-                if bdd.left != true || bdd.right != false || bdd.right != false {
-                    return ();
-                }
-                ListAtomicType atomic = listDefs[bdd.atom];
-                if atomic.members.length() > 0 {
-                    return ();
-                }
-                SemType memberType = atomic.rest;
-                if memberType is UniformTypeBitSet {
-                    memberTypes.push(memberType);
-                }
-                else {
-                    return ();
-                }
-            }
-        }
-        if memberTypes[0] != (memberTypes[1] & UT_READONLY) {
-            return ();
-        }
-        return memberTypes[1];
+        return bddListAtomicType(env, <Bdd>getComplexSubtypeData(t, BT_LIST), listAtomicInner);    
     }
 }
 
-// This is a temporary API that identifies when a SemType corresponds to a type T[]
-// where T is a union of complete basic types.
-function simpleMapMemberType(SemType t, MappingAtomicType[] mappingDefs) returns UniformTypeBitSet? {
-    if t is UniformTypeBitSet {
-        return t == MAPPING ? TOP : ();
-    }
-    else {
-        if !isSubtypeSimple(t, MAPPING) {
-            return ();
+function bddListAtomicType(Env env, Bdd bdd, ListAtomicType top) returns ListAtomicType? {
+    if bdd is boolean { 
+        if bdd {
+            return top;
         }
-        Bdd[] bdds = [<Bdd>getComplexSubtypeData(t, UT_MAPPING_RO), <Bdd>getComplexSubtypeData(t, UT_MAPPING_RW)];
-        UniformTypeBitSet[] memberTypes = [];
-        foreach var bdd in bdds {
-            if bdd is boolean {
-                if bdd {
-                    memberTypes.push(TOP);
-                }
-                else {
-                    return ();
-                }
-            }
-            else {
-                if bdd.left != true || bdd.right != false || bdd.right != false {
-                    return ();
-                }
-                MappingAtomicType atomic = mappingDefs[bdd.atom];
-                if atomic.names.length() > 0 {
-                    return ();
-                }
-                SemType memberType = atomic.rest;
-                if memberType is UniformTypeBitSet {
-                    memberTypes.push(memberType);
-                }
-                else {
-                    return ();
-                }
-            }
-        }
-        if memberTypes[0] != (memberTypes[1] & UT_READONLY) {
-            return ();
-        }
-        return memberTypes[1];
     }
-}
-
-public type Value readonly & record {|
-    string|int|float|boolean|() value;
-|};
-
-// If the type contains exactly onr shape, return a value
-// having that shape.
-public function singleShape(SemType t) returns Value? {
-    if t === NIL {
-        return { value: () };
-    }
-    else if t is UniformTypeBitSet {
-        return ();
-    }
-    else if isSubtypeSimple(t, INT) {
-        SubtypeData sd = getComplexSubtypeData(t, UT_INT);
-        int? value = intSubtypeSingleValue(sd);
-        return value == () ? () : { value };
-    }
-    else if isSubtypeSimple(t, FLOAT) {
-        SubtypeData sd = getComplexSubtypeData(t, UT_FLOAT);
-        float? value = floatSubtypeSingleValue(sd);
-        return value == () ? () : { value };
-    }
-    else if isSubtypeSimple(t, STRING) {
-        SubtypeData sd = getComplexSubtypeData(t, UT_STRING);
-        string? value = stringSubtypeSingleValue(sd);
-        return value == () ? () : { value };
-    }
-    else if isSubtypeSimple(t, BOOLEAN) {
-        SubtypeData sd = getComplexSubtypeData(t, UT_BOOLEAN);
-        boolean? value = booleanSubtypeSingleValue(sd);
-        return value == () ? () : { value };
+    else if bdd.left == true && bdd.middle == false && bdd.right == false {
+        return env.listAtomType(bdd.atom);    
     }
     return ();
 }
 
-public function singleton(string|int|float|boolean|() v) returns SemType {
-    if v is () {
+public function mappingMemberTypeInnerVal(Context cx, SemType t, SemType k) returns SemType {
+    return diff(mappingMemberTypeInner(cx, t, k), UNDEF);
+}
+
+// This computes the spec operation called "member type of K in T",
+// for the case when T is a subtype of list, and K is either `int` or a singleton int.
+// This is what Castagna calls projection.
+// We will extend this to allow `key` to be a SemType, which will turn into an IntSubtype.
+// If `t` is not a list, NEVER is returned
+public function listMemberTypeInnerVal(Context cx, SemType t, SemType k) returns SemType {
+    if t is BasicTypeBitSet {
+        return (t & LIST) != 0 ? VAL : NEVER;
+    }
+    else {
+        IntSubtype|boolean keyData = intSubtype(k);
+        if keyData == false {
+            return NEVER;
+        }
+        return bddListMemberTypeInnerVal(cx, <Bdd>getComplexSubtypeData(t, BT_LIST), <IntSubtype|true>keyData, VAL);
+    }
+}
+
+public function listAtomicTypeApplicableMemberTypesInnerVal(Context cx, ListAtomicType atomic, SemType indexType) returns readonly & SemType[] {
+    IntSubtype|boolean indexIntType;
+    if indexType is BasicTypeBitSet {
+        indexIntType = (indexType & INT) != 0;
+    }
+    else {
+        indexIntType = intSubtype(indexType);
+    }
+    if indexIntType == false {
+        return [];
+    }
+    else {
+        return listAtomicApplicableMemberTypesInnerVal(atomic, <IntSubtype|true>indexIntType).cloneReadOnly();
+    }
+}
+
+public type ListAlternative record {|
+    SemType semType;
+    ListAtomicType? pos;
+    ListAtomicType[] neg;
+|};
+
+public function listAlternatives(Context cx, SemType t) returns ListAlternative[] {
+    if t is BasicTypeBitSet {
+        if (t & LIST) == 0 {
+            return [];
+        }
+        else {
+            return [
+                {
+                    semType: LIST,
+                    pos: (),
+                    neg: []
+                }
+            ];
+        }
+    }
+    else {
+        BddPath[] paths = [];
+        bddPaths(<Bdd>getComplexSubtypeData(t, BT_LIST), paths, {});
+        return from var { pos, neg } in paths
+               let var intersection = intersectListAtoms(cx.env, from var atom in pos select cx.listAtomType(atom))
+               where intersection !is ()
+               select {
+                   semType: intersection[0],
+                   pos: intersection[1],
+                   neg: from var atom in neg select cx.listAtomType(atom)
+               };
+    }
+}
+
+public function mappingAtomicType(Context cx, SemType t) returns MappingAtomicType? {
+    MappingAtomicType mappingAtomicInner = MAPPING_ATOMIC_INNER;
+    if t is BasicTypeBitSet {
+        return t == MAPPING ? mappingAtomicInner : ();
+    }
+    else {
+        Env env = cx.env;
+        if !isSubtypeSimple(t, MAPPING) {
+            return ();
+        }
+        return bddMappingAtomicType(env, <Bdd>getComplexSubtypeData(t, BT_MAPPING), mappingAtomicInner);
+    }
+}
+
+function bddMappingAtomicType(Env env, Bdd bdd, MappingAtomicType top) returns MappingAtomicType? {
+    if bdd is boolean { 
+        if bdd {
+            return top;
+        }
+    }
+    else if bdd.left == true && bdd.middle == false && bdd.right == false {
+        return env.mappingAtomType(bdd.atom);    
+    }
+    return ();
+}
+
+// This computes the spec operation called "member type of K in T",
+// for when T is a subtype of mapping, and K is either `string` or a singleton string.
+// This is what Castagna calls projection.
+public function mappingMemberTypeInner(Context cx, SemType t, SemType k) returns SemType {
+    if t is BasicTypeBitSet {
+        return (t & MAPPING) != 0 ? VAL : UNDEF;
+    }
+    else {
+        StringSubtype|boolean keyData = stringSubtype(k);
+        if keyData == false {
+            return UNDEF;
+        }
+        return bddMappingMemberTypeInner(cx, <Bdd>getComplexSubtypeData(t, BT_MAPPING), <StringSubtype|true>keyData, INNER);
+    }
+}
+
+public function mappingAtomicTypeApplicableMemberTypesInner(MappingAtomicType atomic, SemType keyType) returns readonly & SemType[] {
+    StringSubtype|boolean keyStringType;
+    if keyType is BasicTypeBitSet {
+        keyStringType = (keyType & STRING) != 0;
+    }
+    else {
+        keyStringType = stringSubtype(keyType);
+    }
+    if keyStringType == false {
+        return [];
+    }
+    else {
+        return mappingAtomicApplicableMemberTypesInner(atomic, <StringSubtype|true>keyStringType).cloneReadOnly();
+    }
+}
+
+public type MappingAlternative record {|
+    SemType semType;
+    MappingAtomicType? pos;
+    MappingAtomicType[] neg;
+|};
+
+public function mappingAlternatives(Context cx, SemType t) returns MappingAlternative[] {
+    if t is BasicTypeBitSet {
+        if (t & MAPPING) == 0 {
+            return [];
+        }
+        else {
+            return [
+                {
+                    semType: MAPPING,
+                    pos: (),
+                    neg: []
+                }
+            ];
+        }
+    }
+    else {
+        BddPath[] paths = [];
+        bddPaths(<Bdd>getComplexSubtypeData(t, BT_MAPPING), paths, {});
+        return from var { pos, neg } in paths
+               let var intersection = intersectMappingAtoms(cx.env, from var atom in pos select cx.mappingAtomType(atom))
+               where intersection !is ()
+               select {
+                   semType: intersection[0],
+                   pos: intersection[1],
+                   neg: from var atom in neg select cx.mappingAtomType(atom)
+               };
+    }
+}
+
+public function cellInnerVal(CellSemType t) returns SemType {
+    return diff(cellInner(t), UNDEF);
+}
+
+public function cellInner(CellSemType t) returns SemType {
+    return (<CellAtomicType>cellAtomicType(t)).ty;
+}
+
+function cellContainingInnerVal(Env env, CellSemType t) returns CellSemType {
+    CellAtomicType cat = <CellAtomicType>cellAtomicType(t);
+    return cellContaining(env, diff(cat.ty, UNDEF), cat.mut);
+}
+
+final CellAtomicType CELL_ATOMIC_VAL = { ty: VAL, mut: CELL_MUT_LIMITED }; // TODO: Revisit with match patterns
+final CellAtomicType CELL_ATOMIC_INNER = { ty: INNER, mut: CELL_MUT_LIMITED };
+final CellAtomicType CELL_ATOMIC_NEVER = { ty: NEVER, mut: CELL_MUT_LIMITED };
+final CellAtomicType CELL_ATOMIC_INNER_MAPPING = { ty: MAPPING | UNDEF, mut: CELL_MUT_LIMITED };
+final CellAtomicType CELL_ATOMIC_INNER_MAPPING_RO = { ty: createComplexSemType(UNDEF, [[BT_MAPPING, BDD_SUBTYPE_RO]]), mut: CELL_MUT_NONE };
+final CellAtomicType CELL_ATOMIC_INNER_RO = { ty: INNER_READONLY, mut: CELL_MUT_NONE };
+
+final MappingAtomicType MAPPING_ATOMIC_INNER = { names: [], types: [], rest: CELL_SEMTYPE_INNER };
+final ListAtomicType LIST_ATOMIC_INNER = { members: { initial: [], fixedLength: 0 }, rest: CELL_SEMTYPE_INNER };
+final ListAtomicType LIST_ATOMIC_MAPPING = { members: {initial: [], fixedLength: 0 }, rest: CELL_SEMTYPE_INNER_MAPPING };
+// JBUG: can't use ty: union(MEMBER_KIND_FIELD, MEMBER_KIND_METHOD) : nullPtr exeception at runtime
+final CellAtomicType CELL_ATOMIC_OBJECT_MEMBER_KIND = { ty: STRING, mut: CELL_MUT_NONE };
+final MappingAtomicType MAPPING_ATOMIC_OBJECT_MEMBER = { names: ["kind", "value"],
+                                                         types: [CELL_SEMTYPE_OBJECT_MEMBER_KIND, CELL_SEMTYPE_VAL],
+                                                         rest: CELL_SEMTYPE_NEVER };
+// JBUG: This is an approximation since we get a nullPtr exeception when we try to represent ty as a union
+final CellAtomicType CELL_ATOMIC_OBJECT_MEMBER = { ty: MAPPING_SEMTYPE_OBJECT_MEMBER, mut: CELL_MUT_UNLIMITED };
+final MappingAtomicType MAPPING_ATOMIC_OBJECT = { names: [], types: [], rest: CELL_SEMTYPE_OBJECT_MEMBER };
+
+final TypeAtom ATOM_CELL_VAL = { index: 0, atomicType: CELL_ATOMIC_VAL };
+final TypeAtom ATOM_CELL_NEVER = { index: 1, atomicType: CELL_ATOMIC_NEVER };
+final TypeAtom ATOM_CELL_INNER = { index: 2, atomicType: CELL_ATOMIC_INNER };
+final TypeAtom ATOM_CELL_INNER_MAPPING = { index: 3, atomicType: CELL_ATOMIC_INNER_MAPPING };
+final TypeAtom ATOM_LIST_MAPPING = { index: 4, atomicType: LIST_ATOMIC_MAPPING };
+final TypeAtom ATOM_CELL_INNER_MAPPING_RO = { index: 5, atomicType: CELL_ATOMIC_INNER_MAPPING_RO };
+final TypeAtom ATOM_LIST_MAPPING_RO = { index: 6, atomicType: LIST_ATOMIC_MAPPING_RO };
+final TypeAtom ATOM_CELL_INNER_RO = { index: 7, atomicType: CELL_ATOMIC_INNER_RO };
+final TypeAtom ATOM_MAPPING_OBJECT = { index: 8, atomicType: MAPPING_ATOMIC_OBJECT };
+final TypeAtom ATOM_MAPPING_OBJECT_MEMBER = { index: 9, atomicType: MAPPING_ATOMIC_OBJECT_MEMBER };
+final TypeAtom ATOM_CELL_OBJECT_MEMBER = { index: 10, atomicType: CELL_ATOMIC_OBJECT_MEMBER };
+final TypeAtom ATOM_CELL_OBJECT_MEMBER_KIND = { index: 11, atomicType: CELL_ATOMIC_OBJECT_MEMBER_KIND };
+
+const BDD_REC_ATOM_READONLY = 0;
+final BddNode BDD_SUBTYPE_RO = bddAtom(BDD_REC_ATOM_READONLY); // represents both readonly & map<readonly> and readonly & readonly[]
+final BddNode LIST_SUBTYPE_MAPPING = bddAtom(ATOM_LIST_MAPPING); // represents (map<any|error>)[]
+final BddNode LIST_SUBTYPE_MAPPING_RO = bddAtom(ATOM_LIST_MAPPING_RO); // represents readonly & (map<readonly>)[]
+// represents record { ObjectField...; }  where ObjectField = { string kind; any value }
+final BddNode MAPPING_SUBTYPE_OBJECT = bddAtom(ATOM_MAPPING_OBJECT);
+
+final ComplexSemType MAPPING_RO = basicSubtype(BT_MAPPING, BDD_SUBTYPE_RO);
+final CellSemType CELL_SEMTYPE_VAL = <CellSemType>basicSubtype(BT_CELL, bddAtom(ATOM_CELL_VAL));
+final CellSemType CELL_SEMTYPE_INNER = <CellSemType>basicSubtype(BT_CELL, bddAtom(ATOM_CELL_INNER));
+final CellSemType CELL_SEMTYPE_INNER_MAPPING = <CellSemType>basicSubtype(BT_CELL, bddAtom(ATOM_CELL_INNER_MAPPING));
+final CellSemType CELL_SEMTYPE_INNER_RO = <CellSemType>basicSubtype(BT_CELL, bddAtom(ATOM_CELL_INNER_RO));
+final CellSemType CELL_SEMTYPE_INNER_MAPPING_RO = <CellSemType>basicSubtype(BT_CELL, bddAtom(ATOM_CELL_INNER_MAPPING_RO));
+final CellSemType CELL_SEMTYPE_NEVER = <CellSemType>basicSubtype(BT_CELL, bddAtom(ATOM_CELL_NEVER));
+final ComplexSemType MAPPING_SEMTYPE_OBJECT_MEMBER = basicSubtype(BT_MAPPING, bddAtom(ATOM_MAPPING_OBJECT_MEMBER));
+final CellSemType CELL_SEMTYPE_OBJECT_MEMBER = <CellSemType>basicSubtype(BT_CELL, bddAtom(ATOM_CELL_OBJECT_MEMBER));
+final CellSemType CELL_SEMTYPE_OBJECT_MEMBER_KIND = <CellSemType>basicSubtype(BT_CELL, bddAtom(ATOM_CELL_OBJECT_MEMBER_KIND));
+
+public function cellAtomicType(SemType t) returns CellAtomicType? {
+    if t is BasicTypeBitSet {
+        return t == CELL ? CELL_ATOMIC_VAL : ();
+    }
+    else {
+        if !isSubtypeSimple(t, CELL) {
+            return ();
+        }
+        return bddCellAtomicType(<Bdd>getComplexSubtypeData(t, BT_CELL), CELL_ATOMIC_VAL);
+    }
+}
+
+function bddCellAtomicType(Bdd bdd, CellAtomicType top) returns CellAtomicType? {
+    if bdd is boolean {
+        if bdd {
+            return top;
+        }
+    }
+    else if bdd.left == true && bdd.middle == false && bdd.right == false {
+        return cellAtomType(bdd.atom);
+    }
+    return ();
+}
+
+function createBasicSemType(BasicTypeCode typeCode, SubtypeData subtypeData) returns SemType {
+    if subtypeData is boolean {
+        return subtypeData ? <BasicTypeBitSet>(1 << typeCode) : 0;
+    }
+    else {
+        return createComplexSemType(0, [[typeCode, subtypeData]]);
+    }
+}
+
+public type SplitSemType record {|
+    BasicTypeBitSet all;
+    [BasicTypeCode, ComplexSemType][] some;
+|};
+
+public function split(SemType t) returns SplitSemType  {
+    if t is BasicTypeBitSet {
+        return { all: t, some: [] };
+    }
+    else {
+        return {
+            all: t.all,
+            some: from var [code, sd] in unpackComplexSemType(t) select [code, createComplexSemType(0, [[code, sd]])]
+        };
+    }
+}
+
+public type SingleValue ()|boolean|int|float|decimal|string;
+
+public type WrappedSingleValue readonly & record {|
+   SingleValue value;
+|};
+
+// If the type contains exactly one shape, return a record
+// containing a value with that shape. Otherwise, return ().
+public function singleShape(SemType t) returns WrappedSingleValue? {
+    if t is BasicTypeBitSet {
+        return t === NIL ? { value: () } : ();
+    }
+    BasicSubtype? s = singleBasicSubtype(t);
+    if s is () {
+        return ();
+    }
+    var [code, sd] = s;  
+    SingleValue value;
+    if code == BT_INT {
+        value = intSubtypeSingleValue(sd);
+    }
+    else if code == BT_FLOAT {
+        value = floatSubtypeSingleValue(sd);
+    }
+    else if code == BT_DECIMAL {
+        value = decimalSubtypeSingleValue(sd);
+    }
+    else if code == BT_STRING {
+        value = stringSubtypeSingleValue(sd);
+    }
+    else if code == BT_BOOLEAN {
+        value = booleanSubtypeSingleValue(sd);
+    }
+    else {
+        return ();
+    }
+    if value == () {
+        return ();
+    }
+    return { value };
+}
+
+public function singleDecimalShape(SemType t) returns decimal? {
+    if t is ComplexSemType && t.some == DECIMAL && t.all == 0 {
+        return decimalSubtypeSingleValue(t.subtypeDataList[0]);
+    }
+    return ();
+}
+
+public function singleFloatShape(SemType t) returns float? {
+    if t is ComplexSemType && t.some == FLOAT && t.all == 0 {
+        return floatSubtypeSingleValue(t.subtypeDataList[0]);
+    }
+    return ();
+}
+
+public function singleIntShape(SemType t) returns int? {
+    if t is ComplexSemType && t.some == INT && t.all == 0 {
+        return intSubtypeSingleValue(t.subtypeDataList[0]);
+    }
+    return ();
+}
+
+public function singleBooleanShape(SemType t) returns boolean? {
+    if t is ComplexSemType && t.some == BOOLEAN && t.all == 0 {
+        return booleanSubtypeSingleValue(t.subtypeDataList[0]);
+    }
+    return ();
+}
+
+public function singleStringShape(SemType t) returns string? {
+    if t is ComplexSemType && t.some == STRING && t.all == 0 {
+        return stringSubtypeSingleValue(t.subtypeDataList[0]);
+    }
+    return ();
+}
+
+public function singleton(Context cx, SingleValue value) returns SemType {
+    if value is () {
         return NIL;
     }
+    SingletonMemo? memo = cx.singletonMemo[value];
+    if memo != () {
+        return memo.semType;
+    }
+    ComplexSemType semType;
+    if value is int {
+        semType = intConst(value);
+    }
+    else if value is float {
+        semType = floatConst(value);
+    }
+    else if value is string {
+        semType = stringConst(value);
+    }
+    else if value is decimal {
+        semType = decimalConst(value);
+    }
+    else {
+        boolean _ = value;
+        semType = booleanConst(value);
+    }
+    cx.singletonMemo.add({ value, semType });
+    return semType;
+}
+
+public type SingleValueBasicTypeCode BT_STRING|BT_INT|BT_FLOAT|BT_BOOLEAN|BT_NIL|BT_DECIMAL;
+
+public function constBasicTypeCode(SingleValue v) returns SingleValueBasicTypeCode {
+    if v == () {
+        return BT_NIL;
+    }
     else if v is int {
-        return intConst(v);
+        return BT_INT;
     }
     else if v is float {
-        return floatConst(v);
+        return BT_FLOAT;
     }
     else if v is string {
-        return stringConst(v);
+        return BT_STRING;
+    }
+    else if v is decimal {
+        return BT_DECIMAL;
     }
     else {
-        return booleanConst(v);
+        return BT_BOOLEAN;
     }
 }
 
-public function isReadOnly(SemType t) returns boolean {
-    UniformTypeBitSet bits;
-    if t is UniformTypeBitSet {
-        bits = t;
-    }
-    else {
-        bits = t.all | t.some;
-    }
-    return (bits & UT_RW_MASK) == 0;
+public function constBasicType(SingleValue v) returns BasicTypeBitSet {
+    return  basicType(constBasicTypeCode(v));
 }
 
-public function containsConst(SemType t, string|int|float|boolean|() v) returns boolean {
-    if v is () {
+public function containsConst(SemType t, SingleValue v) returns boolean {
+    if v == () {
         return containsNil(t);
     }
     else if v is int {
@@ -765,100 +1614,196 @@ public function containsConst(SemType t, string|int|float|boolean|() v) returns 
     else if v is string {
         return containsConstString(t, v);
     }
+    else if v is decimal {
+        return containsConstDecimal(t, v);
+    }
     else {
         return containsConstBoolean(t, v);
     }
 }
 
-public function containsNil(SemType t) returns boolean {
-    if t is UniformTypeBitSet {
-        return (t & (1 << UT_NIL)) != 0;
+public function replaceUndefWithNil(SemType t) returns SemType {
+    if !containsUndef(t) {
+        return t;
+    }
+    return union(diff(t, UNDEF), NIL);
+}
+
+public function containsUndef(SemType t) returns boolean {
+    if t is BasicTypeBitSet {
+        return (t & (1 << BT_UNDEF)) != 0;
     }
     else {
-        return <boolean>getComplexSubtypeData(t, UT_NIL);
+        return <boolean>getComplexSubtypeData(t, BT_UNDEF);
     }
 }
 
-
-public function containsConstString(SemType t, string s) returns boolean {
-    if t is UniformTypeBitSet {
-        return (t & (1 << UT_STRING)) != 0;
+public function containsNil(SemType t) returns boolean {
+    if t is BasicTypeBitSet {
+        return (t & (1 << BT_NIL)) != 0;
     }
     else {
-        return stringSubtypeContains(getComplexSubtypeData(t, UT_STRING), s);
+        return <boolean>getComplexSubtypeData(t, BT_NIL);
+    }
+}
+
+public function containsConstString(SemType t, string s) returns boolean {
+    if t is BasicTypeBitSet {
+        return (t & (1 << BT_STRING)) != 0;
+    }
+    else {
+        return stringSubtypeContains(getComplexSubtypeData(t, BT_STRING), s);
     }
 }
 
 public function containsConstInt(SemType t, int n) returns boolean {
-    if t is UniformTypeBitSet {
-        return (t & (1 << UT_INT)) != 0;
+    if t is BasicTypeBitSet {
+        return (t & (1 << BT_INT)) != 0;
     }
     else {
-        return intSubtypeContains(getComplexSubtypeData(t, UT_INT), n);
+        return intSubtypeContains(getComplexSubtypeData(t, BT_INT), n);
     }
 }
 
 public function containsConstFloat(SemType t, float n) returns boolean {
-    if t is UniformTypeBitSet {
-        return (t & (1 << UT_FLOAT)) != 0;
+    if t is BasicTypeBitSet {
+        return (t & (1 << BT_FLOAT)) != 0;
     }
     else {
-        return floatSubtypeContains(getComplexSubtypeData(t, UT_FLOAT), n);
+        return floatSubtypeContains(getComplexSubtypeData(t, BT_FLOAT), n);
     }
 }
 
 public function containsConstBoolean(SemType t, boolean b) returns boolean {
-    if t is UniformTypeBitSet {
-        return (t & (1 << UT_BOOLEAN)) != 0;
+    if t is BasicTypeBitSet {
+        return (t & (1 << BT_BOOLEAN)) != 0;
     }
     else {
-        return booleanSubtypeContains(getComplexSubtypeData(t, UT_BOOLEAN), b);
+        return booleanSubtypeContains(getComplexSubtypeData(t, BT_BOOLEAN), b);
     }
 }
 
-public function typeCheckContext(Env env) returns TypeCheckContext {
-    return {
-        listDefs: env.listDefs.cloneReadOnly(),
-        mappingDefs: env.mappingDefs.cloneReadOnly(),
-        functionDefs: env.functionDefs.cloneReadOnly()
-    };
+public function containsConstDecimal(SemType t, decimal d) returns boolean {
+    if t is BasicTypeBitSet {
+        return (t & (1 << BT_DECIMAL)) != 0;
+    }
+    else {
+        return decimalSubtypeContains(getComplexSubtypeData(t, BT_DECIMAL), d);
+    }
 }
 
-public function createJson(Env env) returns SemType {
+public function singleNumericType(SemType semType) returns BasicTypeBitSet? {
+    SemType numType = intersect(semType, NUMBER);
+    if numType == NEVER {
+        return ();
+    }
+    if isSubtypeSimple(numType, INT) {
+        return INT;
+    }
+    if isSubtypeSimple(numType, FLOAT) {
+        return FLOAT;
+    }
+    if isSubtypeSimple(numType, DECIMAL) {
+        return DECIMAL;
+    }
+    return ();
+}
+
+public function typeContext(Env env) returns Context {
+    return new(env);
+}
+
+public function createJson(Context context) returns SemType {
+    SemType? memo = context.jsonMemo;
+    if memo != () {
+        return memo;
+    }
+    Env env = context.env;
     ListDefinition listDef = new;
     MappingDefinition mapDef = new;
     SemType j = union(SIMPLE_OR_STRING, union(listDef.getSemType(env), mapDef.getSemType(env)));
-    _ = listDef.define(env, [], j);
-    _ = mapDef.define(env, [], j);
+    _ = defineListTypeWrapped(listDef, env, rest = j);
+    _ = defineMappingTypeWrapped(mapDef, env, [], j);
+    context.jsonMemo = j;
     return j;
 }
 
-final readonly & UniformTypeOps[] ops;
+// This is an approximation, because we don't have table subtypes yet.
+// SUBSET table subtypes
+public function createAnydata(Context context) returns SemType {
+    SemType? memo = context.anydataMemo;
+    Env env = context.env;
+    if memo != () {
+        return memo;
+    }
+    ListDefinition listDef = new;
+    MappingDefinition mapDef = new;
+    SemType tableTy = tableContaining(env, mapDef.getSemType(env));
+    SemType ad = union(union(SIMPLE_OR_STRING, union(XML, tableTy)), union(listDef.getSemType(env), mapDef.getSemType(env)));
+    _ = defineListTypeWrapped(listDef, env, rest = ad);
+    _ = defineMappingTypeWrapped(mapDef, env, [], ad);
+    context.anydataMemo = ad;
+    return ad;
+}
+
+final readonly & BasicTypeOps[] ops;
 
 function init() {
     ops = [
         {}, // nil
         booleanOps, // boolean
-        listRoOps, // RO list
-        mappingRoOps, // RO mapping
-        {}, // RO table
-        {}, // RO xml
-        {}, // RO object
         intOps, // int
         floatOps, // float
-        {}, // decimal
+        decimalOps, // decimal
         stringOps, // string
         errorOps, // error
-        functionOps,  // function
         {}, // typedesc
         {}, // handle
-        {}, // unused
-        {}, // RW future
-        {}, // RW stream
-        listRwOps, // RW list
-        mappingRwOps, // RW mapping
-        {}, // RW table
-        {}, // RW xml
-        {} // RW object
-   ];
+        functionOps, // function
+        {}, // future
+        {}, // stream
+        listOps, // list
+        mappingOps, // mapping
+        tableOps, // table
+        xmlOps, // xml
+        objectOps, // object
+        cellOps, // cell
+        {} // undef
+    ];
+}
+
+public function isMemberNever(Context cx, SemType ty) returns boolean {
+    SemType[] members = toMemberSemtypes(cx, ty);
+    foreach SemType member in members {
+        if member == NEVER {
+            return true;
+        }
+    }
+    return false;
+}
+
+function toMemberSemtypes(Context cx, SemType ty) returns SemType[] {
+    BddNode[] subtypes = toBddSubtypes(cx, ty);
+    SemType[] members = [];
+    boolean listSubtype = isSubtypeSimple(ty, LIST);
+    foreach var subtype in subtypes {
+        if listSubtype {
+            ListAtomicType atomicTy = cx.listAtomType(subtype.atom);
+            members.push(...from int i in 0 ..< atomicTy.members.fixedLength select listAtomicTypeMemberAt(atomicTy, i));
+        }
+        else {
+            MappingAtomicType atomicTy = cx.mappingAtomType(subtype.atom);
+            members.push(...from string name in atomicTy.names select mappingAtomicTypeMemberAt(atomicTy, name));
+        }
+    }
+    return members;
+}
+
+function toBddSubtypes(Context cx, SemType ty) returns BddNode[] {
+    boolean listSubtype = isSubtypeSimple(ty, LIST);
+    boolean mappingSubtype = isSubtypeSimple(ty, MAPPING);
+    if ty !is ComplexSemType || !(listSubtype || mappingSubtype) {
+        return [];
+    }
+    return from var subtype in ty.subtypeDataList select <BddNode>subtype;
 }

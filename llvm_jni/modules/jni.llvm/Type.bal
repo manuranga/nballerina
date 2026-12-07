@@ -1,41 +1,50 @@
 import ballerina/jballerina.java;
 
 
-function typeToLLVMType(RetType ty) returns handle {
+function typeToLLVMType(Context context, RetType ty) returns handle {
     if ty is PointerType {
-        handle baseType = typeToLLVMType(ty.pointsTo);
-        return jLLVMPointerType(baseType, ty.addressSpace);
+        return jLLVMPointerTypeInContext(context.LLVMContext, ty.addressSpace);
     }
     if ty is StructType {
-        PointerPointer typeArr = PointerPointerFromTypes(ty.elementTypes);
+        handle? namedTy = context.namedStructTypeToLLVMType(ty);
+        if namedTy is handle {
+            return namedTy;
+        }
+        PointerPointer typeArr = PointerPointerFromTypes(context, ty.elementTypes);
         int elementCount = ty.elementTypes.length();
-        return jLLVMStructType(typeArr.jObject, elementCount, 0);
+        return jLLVMStructTypeInContext(context.LLVMContext, typeArr.jObject, elementCount, 0);
     }
     if ty is ArrayType {
-        handle elementType = typeToLLVMType(ty.elementType);
+        handle elementType = typeToLLVMType(context, ty.elementType);
         return jLLVMArrayType(elementType, ty.elementCount);
+    }
+    if ty is FunctionType {
+        handle returnType = typeToLLVMType(context, ty.returnType);
+        PointerPointer paramTypeArr = PointerPointerFromTypes(context, ty.paramTypes);
+        int paramTypeLen = ty.paramTypes.length();
+        return jLLVMFunctionType(returnType, paramTypeArr.jObject, paramTypeLen, 0);
     }
     match ty {
         "void" => {
-            return jLLVMVoidType();
+            return jLLVMVoidTypeInContext(context.LLVMContext);
         }
         "i1" => {
-            return jLLVMInt1Type();
+            return jLLVMInt1TypeInContext(context.LLVMContext);
         }
         "i8" => {
-            return jLLVMInt8Type();
+            return jLLVMInt8TypeInContext(context.LLVMContext);
         }
         "i16" => {
-            return jLLVMInt16Type();
+            return jLLVMInt16TypeInContext(context.LLVMContext);
         }
         "i32" => {
-            return jLLVMInt32Type();
+            return jLLVMInt32TypeInContext(context.LLVMContext);
         }
         "i64" => {
-            return jLLVMInt64Type();
+            return jLLVMInt64TypeInContext(context.LLVMContext);
         }
         "double" => {
-            return jLLVMDoubleType();
+            return jLLVMDoubleTypeInContext(context.LLVMContext);
         }
         _ => {
             panic error(string `Type: ${<string>ty} is not implemented`);
@@ -43,93 +52,94 @@ function typeToLLVMType(RetType ty) returns handle {
     }
 }
 
-public function constInt(Type ty, int value) returns ConstValue {
-    Value val = new (jLLVMConstInt(typeToLLVMType(ty), value, 0));
-    return val;
-}
+public type Value DataValue|Function;
 
-
-public function constReal(RealType ty, float val) returns ConstValue {
-   return new (jLLVMConstReal(typeToLLVMType(ty), val));
-}
-
-public function constNull(PointerType ty) returns PointerValue {
-    return new (jLLVMConstPointerNull(typeToLLVMType(ty)));
-}
-
-public readonly distinct class Value {
+public readonly distinct class DataValue {
     handle LLVMValueRef;
+    Type ty;
 
-    function init(handle valueRef) {
+    function init(handle valueRef, Type ty) {
         self.LLVMValueRef = valueRef;
+        self.ty = ty;
     }
 }
 
+// JBUG casting a DataValue, which has a handle field, to PointerValue throws NoSuchElementException; natural code is new DataValue(valueRef, ty)
+function dataValue(handle valueRef, Type ty) returns DataValue {
+    return ty is PointerType ? new PointerValue(valueRef, ty) : new DataValue(valueRef, ty);
+}
+
 public readonly class PointerValue {
-    *Value;
+    *DataValue;
+    PointerType ty;
     handle LLVMValueRef;
-    function init(handle valueRef) {
+    function init(handle valueRef, PointerType ty) {
         self.LLVMValueRef = valueRef;
+        self.ty = ty;
     }
 }
 
 public readonly class ConstValue {
-    *Value;
+    *DataValue;
     handle LLVMValueRef;
-    function init(handle valueRef) {
+    int? operand;
+    function init(handle valueRef, Type ty, int? operand=()) {
         self.LLVMValueRef = valueRef;
+        self.ty = ty;
+        self.operand = operand;
     }
 }
 
 public readonly class ConstPointerValue {
     *PointerValue;
-    *ConstValue;
-    handle LLVMValueRef;
-    function init(handle valueRef) {
+    int? operand;
+    function init(handle valueRef, PointerType ty) {
         self.LLVMValueRef = valueRef;
+        self.ty = ty;
+        self.operand = ();
     }
 }
 
-function jLLVMVoidType() returns handle = @java:Method {
-    name: "LLVMVoidType",
+function jLLVMVoidTypeInContext(handle contextRef) returns handle = @java:Method {
+    name: "LLVMVoidTypeInContext",
     'class: "org.bytedeco.llvm.global.LLVM",
-    paramTypes: []
+    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMContextRef"]
 } external;
 
-function jLLVMDoubleType() returns handle = @java:Method {
-    name: "LLVMDoubleType",
+function jLLVMDoubleTypeInContext(handle contextRef) returns handle = @java:Method {
+    name: "LLVMDoubleTypeInContext",
     'class: "org.bytedeco.llvm.global.LLVM",
-    paramTypes: []
+    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMContextRef"]
 } external;
 
-function jLLVMInt64Type() returns handle = @java:Method {
-    name: "LLVMInt64Type",
+function jLLVMInt64TypeInContext(handle contextRef) returns handle = @java:Method {
+    name: "LLVMInt64TypeInContext",
     'class: "org.bytedeco.llvm.global.LLVM",
-    paramTypes: []
+    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMContextRef"]
 } external;
 
-function jLLVMInt32Type() returns handle = @java:Method {
-    name: "LLVMInt32Type",
+function jLLVMInt32TypeInContext(handle contextRef) returns handle = @java:Method {
+    name: "LLVMInt32TypeInContext",
     'class: "org.bytedeco.llvm.global.LLVM",
-    paramTypes: []
+    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMContextRef"]
 } external;
 
-function jLLVMInt16Type() returns handle = @java:Method {
-    name: "LLVMInt16Type",
+function jLLVMInt16TypeInContext(handle contextRef) returns handle = @java:Method {
+    name: "LLVMInt16TypeInContext",
     'class: "org.bytedeco.llvm.global.LLVM",
-    paramTypes: []
+    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMContextRef"]
 } external;
 
-function jLLVMInt8Type() returns handle = @java:Method {
-    name: "LLVMInt8Type",
+function jLLVMInt8TypeInContext(handle contextRef) returns handle = @java:Method {
+    name: "LLVMInt8TypeInContext",
     'class: "org.bytedeco.llvm.global.LLVM",
-    paramTypes: []
+    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMContextRef"]
 } external;
 
-function jLLVMInt1Type() returns handle = @java:Method {
-    name: "LLVMInt1Type",
+function jLLVMInt1TypeInContext(handle contextRef) returns handle = @java:Method {
+    name: "LLVMInt1TypeInContext",
     'class: "org.bytedeco.llvm.global.LLVM",
-    paramTypes: []
+    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMContextRef"]
 } external;
 
 function jLLVMConstInt(handle ty, int value, int signExtend) returns handle = @java:Method {
@@ -151,10 +161,10 @@ function jLLVMConstPointerNull(handle ty) returns handle = @java:Method {
     paramTypes: ["org.bytedeco.llvm.LLVM.LLVMTypeRef"]
 } external;
 
-function jLLVMPointerType(handle ty, int addressSpace) returns handle = @java:Method {
-    name: "LLVMPointerType",
+function jLLVMPointerTypeInContext(handle ty, int addressSpace) returns handle = @java:Method {
+    name: "LLVMPointerTypeInContext",
     'class: "org.bytedeco.llvm.global.LLVM",
-    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMTypeRef", "int"]
+    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMContextRef", "int"]
 } external;
 
 function jLLVMArrayType(handle elementType, int elementCount) returns handle = @java:Method {
@@ -163,8 +173,8 @@ function jLLVMArrayType(handle elementType, int elementCount) returns handle = @
     paramTypes: ["org.bytedeco.llvm.LLVM.LLVMTypeRef", "int"]
 } external;
 
-function jLLVMStructType(handle elementTypes, int elementCount, int packed) returns handle = @java:Method {
-    name: "LLVMStructType",
+function jLLVMStructTypeInContext(handle contextRef, handle elementTypes, int elementCount, int packed) returns handle = @java:Method {
+    name: "LLVMStructTypeInContext",
     'class: "org.bytedeco.llvm.global.LLVM",
-    paramTypes: ["org.bytedeco.javacpp.PointerPointer", "int", "int"]
+    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMContextRef", "org.bytedeco.javacpp.PointerPointer", "int", "int"]
 } external;

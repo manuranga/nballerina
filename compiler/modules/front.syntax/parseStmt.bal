@@ -1,208 +1,299 @@
-import wso2/nballerina.err;
+import wso2/nballerina.comm.err;
 
-function parseStmtBlock(Tokenizer tok) returns Stmt[]|err:Syntax {
-    Token? cur = tok.current();
-    if cur == "{" {
+function parseStmtBlock(Tokenizer tok) returns StmtBlock|err:Syntax {
+    if tok.current() == "{" {
+        Position startPos = tok.currentStartPos();
         Stmt[] stmts = [];
         check tok.advance();
-        cur = tok.current();
-        while cur != "}" {
+        while tok.current() != "}" {
             stmts.push(check parseStmt(tok));
-            cur = tok.current();
         }
+        Position endPos = tok.currentEndPos();
+        Position closeBracePos = tok.currentStartPos();
         check tok.advance();
-        return stmts;
+        return { startPos, endPos, stmts, closeBracePos };
     }
     return parseError(tok, "unhandled condition in statement block");
 }
 
 function parseStmt(Tokenizer tok) returns Stmt|err:Syntax {
     Token? cur = tok.current();
+    Position startPos = tok.currentStartPos();
     match cur {
         [IDENTIFIER, var identifier] => {
-            err:Position pos = tok.currentPos();
+            var peeked = tok.peek(skipQualIdent=true);
+            if peeked is "|" | "?" | "&" | "_" | IDENTIFIER {
+                TypeDesc td = check parseTypeDesc(tok);
+                return finishVarDeclStmt(tok, td, startPos);
+            }
+            else if peeked == "[" {
+                boolean isTypeDesc = check savePreparseRestore(tok, preparseArrayTypeDesc);
+                if isTypeDesc {
+                    return parseVarDeclStmt(tok, startPos);
+                }
+            }
             check tok.advance();
-            return finishIdentifierStmt(tok, identifier, pos);
+            return finishIdentifierStmt(tok, identifier, startPos, startPos);
+        }
+        "_" => {
+            check tok.advance();
+            if tok.current() == "=" {
+                return finishAssignStmt(tok, WILDCARD, "=", startPos);
+            }
         }
         "return" => {
             check tok.advance();
-            return parseReturnStmt(tok);
+            return parseReturnStmt(tok, startPos);
         }
-        "break" => {
+        "panic" => {
             check tok.advance();
-            check tok.expect(";");
-            return "break";
+            return parsePanicStmt(tok, startPos);
         }
-        "continue" => {
+        "break"|"continue" => {
             check tok.advance();
-            check tok.expect(";");
-            return "continue";
+            Position endPos = check tok.expectEnd(";");
+            // JBUG #33341 cast
+            BreakContinueStmt stmt = { startPos, endPos, breakContinue:<BreakContinue>cur };
+            return stmt;
         }
         "if" => {
             check tok.advance();
-            return parseIfElseStmt(tok);
+            return parseIfElseStmt(tok, startPos);
         }
         "match" => {
             check tok.advance();
-            return parseMatchStmt(tok);
+            return parseMatchStmt(tok, startPos);
         }
         "while" => {
             check tok.advance();
-            return parseWhileStmt(tok);
+            return parseWhileStmt(tok, startPos);
         }
         "foreach" => {
             check tok.advance();
-            return parseForeachStmt(tok);
+            return parseForeachStmt(tok, startPos);
         }
         "final" => {
             check tok.advance();
-            return parseVarDeclStmt(tok, true);
+            return parseVarDeclStmt(tok, startPos, true);
         }
-        var td if td is InlineBasicTypeDesc|ANY|"map" => {
-            return parseVarDeclStmt(tok);
+        "error" => {
+            if tok.peek() == "(" {
+                return parseMethodCallStmt(tok);
+            }
+            else {
+                return finishVarDeclStmt(tok, check parseTypeDesc(tok), startPos);
+            }
         }
-        "("|[DECIMAL_NUMBER, _]|[STRING_LITERAL, _]|"true"|"false"|"null" => {
+        "check"|"checkpanic" => {
+            return parseCheckingStmt(tok, startPos);
+        }
+        var td if td is SubsetBuiltinTypeName|"map"|"record"|"object" => {
+            return parseVarDeclStmt(tok, startPos);
+        }
+        "(" => {
+            if check savePreparseRestore(tok, preparseParenTypeDesc) {
+                return parseVarDeclStmt(tok, startPos);
+            }
+            return parseMethodCallStmt(tok);
+        }
+        [DECIMAL_NUMBER, _]
+        | [STRING_LITERAL, _]
+        | "true"
+        | "false"
+        | "null"
+        | [HEX_INT_LITERAL, _]
+        | [DECIMAL_FP_NUMBER, _, _] => {
+            var peeked = tok.peek();
+            if peeked == "." || (peeked == "[" && !check savePreparseRestore(tok, preparseArrayTypeDesc)) {
+                return parseMethodCallStmt(tok);
+            }
+            return parseVarDeclStmt(tok, startPos);
+        }
+        "-" => {
+            return parseVarDeclStmt(tok, startPos);
+        }
+        "[" => {
+            if check savePreparseRestore(tok, preparseTupleTypeDesc) {
+                return parseVarDeclStmt(tok, startPos);
+            }
             return parseMethodCallStmt(tok);
         }
     }
     return parseError(tok, "unhandled statement");
 }
 
+type AssignOp "="|CompoundAssignOp;
+type PreparseFunc function(Tokenizer) returns boolean|err:Syntax;
 
-function finishIdentifierStmt(Tokenizer tok, string identifier, err:Position pos) returns Stmt|err:Syntax {
+function savePreparseRestore(Tokenizer tok, PreparseFunc func) returns boolean|err:Syntax {
+    TokenizerState state = tok.save();
+    boolean isTypeDesc = check func(tok);
+    tok.restore(state);
+    return isTypeDesc;
+}
+
+// We only call this when we know (through preparsing) that the statement does not start with a type descriptor.
+function finishIdentifierStmt(Tokenizer tok, string name1, Position startPos, Position qNamePos) returns Stmt|err:Syntax {
+    string name;
+    string? prefix;
+    if tok.currentIsNoSpaceColon() {
+        check tok.advance();
+        name = check tok.expectIdentifier();
+        prefix = name1;
+    }
+    else {
+        name = name1;
+        prefix = ();
+    }
+    if tok.current() == "(" {
+        FunctionCallExpr expr = check finishFunctionCallExpr(tok, prefix, name, startPos);
+        return finishCallStmt(tok, expr, startPos);
+    }
+    Position endPos = tok.previousEndPos();
+    LExpr lExpr = { startPos, endPos, name, qNamePos: startPos, prefix };
     Token? cur = tok.current();
-    if cur == "=" {
-        VarRefExpr lValue = { varName: identifier };
-        return finishAssignStmt(tok, lValue);
-    }
-    else if cur is CompoundAssignOp {
-        VarRefExpr lValue = { varName: identifier };
-        return parseCompoundAssignStmt(tok, lValue, cur);
-    }
-    else if cur == "(" {
-        check tok.advance();
-        FunctionCallExpr expr = check finishFunctionCallExpr(tok, (), identifier, pos);
-        return finishCallStmt(tok, expr);
-    }
-    else if cur == "." {
-        VarRefExpr varRef = { varName: identifier };
-        MethodCallExpr expr = check finishMethodCallExpr(tok, varRef);
-        return finishCallStmt(tok, expr);
-    }
-    else if cur == "[" {
-        VarRefExpr varRef = { varName: identifier };
-        err:Position bracketPos = tok.currentPos();
-        check tok.advance();
-        Expr index = check parseInnerExpr(tok);
-        check tok.expect("]");
-        cur = tok.current();
-        if cur == "=" {
-            MemberAccessLExpr lValue = { container: varRef, index, pos: bracketPos };
-            return finishAssignStmt(tok, lValue);
-        }
-        MemberAccessExpr memberAccess = { container: varRef, index, pos: bracketPos };
-        Expr expr = check finishPrimaryExpr(tok, memberAccess);
-        if expr is MethodCallExpr {
-            check tok.expect(";");
-            return expr;
-        }
-        return parseError(tok, "member access expr not allowed as a statement"); 
-    }
-    else if cur == ":" {
-        check tok.advance();
-        cur = tok.current();
-        if cur is [IDENTIFIER, string] {
-            string name = cur[1];
+    while true {
+        Position opPos = tok.currentStartPos();
+        if cur == "." {
             check tok.advance();
-            check tok.expect("(");
-            FunctionCallExpr stmt = check finishFunctionCallExpr(tok, identifier, name, pos);
-            check tok.expect(";");
-            return stmt;
+            Position namePos = tok.currentStartPos();
+            name = check parseIdentifierOrMethodName(tok);
+            if tok.current() == "(" {
+                 return finishCallStmt(tok, check finishMethodCallExpr(tok, lExpr, name, startPos, namePos, opPos), startPos);
+            }
+            lExpr = { startPos, endPos, fieldName: name, container: lExpr, opPos };
         }
+        else if cur == "[" {
+            check tok.advance();
+            Expr index = check parseExpr(tok);
+            endPos = check tok.expectEnd("]");
+            lExpr =  { startPos, endPos, container: lExpr, index, opPos };
+        }
+        else {
+            break;
+        }
+        cur = tok.current();
+    }
+    if cur is AssignOp {
+        return finishAssignStmt(tok, lExpr, cur, startPos);
     }
     return parseError(tok, "invalid statement");
 }
 
-function parseMethodCallStmt(Tokenizer tok) returns Stmt|err:Syntax {
-    Expr expr = check parsePrimaryExpr(tok);
-    if expr is MethodCallExpr {
-        check tok.expect(";");
-        return expr;
+function parseMethodCallStmt(Tokenizer tok) returns CallStmt|err:Syntax {
+    Position startPos = tok.currentStartPos();
+    Expr callExpr = check startPrimaryExpr(tok);
+    Token? cur = tok.current();
+    if cur == "." || cur == "[" {
+        callExpr = check finishPrimaryExpr(tok, callExpr, startPos);
+        if callExpr is MethodCallExpr {
+            Position endPos = check tok.expectEnd(";");
+            return { startPos, endPos, callExpr };
+        }
     }
     return parseError(tok, "expression not allowed as a statement");
 }
 
-function finishCallStmt(Tokenizer tok, CallStmt expr) returns Stmt|err:Syntax {
-    Expr primary = check finishPrimaryExpr(tok, expr);
+function finishCallStmt(Tokenizer tok, CallExpr callExpr, Position startPos) returns Stmt|err:Syntax {
+    Expr primary = check finishPrimaryExpr(tok, callExpr, startPos);
+    Position endPos = check tok.expectEnd(";");
     CallStmt stmt;
-    if primary === expr {
-        stmt = expr;
+    if primary === callExpr {
+        stmt = { startPos, endPos, callExpr };
     }
     else if primary is MethodCallExpr {
-        stmt = primary;
+        stmt = { startPos, endPos, callExpr: primary };
     }
     else {
         return parseError(tok, "member access expr not allowed as a statement");
     }
-    check tok.expect(";");
     return stmt;
 }
 
-function finishAssignStmt(Tokenizer tok, LExpr lValue) returns AssignStmt|err:Syntax {
-    check tok.advance();
-    Expr expr = check parseExpr(tok);
-    AssignStmt stmt = { lValue, expr };
-    check tok.expect(";");
-    return stmt; 
-}
-function parseCompoundAssignStmt(Tokenizer tok, VarRefExpr lValue, CompoundAssignOp op) returns CompoundAssignStmt|err:Syntax {
-    check tok.advance();
-    Expr expr = check parseExpr(tok);
-    string opStr = op;
-    BinaryArithmeticOp|BinaryBitwiseOp binOp = <BinaryArithmeticOp|BinaryBitwiseOp> opStr.substring(0, opStr.length() - 1);
-    CompoundAssignStmt stmt = { lValue, expr , op: binOp, pos: tok.currentPos() };
-    check tok.expect(";");
-    return stmt; 
-}
-
-function parseVarDeclStmt(Tokenizer tok, boolean isFinal = false) returns VarDeclStmt|err:Syntax {
-    InlineTypeDesc td = check parseInlineTypeDesc(tok);
-    Token? cur = tok.current();
-    if cur is [IDENTIFIER, string] {
-        check tok.advance();
-        // initExpr is required in the subset
-        check tok.expect("=");
-        Expr initExpr = check parseExpr(tok);
-        check tok.expect(";");
-        return { td, varName: cur[1], initExpr, isFinal };
+function parseCheckingStmt(Tokenizer tok, Position startPos) returns CheckingStmt|err:Syntax {
+    Expr checkingExpr = check parseExpr(tok);
+    if checkingExpr !is CheckingExpr {
+        return parseError(tok, "expression not allowed as a statement");
     }
-    return parseError(tok, "invalid VarDeclStmt");
+    Position endPos = check tok.expectEnd(";");
+    return { startPos, endPos, checkingExpr };
 }
 
-function parseReturnStmt(Tokenizer tok) returns ReturnStmt|err:Syntax {
-    Expr returnExpr;
+function finishAssignStmt(Tokenizer tok, LExpr|WILDCARD lValue, AssignOp op, Position startPos) returns AssignStmt|CompoundAssignStmt|err:Syntax {
+    Position opPos = tok.currentStartPos();
+    check tok.advance();
+    Expr expr = check parseExpr(tok);
+    Position endPos = check tok.expectEnd(";");
+    // the `||` makes the narrowings work
+    if op is "=" || lValue == WILDCARD {
+        AssignStmt stmt = { startPos, endPos, opPos, lValue, expr };
+        return stmt;
+    }
+    else {
+        string opStr = op;
+        BinaryArithmeticOp|BinaryBitwiseOp binOp = <BinaryArithmeticOp|BinaryBitwiseOp> opStr.substring(0, opStr.length() - 1);
+        CompoundAssignStmt stmt = { startPos, endPos, opPos, lValue, expr, op: binOp };
+        return stmt;
+    }
+}
+
+function parseVarDeclStmt(Tokenizer tok, Position startPos, boolean isFinal = false) returns VarDeclStmt|err:Syntax {
+    TypeDesc td = check parseTypeDesc(tok);
+    return finishVarDeclStmt(tok, td, startPos, isFinal);
+}
+
+function finishVarDeclStmt(Tokenizer tok, TypeDesc typeDesc, Position startPos, boolean isFinal = false) returns VarDeclStmt|err:Syntax {
+    Token? cur = tok.current();
+    Position namePos = tok.currentStartPos();
+    string|WILDCARD name;
+    if cur == "_" {
+        name = WILDCARD;
+        check tok.advance();
+    }
+    else {
+        name = check tok.expectIdentifier();
+    }
+    // initExpr is required in the subset
+    Position opPos = check tok.expectStart("=");
+    Expr initExpr = check parseExpr(tok);
+    Position endPos = check tok.expectEnd(";");
+    return { startPos, endPos, opPos, td: typeDesc, name, namePos, initExpr, isFinal };
+}
+
+function parseReturnStmt(Tokenizer tok, Position startPos) returns ReturnStmt|err:Syntax {
+    Expr? returnExpr;
+    Position endPos;
     if tok.current() == ";" {
-        returnExpr = { value: () }; // ConstValueExpr
+        endPos = tok.currentEndPos();
+        returnExpr = ();
         check tok.advance();
     }
     else {
         returnExpr = check parseExpr(tok);
-        check tok.expect(";");
+        endPos = check tok.expectEnd(";");
     }
-    return { returnExpr };
+    return { startPos, endPos, returnExpr, kwPos: startPos };
 }
 
-function parseIfElseStmt(Tokenizer tok) returns IfElseStmt|err:Syntax {
-    Stmt[] ifFalse;
+function parsePanicStmt(Tokenizer tok, Position startPos) returns PanicStmt|err:Syntax {
+    Expr panicExpr = check parseExpr(tok);
+    Position endPos = check tok.expectEnd(";");
+    return { startPos, endPos, panicExpr, kwPos: startPos };
+}
+
+function parseIfElseStmt(Tokenizer tok, Position startPos) returns IfElseStmt|err:Syntax {
+    IfElseStmt|StmtBlock? ifFalse;
     Expr condition = check parseExpr(tok);
-    Stmt[] ifTrue = check parseStmtBlock(tok);
+    StmtBlock ifTrue = check parseStmtBlock(tok);
+    Position endPos = tok.previousEndPos();
     Token? cur = tok.current();
     if cur == "else" {
         check tok.advance();
         // if exp1 { } else if exp2 { }
-        if tok.current() == "if" { 
+        if tok.current() == "if" {
+            Position ifFalseStartPos = tok.currentStartPos();
             check tok.advance();
-            ifFalse = [check parseIfElseStmt(tok)];
+            ifFalse = check parseIfElseStmt(tok, ifFalseStartPos);
         }
         // if exp1 { } else { }
         else if tok.current() == "{" {
@@ -211,51 +302,55 @@ function parseIfElseStmt(Tokenizer tok) returns IfElseStmt|err:Syntax {
         else {
             return parseError(tok);
         }
-    } else {
-        ifFalse = [];
+        endPos = tok.previousEndPos();
     }
-    return { condition, ifTrue, ifFalse };
+    else {
+        ifFalse = ();
+    }
+    return { startPos, endPos, condition, ifTrue, ifFalse };
 }
 
-function parseWhileStmt(Tokenizer tok) returns WhileStmt|err:Syntax {
+function parseWhileStmt(Tokenizer tok, Position startPos) returns WhileStmt|err:Syntax {
     Expr condition = check parseExpr(tok);
-    Stmt[] body = check parseStmtBlock(tok);
-    return { condition, body };
+    StmtBlock body = check parseStmtBlock(tok);
+    Position endPos = tok.previousEndPos();
+    return { startPos, endPos, condition, body };
 }
 
-function parseForeachStmt(Tokenizer tok) returns ForeachStmt|err:Syntax {
+function parseForeachStmt(Tokenizer tok, Position startPos) returns ForeachStmt|err:Syntax {
     if tok.current() != "int" {
         return parseError(tok, "type of foreach variable must be int");
     }
     check tok.advance();
-    Token? cur = tok.current();
-    if cur is [IDENTIFIER, string] {
-        check tok.advance();
-        check tok.expect("in");
-        RangeExpr range = check parseRangeExpr(tok);
-        Stmt[] body = check parseStmtBlock(tok);
-        return { varName: cur[1], range, body };
-    }
-    return parseError(tok, "invalid foreach statement");
+    Position namePos = tok.currentStartPos();
+    string name = check tok.expectIdentifier();
+    Position kwPos = check tok.expectStart("in");
+    RangeExpr range = check parseRangeExpr(tok);
+    StmtBlock body = check parseStmtBlock(tok);
+    Position endPos = tok.previousEndPos();
+    return { startPos, endPos, namePos, kwPos, name, range, body };
 }
 
-function parseMatchStmt(Tokenizer tok) returns MatchStmt|err:Syntax {
-    Expr expr = check parseInnerExpr(tok);
+function parseMatchStmt(Tokenizer tok, Position startPos) returns MatchStmt|err:Syntax {
+    Expr expr = check parseExpr(tok);
     check tok.expect("{");
     MatchClause[] clauses = [];
     clauses.push(check parseMatchClause(tok));
     while tok.current() != "}" {
         clauses.push(check parseMatchClause(tok));
     }
+    Position endPos = tok.currentEndPos();
     check tok.advance();
-    return { expr, clauses };
+    return { startPos, endPos, expr, clauses };
 }
 
 function parseMatchClause(Tokenizer tok) returns MatchClause|err:Syntax {
+    Position startPos = tok.currentStartPos();
     MatchPattern[] patterns = check parseMatchPatternList(tok);
-    check tok.expect("=>");
-    Stmt[] block = check parseStmtBlock(tok);
-    return { patterns, block };
+    Position opPos = check tok.expectStart("=>");
+    StmtBlock block = check parseStmtBlock(tok);
+    Position endPos = tok.previousEndPos();
+    return { startPos, endPos, patterns, block, opPos };
 }
 
 function parseMatchPatternList(Tokenizer tok) returns MatchPattern[]|err:Syntax {
@@ -270,11 +365,11 @@ function parseMatchPatternList(Tokenizer tok) returns MatchPattern[]|err:Syntax 
 
 function parseMatchPattern(Tokenizer tok) returns MatchPattern|err:Syntax {
     Token? cur = tok.current();
-    if cur is WildcardMatchPattern {
+    if cur is WILDCARD_MATCH_PATTERN {
+        Position startPos = tok.currentStartPos();
+        Position endPos = tok.currentEndPos();
         check tok.advance();
-        return cur;
+        return <WildcardMatchPattern> { startPos, endPos };
     }
-    err:Position pos = tok.currentPos();
-    SimpleConstExpr expr = check parseSimpleConstExpr(tok);
-    return { expr, pos};
+    return check parseSimpleConstExpr(tok);
 }

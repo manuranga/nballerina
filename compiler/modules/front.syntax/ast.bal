@@ -1,10 +1,17 @@
 import wso2/nballerina.types as t;
-import wso2/nballerina.bir;
-import wso2/nballerina.err;
+import wso2/nballerina.comm.diagnostic as d;
 
+public type Position d:Position;
+
+type PositionFields record {|
+   Position startPos;
+   Position endPos;
+|};
 
 public type ModulePart record {|
-    ImportDecl? importDecl;
+    ImportDecl[] importDecls;
+    SourceFile file;
+    int partIndex;
     ModuleLevelDefn[] defns;
 |};
 
@@ -13,104 +20,180 @@ public type ModuleLevelDefn FunctionDefn|ConstDefn|TypeDefn;
 public type Visibility "public"?;
 
 public type ImportDecl record {|
-    string org;
-    string module;
+    *PositionFields;
+    string? org;
+    [string, string...] names;
+    string? prefix;
+    Position namePos;
+    int partIndex;
+|};
+
+public type FunctionDefnBase record {|
+    *PositionFields;
+    FunctionTypeDesc typeDesc;
+    FunctionParam[] params;
+    StmtBlock body;
+    // This is filled in during analysis
+    t:FunctionSignature? signature = ();
 |};
 
 public type FunctionDefn record {|
+    *FunctionDefnBase;
     readonly string name;
+    Position namePos;
     Visibility vis;
-    FunctionTypeDesc typeDesc;
-    string[] paramNames;
-    Stmt[] body;
-    err:Position pos;
-    // This is filled in during analysis
-    bir:FunctionSignature? signature = ();
+    ModulePart part;
+    Position? semicolonPos = ();
 |};
 
-public type ResolvedConst readonly & [t:SemType, t:Value];
+public type Function FunctionDefn|AnonFunction;
+
+public type FunctionParam record {|
+    *PositionFields;
+    string name;
+    Position namePos;
+    TypeDesc td;
+    boolean isRest = false;
+|};
+
+public type ResolvedConst readonly & [t:SemType, t:SingleValue];
 public type ConstDefn record {|
+    *PositionFields;
     readonly string name;
+    ModulePart part;
+    SubsetBuiltinTypeDesc? td;
     Visibility vis;
     Expr expr;
-    err:Position pos;
+    Position namePos;
     ResolvedConst|false? resolved = ();    
 |};
 
-public type Stmt VarDeclStmt|AssignStmt|CallStmt|ReturnStmt|IfElseStmt|MatchStmt|WhileStmt|ForeachStmt|BreakStmt|ContinueStmt|CompoundAssignStmt;
-public type CallStmt FunctionCallExpr|MethodCallExpr;
-public type Expr NumericLiteralExpr|ConstValueExpr|FloatZeroExpr|BinaryExpr|UnaryExpr|FunctionCallExpr|MethodCallExpr|VarRefExpr|TypeCastExpr|TypeTestExpr|ConstructorExpr|MemberAccessExpr;
-public type ConstructorExpr ListConstructorExpr|MappingConstructorExpr;
-public type SimpleConstExpr ConstValueExpr|VarRefExpr|IntLiteralExpr|SimpleConstNegateExpr;
+public type Stmt VarDeclStmt|AssignStmt|CallStmt|CheckingStmt|ReturnStmt|IfElseStmt|MatchStmt|WhileStmt|ForeachStmt|BreakContinueStmt|CompoundAssignStmt|PanicStmt;
+public type CallExpr FunctionCallExpr|MethodCallExpr;
+public type Expr GroupingExpr|NumericLiteralExpr|LiteralExpr|VarRefExpr|CompoundExpr|FunctionCallExpr|MethodCallExpr|ExplicitAnonymousFunctionExpr;
+public type CompoundExpr BinaryExpr|UnaryExpr|CheckingExpr|FunctionCallExpr|MethodCallExpr|TypeCastExpr|TypeTestExpr|ConstructorExpr|MemberAccessExpr|FieldAccessExpr;
+public type ConstructorExpr ListConstructorExpr|MappingConstructorExpr|ErrorConstructorExpr;
+public type ExtendedLiteralExpr LiteralExpr|NumericLiteralExpr|SimpleConstNegateExpr;
+public type SimpleConstExpr ExtendedLiteralExpr|VarRefExpr;
+
+// L-value expression
+public type LExpr VarRefExpr|MemberAccessLExpr|FieldAccessLExpr;
+
+public const WILDCARD = ();
+
+public type StmtBlock record {|
+    *PositionFields;
+    Stmt[] stmts;
+    Position closeBracePos;
+|};
+
+public type CallStmt record {|
+    *PositionFields;
+    CallExpr callExpr;
+|};
+
+public type CheckingStmt record {|
+    *PositionFields;
+    CheckingExpr checkingExpr;
+|};
 
 public type AssignStmt record {|
-    LExpr lValue;
+    *PositionFields;
+    Position opPos;
+    LExpr|WILDCARD lValue;
     Expr expr;
 |};
 
 public type CompoundAssignStmt record {|
-    VarRefExpr lValue;
+    *PositionFields;
+    LExpr lValue;
     Expr expr;
-    BinaryArithmeticOp|BinaryBitwiseOp op; 
-    err:Position pos;
+    BinaryArithmeticOp|BinaryBitwiseOp op;
+    Position opPos;
 |};
 
-// L-value expression
-public type LExpr VarRefExpr|MemberAccessLExpr;
-
 public type ReturnStmt record {|
-    Expr returnExpr;
+    *PositionFields;
+    Position kwPos;
+    Expr? returnExpr;
+|};
+
+public type PanicStmt record {|
+    *PositionFields;
+    Position kwPos;
+    Expr panicExpr;
 |};
 
 public type IfElseStmt record {|
+    *PositionFields;
     Expr condition;
-    Stmt[] ifTrue;
-    Stmt[] ifFalse;
+    StmtBlock ifTrue;
+    StmtBlock|IfElseStmt? ifFalse;
 |};
 
 public type MatchStmt record {|
+    *PositionFields;
     Expr expr;
     MatchClause[] clauses;
 |};
 
 public type MatchClause record {|
+    *PositionFields;
     MatchPattern[] patterns;
-    Stmt[] block;
+    StmtBlock block;
+    Position opPos;
 |};
 
-public type MatchPattern ConstPattern|WildcardMatchPattern;
+public type MatchPattern SimpleConstExpr|WildcardMatchPattern;
 
-const WildcardMatchPattern = "_";
-
-public type ConstPattern record {|
-    SimpleConstExpr expr;
-    err:Position pos;
+const WILDCARD_MATCH_PATTERN = "_";
+public type WildcardMatchPattern record {|
+    *PositionFields;
+    WILDCARD_MATCH_PATTERN pattern = WILDCARD_MATCH_PATTERN;
 |};
 
 public type WhileStmt record {|
+    *PositionFields;
     Expr condition;
-    Stmt[] body;
+    StmtBlock body;
 |};
 
 public type ForeachStmt record {|
-    string varName;
+    *PositionFields;
+    Position kwPos;
+    // name and position of the variable
+    Position namePos;
+    string name;
     RangeExpr range;
-    Stmt[] body;
+    StmtBlock body;
 |};
 
-public type BreakStmt "break";
+public type BreakContinue "break"|"continue";
 
-public type ContinueStmt "continue";
+public type BreakContinueStmt record {|
+   *PositionFields;
+   BreakContinue breakContinue;
+|};
 
 public type VarDeclStmt record {|
-    InlineTypeDesc td;
-    string varName;
+    *PositionFields;
+    Position opPos;
+    TypeDesc td;
+    string|WILDCARD name;
+    Position namePos;
     Expr initExpr;
     boolean isFinal;
 |};
 
+public type GroupingExpr record {|
+    *PositionFields;
+    Expr expr;
+|};
+
 public type BinaryArithmeticOp "+" | "-" | "*" | "/" | "%";
-public type BinaryBitwiseOp "|" | "^" | "&" | "<<" | ">>" | ">>>";
+public type BitwiseShiftOp "<<" | ">>" | ">>>";
+public type BinaryBitwiseOp "|" | "^" | "&" | BitwiseShiftOp;
+public type BinaryLogicalOp "&&" | "||";
 public type BinaryRelationalOp "<" | ">" | "<=" | ">=";
 public type BinaryEqualityOp  "==" | "!=" | "===" | "!==";
 public type RangeOp  "..." | "..<";
@@ -119,12 +202,16 @@ type CompoundAssignOp  "+=" | "-=" | "/=" | "*=" | "&=" | "|=" | "^=" | "<<=" | 
 
 public type BinaryExprOp BinaryArithmeticOp|BinaryRelationalOp|BinaryEqualityOp;
 
-public type UnaryExprOp "-" | "!" | "~";
+const NegateOp = "-";
 
-public type BinaryExpr BinaryRelationalExpr|BinaryEqualityExpr|BinaryArithmeticExpr|BinaryBitwiseExpr;
+public type UnaryExprOp NegateOp | "!" | "~";
+
+public type BinaryExpr BinaryRelationalExpr|BinaryEqualityExpr|BinaryArithmeticExpr|BinaryBitwiseExpr|BinaryLogicalExpr;
 
 // We use different operator names so things work better with match statements
 public type BinaryExprBase record {|
+    *PositionFields;
+    Position opPos;
     Expr left;
     Expr right;
 |};
@@ -135,121 +222,163 @@ public type BinaryEqualityExpr record {|
 |};
 
 public type BinaryRelationalExpr record {|
-    *BinaryExprBase;
+    *BinaryExprBase;    
     BinaryRelationalOp relationalOp;
 |};
 
 public type BinaryArithmeticExpr record {|
     *BinaryExprBase;
     BinaryArithmeticOp arithmeticOp;
-    err:Position pos;
 |};
 
 public type BinaryBitwiseExpr record {|
     *BinaryExprBase;
-    BinaryBitwiseOp bitwiseOp; 
+    BinaryBitwiseOp bitwiseOp;
+|};
+
+public type BinaryLogicalExpr record {|
+    *BinaryExprBase;
+    BinaryLogicalOp logicalOp;
 |};
 
 public type UnaryExpr record {|
+    *PositionFields;
+    Position opPos;
     UnaryExprOp op;
     Expr operand;
-    err:Position pos;
 |};
 
 public type SimpleConstNegateExpr record {|
     *UnaryExpr;
-    // JBUG #32099 should be "-" 
-    UnaryExprOp op = "-";
-    IntLiteralExpr|ConstValueExpr operand;
+    "-" op = "-";
+    NumericLiteralExpr|LiteralExpr operand;
+|};
+
+public type ErrorConstructorExpr record {|
+    *PositionFields;
+    Position kwPos;
+    Expr message;
 |};
 
 public type FunctionCallExpr record {|
+    *PositionFields;
+    Position openParenPos;
+    Position closeParenPos;
+    Position qNamePos;
     string? prefix = ();
     string funcName;
     Expr[] args;
-    // We can get public type/defn mismatch errors here
-    err:Position pos;
 |};
 
 public type MethodCallExpr record {|
+    *PositionFields;
+    Position opPos; // position of .
+    Position openParenPos;
+    Position closeParenPos;
+    Position namePos;
     string methodName;
     Expr target;
     Expr[] args;
-    err:Position pos;
+|};
+
+public type AnonFunction record {|
+    *FunctionDefnBase;
+|};
+
+public type ExplicitAnonymousFunctionExpr record {|
+    *PositionFields;
+    AnonFunction func;
+|};
+
+public type CheckingKeyword "check"|"checkpanic";
+
+public type CheckingExpr record {|
+    *PositionFields;
+    Position kwPos;
+    CheckingKeyword checkingKeyword;
+    Expr operand;
 |};
 
 public type ListConstructorExpr record {|
+    *PositionFields;
+    Position opPos;
     Expr[] members;
-    // JBUG adding this field makes match statement in codeGenExpr fail 
-    // t:SemType? expectedType = ();
 |};
 
 public type MappingConstructorExpr record {|
+    *PositionFields;
+    Position opPos;
     Field[] fields;
-    // t:SemType? expectedType = ();
 |};
 
 public type Field record {|
-    err:Position pos; // position of name for now
+    *PositionFields;
+    Position colonPos;
+    boolean isIdentifier;
     string name;
     Expr value;
 |};
 
 public type MemberAccessExpr record {|
+    *PositionFields;
+    Position opPos;
     Expr container;
     Expr index;
-    err:Position pos;
 |};
 
-// JBUG gets a bad, sad if this uses *MemberAccessExpr and overrides container
 public type MemberAccessLExpr record {|
-    VarRefExpr container;
-    Expr index;
-    err:Position pos;
+    *MemberAccessExpr;
+    LExpr container;
+|};
+
+public type FieldAccessExpr record {|
+    *PositionFields;
+    Position opPos;
+    Expr container;
+    string fieldName;
+|};
+
+public type FieldAccessLExpr record {|
+    *PositionFields;
+    Position opPos;
+    LExpr container;
+    string fieldName;
 |};
 
 public type RangeExpr record {|
+    *PositionFields;
+    Position opPos;
     Expr lower;
     Expr upper;
 |};
 
 public type VarRefExpr record {|
-    string varName;
+    *PositionFields;
+    string? prefix;
+    string name;
+    Position qNamePos;
 |};
 
 public type TypeCastExpr record {|
-    InlineTypeDesc td;
+    *PositionFields;
+    TypeDesc td;
     Expr operand;
-    err:Position pos;
-    t:SemType semType;
+    Position opPos;
 |};
 
 public type TypeTestExpr record {|
-    InlineTypeDesc td;
-    // Use `left` here so this is distinguishable from TypeCastExpr and ConstValueExpr
+    *PositionFields;
+    TypeDesc td;
+    // Use `left` here so this is distinguishable from TypeCastExpr and LiteralExpr
     Expr left;
-    t:SemType semType;
+    boolean negated;
+    Position kwPos;
 |};
 
-public type ConstShapeExpr ConstValueExpr|FloatZeroExpr;
-
-public type ConstValueExpr record {|
-    ()|boolean|int|float|string value;
-    // This is non-nil when the static public type of the expression
-    // contains more than one shape.
-    // When it contains exactly one shape, then the shape is
-    // the shape of the value.
-    t:SemType? multiSemType = ();
-|};
-
-public const float FLOAT_ZERO = 0f;
-
-// This is an expression where we know that the value is == 0f
-// but do not know whether it is +0f or -0f.
-public type FloatZeroExpr record {|
-    FLOAT_ZERO value = FLOAT_ZERO;
-    () multiSemType = ();
-    Expr expr;
+// Non-numeric literals
+public type LiteralExpr record {|
+    *PositionFields;
+    string|boolean|() value;
 |};
 
 public type NumericLiteralExpr IntLiteralExpr|FpLiteralExpr;
@@ -260,113 +389,171 @@ public type IntLiteralBase 10|16;
 // depends on the contextually expected public type, which
 // we do not know at parse time.
 public type IntLiteralExpr record {|
+    *PositionFields;
     IntLiteralBase base;
     string digits;
-    err:Position pos;
 |};
 
-const FLOAT_TYPE_SUFFIX = "f";
+public const FLOAT_TYPE_SUFFIX = "f";
+public const DECIMAL_TYPE_SUFFIX = "d";
+
+public type FpTypeSuffix FLOAT_TYPE_SUFFIX|DECIMAL_TYPE_SUFFIX;
 
 public type FpLiteralExpr record {|
     // This is the literal without the public type suffix
+    *PositionFields;
     string untypedLiteral;
-    FLOAT_TYPE_SUFFIX? typeSuffix;
-    err:Position pos;
+    FpTypeSuffix? typeSuffix;
 |};
 
 // Types
 
-// This is the subtype of TypeDesc that we currently allow
-// within expressions and statements.
-public type InlineTypeDesc InlineBasicTypeDesc|InlineUnionTypeDesc|InlineArrayTypeDesc|InlineMapTypeDesc|ANY;
-
-public const ANY = "any";
-
-public type InlineBasicTypeDesc "boolean"|"int"|"float"|"string";
-
-public type InlineAltTypeDesc InlineUnionTypeDesc|InlineBasicTypeDesc;
-
-public type InlineUnionTypeDesc record {|
-    *BinaryTypeDesc;
-    // actually always `|`
-    BinaryTypeOp op = "|";
-    InlineAltTypeDesc left;
-    InlineAltTypeDesc|"()" right;
-|};
-
-public type InlineArrayTypeDesc record {|
-    *ListTypeDesc;
-    TypeDesc[0] members = [];
-    // JBUG if we use a string literal instead of a reference to a const,
-    // this gets an error about attempting to make a non-public symbol visible
-    ANY rest = ANY;
-|};
-
-public type InlineMapTypeDesc record {|
-    *MappingTypeDesc;
-    FieldDesc[0] fields = [];
-    ANY rest = ANY;
-|};
-
 public type TypeDefn record {|
+    *PositionFields;
     readonly string name;
+    ModulePart part;
     Visibility vis;
     TypeDesc td;
-    err:Position pos;
+    Position namePos;
     t:SemType? semType = ();
     int cycleDepth = -1;
 |};
 
-public type TypeDesc LeafTypeDesc|BinaryTypeDesc|ConstructorTypeDesc|TypeDescRef|SingletonTypeDesc;
+// JBUG a parameter named td makes jBallerina 2201.13 and later crash on a later mapping constructor in the caller, so parameters are named typeDesc
+public type TypeDesc BuiltinTypeDesc|BinaryTypeDesc|ConstructorTypeDesc|TypeDescRef|SingletonTypeDesc|UnaryTypeDesc;
 
-public type ConstructorTypeDesc ListTypeDesc|MappingTypeDesc|FunctionTypeDesc|ErrorTypeDesc;
+public type ConstructorTypeDesc TupleTypeDesc|ArrayTypeDesc|MappingTypeDesc|FunctionTypeDesc|ErrorTypeDesc|XmlSequenceTypeDesc|TableTypeDesc|ObjectTypeDesc;
 
-public type ListTypeDesc record {|
+public type TupleTypeDesc record {|
+    *PositionFields;
     TypeDesc[] members;
-    TypeDesc rest;
+    TypeDesc? rest;
+    t:ListDefinition? defn = ();
+|};
+
+public type ArrayTypeDesc record {|
+    *PositionFields;
+    TypeDesc member;
+    SimpleConstExpr?[] dimensions = [];
     t:ListDefinition? defn = ();
 |};
 
 public type FieldDesc record {|
+    *PositionFields;
     string name;
     TypeDesc typeDesc;
+    boolean ro = false;
+    boolean opt = false;
 |};
 
+public const INCLUSIVE_RECORD_TYPE_DESC = true;
 public type MappingTypeDesc record {|
-    FieldDesc[] fields;
-    TypeDesc rest;
+    *PositionFields;
+    FieldDesc[]? fields;
+    TypeDesc|INCLUSIVE_RECORD_TYPE_DESC? rest;
     t:MappingDefinition? defn = ();
 |};
 
 public type FunctionTypeDesc record {|
     // XXX need to handle rest public type
-    TypeDesc[] args;
-    TypeDesc ret;
+    *PositionFields;
+    FunctionTypeParam[] params;
+    TypeDesc? ret;
     t:FunctionDefinition? defn = ();
 |};
 
+public type FunctionTypeParam record {|
+    *PositionFields;
+    string? name;
+    Position? namePos;
+    TypeDesc td;
+    boolean isRest = false;
+|};
+
 public type ErrorTypeDesc record {|
+    *PositionFields;
     TypeDesc detail;
 |};
 
 public type BinaryTypeOp "|" | "&";
 
 public type BinaryTypeDesc record {|
+    *PositionFields;
     BinaryTypeOp op;
-    TypeDesc left;
-    TypeDesc right;
+    Position[] opPos;
+    TypeDesc[] tds;
+|};
+
+public type UnaryTypeOp "!"|"("|"?";
+
+public type UnaryTypeDesc record {|
+    *PositionFields;
+    UnaryTypeOp op;
+    Position opPos;
+    TypeDesc td;
+|};
+
+public type XmlSequenceTypeDesc record {|
+    *PositionFields;
+    Position pos;
+    TypeDesc constituent;
+|};
+
+public type TableTypeDesc record {|
+    *PositionFields;
+    TypeDesc row;
+|};
+
+public type ObjectTypeDesc record {|
+    *PositionFields;
+    MemberDesc[] members;
+    t:ObjectDefinition? defn = ();
+|};
+
+public type MemberDesc FieldMemberDesc|MethodMemberDesc;
+
+public type MemberDescBase record {|
+    *PositionFields;
+    Position namePos;
+    string name;
+    "field"|"method" kind;
+    TypeDesc td;
+|};
+
+public type FieldMemberDesc record {|
+    *MemberDescBase;
+    "field" kind = "field";
+|};
+
+public type MethodMemberDesc record {|
+    *MemberDescBase;
+    "method" kind = "method";
+    FunctionTypeDesc td;
 |};
 
 public type TypeDescRef record {|
-    string ref;
-    err:Position pos;
+    *PositionFields;
+    string? prefix = ();
+    string typeName;
+    Position qNamePos;
 |};
 
 public type SingletonTypeDesc record {|
-    (string|float|int|boolean) value;
+    *PositionFields;
+    ExtendedLiteralExpr valueExpr;
 |};
 
-public type BuiltinIntSubtypeDesc "sint8"|"uint8"|"sint16"|"uint16"|"sint32"|"uint32";
-public type BuiltInTypeDesc "any"|"boolean"|"decimal"|"error"|"float"|"handle"|"int"|"json"
-                  |"never"|"readonly"|"string"|"typedesc"|"xml"|"()";
-public type LeafTypeDesc BuiltInTypeDesc|BuiltinIntSubtypeDesc;
+public type SubsetBuiltinTypeName "any"|"anydata"|"boolean"|"byte"|"int"|"decimal"|"float"|"string"|"error"|"function";
+
+public type BuiltinTypeName SubsetBuiltinTypeName|"handle"|"json"|"never"|"readonly"|"typedesc"|"xml"|"null";
+
+public type BuiltinTypeDesc readonly & record {|
+    *PositionFields;
+    BuiltinTypeName builtinTypeName;
+|};
+
+// This is used for ConstDefinitions
+public type SubsetBuiltinTypeDesc readonly & record {|
+    *PositionFields;
+    SubsetBuiltinTypeName builtinTypeName;
+|};

@@ -2,13 +2,11 @@
 // Spec bug float suffix after hex makes no sense
 // _ can be followed by identifier
 
-import wso2/nballerina.err;
+import wso2/nballerina.comm.err;
 
 //import ballerina/io;
 
-// This should be byte
-// But multiple runtime/compile-time JBUGs
-type FragCode int;
+type FragCode byte;
 
 type ScannedLine readonly & record {|
     // In the future, we will need some more fields here.
@@ -45,13 +43,14 @@ const FRAG_DECIMAL_NUMBER = 0x04;
 const FRAG_HEX_NUMBER = 0x05; // 0xDEADBEEF
 const FRAG_DECIMAL_FP_NUMBER = 0x06; // with `.` or exponent
 const FRAG_DECIMAL_FP_NUMBER_F = 0x07; // with F or f suffix
+const FRAG_DECIMAL_FP_NUMBER_D = 0x08; // with D or d suffix
 
-const FRAG_STRING_CHARS = 0x08;
-const FRAG_STRING_CONTROL_ESCAPE = 0x09; // \r \t \n
-const FRAG_STRING_CHAR_ESCAPE = 0x0A; // \" \\
-const FRAG_STRING_NUMERIC_ESCAPE = 0x0B; // \u{NNN}
+const FRAG_STRING_CHARS = 0x09;
+const FRAG_STRING_CONTROL_ESCAPE = 0x0A; // \r \t \n
+const FRAG_STRING_CHAR_ESCAPE = 0x0B; // \" \\
+const FRAG_STRING_NUMERIC_ESCAPE = 0x0C; // \u{NNN}
 
-const VAR_FRAG_MAX = 0x0B;
+const VAR_FRAG_MAX = 0x0C;
 
 // each fragment codes >= always comes from the same string
 const FRAG_FIXED = 0x1D; // >= this corre
@@ -90,84 +89,142 @@ const FRAG_CIRCUMFLEX_EQUAL = 0x53;
 const FRAG_LESS_THAN_LESS_THAN_EQUAL = 0x54;
 const FRAG_GREATER_THAN_GREATER_THAN_EQUAL = 0x55;
 const FRAG_GREATER_THAN_GREATER_THAN_GREATER_THAN_EQUAL = 0x56;
- 
+const FRAG_AMPERSAND_AMPERSAND = 0x57;
+const FRAG_VBAR_VBAR = 0x58;
+
 const FRAG_KEYWORD = 0x80;
 
 final readonly & Keyword[] keywords = [
+    "_",
+    "annotation",
     "any",
+    "anydata",
+    "as",
+    "ascending",
     "boolean",
     "break",
     "byte",
+    "check",
+    "checkpanic",
+    "class",
+    "client",
+    "commit",
+    "configurable",
     "const",
     "continue",
     "decimal",
+    "descending",
+    "distinct",
+    "do",
     "else",
+    "enum",
+    "equals",
     "error",
+    "external",
+    "fail",
     "false",
+    "field",
     "final",
     "float",
+    "flush",
     "foreach",
+    "fork",
+    "from",
     "function",
+    "future",
     "handle",
     "if",
     "import",
     "in",
     "int",
     "is",
+    "isolated",
     "json",
+    "let",
+    "listener",
+    "lock",
     "map",
     "match",
     "never",
+    "new",
     "null",
+    "object",
+    "on",
+    "panic",
+    "parameter",
+    "private",
     "public",
     "readonly",
     "record",
+    "remote",
+    "resource",
+    "retry",
     "return",
     "returns",
+    "rollback",
+    "service",
+    "source",
+    "start",
+    "stream",
     "string",
+    "table",
+    "transaction",
+    "transactional",
+    "trap",
     "true",
     "type",
     "typedesc",
+    "typeof",
+    "var",
+    "wait",
     "while",
-    "xml"
+    "worker",
+    "xml",
+    "xmlns"
 ];
 
-// This maps a frag code to a string
-// JBUG if this comes before keywords it gets a NPE at module init time
-final readonly & FixedToken?[] fragTokens = createFragTokens();
+final readonly & string:Char?[] fragFixed = createFragFixed();
+function createFragFixed () returns readonly & string:Char?[] {
+    string:Char?[] fragFixed = [];
+    fragFixed[<int>FRAG_GREATER_THAN] = ">";
+    fragFixed[<int>FRAG_STRING_OPEN] = "\"";
+    fragFixed[<int>FRAG_STRING_CLOSE] = "\"";
+    return fragFixed.cloneReadOnly();
+}
 
+// This maps a frag code to a string
+final readonly & FixedToken?[] fragTokens = createFragTokens();
 
 function createFragTokens() returns readonly & FixedToken?[] {
     FixedToken?[] ft = [];
     foreach int i in 0 ..< keywords.length() {
         ft[FRAG_KEYWORD + i] = keywords[i];
     }
-    // JBUG int casts needed
-    // Use toFixedToken to avoid method too large error
-    ft[<int>FRAG_LEFT_CURLY_VBAR] = toFixedToken("{|");
-    ft[<int>FRAG_VBAR_RIGHT_CURLY] = toFixedToken("|}");
-    ft[<int>FRAG_DOT_DOT_DOT] = toFixedToken("...");
-    ft[<int>FRAG_DOT_DOT_LESS_THAN] = toFixedToken("..<");
-    ft[<int>FRAG_EQUAL_EQUAL] = toFixedToken("==");
-    ft[<int>FRAG_NOT_EQUAL] = toFixedToken("!=");
-    ft[<int>FRAG_EQUAL_EQUAL_EQUAL] = toFixedToken("===");
-    ft[<int>FRAG_NOT_EQUAL_EQUAL] = toFixedToken("!==");
-    ft[<int>FRAG_LESS_THAN_EQUAL] = toFixedToken("<="); 
-    ft[<int>FRAG_GREATER_THAN_EQUAL] = toFixedToken(">=");
-    ft[<int>FRAG_LESS_THAN_LESS_THAN] = toFixedToken("<<");
-    ft[<int>FRAG_EQUAL_GREATER_THAN] = toFixedToken("=>");
-    ft[<int>FRAG_PLUS_EQUAL] = toFixedToken("+=");
-    ft[<int>FRAG_MINUS_EQUAL] = toFixedToken("-=");
-    ft[<int>FRAG_ASTERISK_EQUAL] = toFixedToken("*=");
-    ft[<int>FRAG_SLASH_EQUAL] = toFixedToken("/=");
-    ft[<int>FRAG_AMPERSAND_EQUAL] = toFixedToken("&=");
-    ft[<int>FRAG_VBAR_EQUAL] = toFixedToken("|=");
-    ft[<int>FRAG_CIRCUMFLEX_EQUAL] = toFixedToken("^=");
-    ft[<int>FRAG_LESS_THAN_LESS_THAN_EQUAL] = toFixedToken("<<=");
-    ft[<int>FRAG_GREATER_THAN_GREATER_THAN_EQUAL] = toFixedToken(">>=");
-    ft[<int>FRAG_GREATER_THAN_GREATER_THAN_GREATER_THAN_EQUAL] = toFixedToken(">>>=");
-    // JBUG error if hex used for 32 and 128
-    foreach int cp in 32 ..< 128 {
+    ft[FRAG_LEFT_CURLY_VBAR] = "{|";
+    ft[FRAG_VBAR_RIGHT_CURLY] = "|}";
+    ft[FRAG_DOT_DOT_DOT] = "...";
+    ft[FRAG_DOT_DOT_LESS_THAN] = "..<";
+    ft[FRAG_EQUAL_EQUAL] = "==";
+    ft[FRAG_NOT_EQUAL] = "!=";
+    ft[FRAG_EQUAL_EQUAL_EQUAL] = "===";
+    ft[FRAG_NOT_EQUAL_EQUAL] = "!==";
+    ft[FRAG_LESS_THAN_EQUAL] = "<=";
+    ft[FRAG_GREATER_THAN_EQUAL] = ">=";
+    ft[FRAG_LESS_THAN_LESS_THAN] = "<<";
+    ft[FRAG_EQUAL_GREATER_THAN] = "=>";
+    ft[FRAG_PLUS_EQUAL] = "+=";
+    ft[FRAG_MINUS_EQUAL] = "-=";
+    ft[FRAG_ASTERISK_EQUAL] = "*=";
+    ft[FRAG_SLASH_EQUAL] = "/=";
+    ft[FRAG_AMPERSAND_EQUAL] = "&=";
+    ft[FRAG_VBAR_EQUAL] = "|=";
+    ft[FRAG_CIRCUMFLEX_EQUAL] = "^=";
+    ft[FRAG_LESS_THAN_LESS_THAN_EQUAL] = "<<=";
+    ft[FRAG_GREATER_THAN_GREATER_THAN_EQUAL] = ">>=";
+    ft[FRAG_GREATER_THAN_GREATER_THAN_GREATER_THAN_EQUAL] = ">>>=";
+    ft[FRAG_AMPERSAND_AMPERSAND] = "&&";
+    ft[FRAG_VBAR_VBAR] = "||";
+    foreach int cp in 0x20 ..< 0x80 {
         string s = checkpanic string:fromCodePointInt(cp);
         if s is SingleCharDelim {
             ft[cp] = s;
@@ -176,15 +233,66 @@ function createFragTokens() returns readonly & FixedToken?[] {
     return ft.cloneReadOnly();
 }
 
+function scanLineFragIndex(ScannedLine line, int codePointIndex) returns [int, int] {
+    if codePointIndex == 0 {
+        return  [0, 0];
+    }
+    readonly & FragCode[] fragCodes = line.fragCodes;
+    readonly & string[] fragments = line.fragments;
+    int fragCodeIndex = 0;
+    int fragmentIndex = 0;
+    int i = 0;
+    while i < codePointIndex {
+        FragCode code = fragCodes[fragCodeIndex];
+        fragCodeIndex += 1;
+        if code <= VAR_FRAG_MAX {
+            i += fragments[fragmentIndex].length();
+            fragmentIndex += 1;
+        }
+        else if code >= FRAG_FIXED_TOKEN {
+            FixedToken? ft = fragTokens[code];
+            i += (<string>ft).length();
+        }
+        else {
+            i += 1;
+        }
+    }
+    if i > codePointIndex {
+        fragCodeIndex -= 1;
+        fragmentIndex -= 1;
+    }
+    return [fragCodeIndex, fragmentIndex];
+}
+
+function scanLineFragments(ScannedLine line) returns string[] {
+    string[] lineContent = [];
+    readonly & FragCode[] fragCodes = line.fragCodes;
+    int fragmentIndex = 0;
+    foreach int fragCodeIndex in 0 ..< fragCodes.length() {
+        FragCode code = fragCodes[fragCodeIndex];
+        if code <= VAR_FRAG_MAX {
+            lineContent.push(line.fragments[fragmentIndex]);
+            fragmentIndex += 1;
+        }
+        else if code >= FRAG_FIXED_TOKEN {
+            lineContent.push(<string>fragTokens[code]);
+        }
+        else {
+            lineContent.push(<string>fragFixed[code]);
+        }
+    }
+    return lineContent;
+}
+
 function unicodeEscapeValue(string fragment) returns string|error {
     string hexDigits = fragment.substring(3, fragment.length() - 1);
     int codePoint = check int:fromHexString(hexDigits);
-    // JBUG #31778 shouldn't need this check, fromCodePointInt should return an error
-    if 0xD800 <= codePoint && codePoint <= 0xDFFF {
-        return error("invalid codepoint");
-    }
     string:Char ch = check string:fromCodePointInt(codePoint);
     return ch;
+}
+
+function scanLines(string[] lines) returns readonly & ScannedLine[] {
+    return from var l in lines select scanLine(l);
 }
 
 function scanLine(string line) returns ScannedLine {
@@ -298,15 +406,23 @@ function scanNormal(int[] codePoints, int startIndex, Scanned result) {
                 endFragment(CP_LEFT_CURLY, i, result);
             }
             CP_VBAR => {
-                if i < len && codePoints[i] == CP_RIGHT_CURLY {
-                    i += 1;
-                    endFragment(FRAG_VBAR_RIGHT_CURLY, i, result);
-                    continue;
-                }
-                if i < len && codePoints[i] == CP_EQUAL {
-                    i += 1;
-                   endFragment(FRAG_VBAR_EQUAL, i, result);
-                   continue; 
+                if i < len {
+                    int cp2 = codePoints[i];
+                    if cp2 == CP_RIGHT_CURLY {
+                        i += 1;
+                        endFragment(FRAG_VBAR_RIGHT_CURLY, i, result);
+                        continue;
+                    }
+                    if cp2 == CP_EQUAL {
+                       i += 1;
+                       endFragment(FRAG_VBAR_EQUAL, i, result);
+                       continue;
+                    }
+                    if cp2 == CP_VBAR {
+                       i += 1;
+                       endFragment(FRAG_VBAR_VBAR, i, result);
+                       continue;
+                    }
                 }
                 endFragment(CP_VBAR, i, result);
             }
@@ -378,8 +494,8 @@ function scanNormal(int[] codePoints, int startIndex, Scanned result) {
                     int cp2 = codePoints[i];
                     if cp2 == CP_LESS_THAN {
                         i += 1;
-                        if codePoints[i] == CP_EQUAL {
-                            i+=1;
+                        if i < len && codePoints[i] == CP_EQUAL {
+                            i += 1;
                             endFragment(FRAG_LESS_THAN_LESS_THAN_EQUAL, i, result);
                             continue;
                         }
@@ -457,7 +573,7 @@ function scanNormal(int[] codePoints, int startIndex, Scanned result) {
             |CP_RIGHT_SQUARE
             |CP_RIGHT_CURLY
             |CP_TILDE => {
-                // JBUG when FragCode is byte, error without cast
+                // JBUG #33446 cast is not needed
                 endFragment(<FragCode>cp, i, result);
             }
             CP_CIRCUMFLEX => {
@@ -474,6 +590,11 @@ function scanNormal(int[] codePoints, int startIndex, Scanned result) {
                 i = endFragmentCompoundAssign(codePoints, i, CP_ASTERISK, FRAG_ASTERISK_EQUAL, result);
             }
             CP_AMPERSAND => {
+                if i < len && codePoints[i] == CP_AMPERSAND {
+                    i += 1;
+                    endFragment(FRAG_AMPERSAND_AMPERSAND, i, result);
+                    continue;
+                }
                 i = endFragmentCompoundAssign(codePoints, i, CP_AMPERSAND, FRAG_AMPERSAND_EQUAL, result);
             }
             CP_DOUBLE_QUOTE => {
@@ -557,7 +678,8 @@ function scanNormal(int[] codePoints, int startIndex, Scanned result) {
                     i = scanIdentifier(codePoints, i + 1, result);
                 }
                 else {
-                    endFragment(CP_UNDERSCORE, i, result);
+                    // keywords index of '_' is 0
+                    endFragment(FRAG_KEYWORD, i, result);
                 }
             }
             _ => {
@@ -706,6 +828,10 @@ function endDecimal(FragCode fragCodeIfNoSuffix, int[] codePoints, int i, Scanne
         if cp == CP_UPPER_F || cp == CP_LOWER_F {
             endFragment(FRAG_DECIMAL_FP_NUMBER_F, i + 1, result);
             return i + 1;
+        } 
+        else if cp == CP_UPPER_D || cp == CP_LOWER_D {
+            endFragment(FRAG_DECIMAL_FP_NUMBER_D, i + 1, result);
+            return i + 1;
         }
     }
     endFragment(fragCodeIfNoSuffix, i, result);
@@ -810,7 +936,7 @@ function endFragmentMerge(FragCode fragCode, int endIndex, Scanned result) {
     }
 }
 
-function endFragmentCompoundAssign(int[] codePoints, int i, int CP, int FCP, Scanned result) returns int {
+function endFragmentCompoundAssign(int[] codePoints, int i, byte CP, byte FCP, Scanned result) returns int {
     int len = codePoints.length();
     if i < len {
         int cp = codePoints[i];
@@ -845,9 +971,4 @@ function isCodePointAsciiUpper(int cp) returns boolean {
 
 function isCodePointUnicodeIdentifier(int cp) returns boolean {
     return false;
-}
-
-// JBUG this avoids bloat that causes `method is too large` errors
-function toFixedToken(string t) returns FixedToken? {
-    return <FixedToken?>t;
 }

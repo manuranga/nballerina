@@ -1,111 +1,96 @@
 // Implementation specific to basic type list.
 
-public type Field [string, SemType];
+public type Field record {|
+    string name;
+    SemType ty;
+    boolean ro = false;
+    boolean opt = false;
+|};
+
+public type CellField [string, CellSemType];
 
 public type MappingAtomicType readonly & record {|
     // sorted
     string[] names;
-    SemType[] types;
-    SemType rest;
+    CellSemType[] types;
+    CellSemType rest;
 |};
 
-final MappingAtomicType MAPPING_SUBTYPE_RO = { names: [], types: [], rest: READONLY };
+public function mappingAtomicTypeMemberAtInnerVal(MappingAtomicType mat, string k) returns SemType {
+    return cellInnerVal(mappingAtomicTypeMemberAt(mat, k));
+}
+
+public function mappingAtomicTypeMemberAtInner(MappingAtomicType mat, string k) returns SemType {
+    return cellInner(mappingAtomicTypeMemberAt(mat, k));
+}
+
+public function mappingAtomicTypeMemberAt(MappingAtomicType mat, string k) returns CellSemType {
+    int? i = mat.names.indexOf(k, 0);
+    return i is int ? mat.types[i] : mat.rest;
+}
+
+// This is mapping index 0 to be used by VAL_READONLY
+final MappingAtomicType MAPPING_ATOMIC_RO = { names: [], types: [], rest: CELL_SEMTYPE_INNER_RO };
 
 public class MappingDefinition {
     *Definition;
-    private int ro = -1;
-    private int rw = -1;
+    private RecAtom? rec = ();
     private SemType? semType = ();
 
     public function getSemType(Env env) returns SemType {
         SemType? s = self.semType;
-        if s is () {
-            self.ro = dummyMappingDef(env);
-            self.rw = dummyMappingDef(env);
-            return self.createSemType(env);
+        if s == () {
+            RecAtom rec = env.recMappingAtom();
+            self.rec = rec;
+            return self.createSemType(env, rec);
         }
         else {
             return s;
         }
     }
 
-    public function define(Env env, Field[] fields, SemType rest) returns SemType {
+    public function define(Env env, CellField[] fields, CellSemType rest) returns SemType {
         var [names, types] = splitFields(fields);
-        MappingAtomicType rwType = {
+        MappingAtomicType atomicType = {
             names: names.cloneReadOnly(),
             types: types.cloneReadOnly(),
             rest
         };
-        self.rw = internMappingAtomicType(env, rwType, self.rw);
-        if typeListIsReadOnly(rwType.types) && isReadOnly(rest) {
-            if self.ro < 0 {
-                self.ro = self.rw;
-            }
-            else {
-                env.mappingDefs[self.ro] = rwType;
-            }
+        Atom atom;
+        RecAtom? rec = self.rec;
+        if rec != () {
+            atom = rec;
+            env.setRecMappingAtomType(rec, atomicType);
+        }
+        else if fields.length() == 0 && rest == CELL_SEMTYPE_INNER {
+            self.semType = MAPPING;
+            return MAPPING;
         }
         else {
-            MappingAtomicType roType = {
-                names: rwType.names,
-                types: readOnlyTypeList(rwType.types),
-                rest: intersect(rest, READONLY)
-            };
-            self.ro = internMappingAtomicType(env, roType, self.ro);
+            atom = env.mappingAtom(atomicType);
         }
-        return self.createSemType(env);
+        return self.createSemType(env, atom);
     }
-    
-    private function createSemType(Env env) returns SemType {
-        BddNode roBdd = bddAtom(self.ro);
-        BddNode rwBdd;
-        if self.ro == self.rw {
-            rwBdd = roBdd;
-        }
-        else {
-            rwBdd = bddAtom(self.rw);
-        }
-        SemType s = createComplexSemType(0, [[UT_MAPPING_RO, roBdd], [UT_MAPPING_RW, rwBdd]]);
+
+    private function createSemType(Env env, Atom atom) returns SemType {
+        BddNode bdd = bddAtom(atom);
+        SemType s = basicSubtype(BT_MAPPING, bdd);
         self.semType = s; 
         return s;
-    }       
+    } 
 }
 
-function internMappingAtomicType(Env env, MappingAtomicType atom, int dummyIndex) returns int {
-    int index = dummyIndex;
-    InternedMappingAtomicType? interned = env.internedMappingAtomicTypes[atom];
-    boolean duplicate = false;
-    if index < 0 {
-        if interned != () {
-            index = interned.index;
-            duplicate = true;
-        }
-        else {
-            index = dummyMappingDef(env);
-        }
-    }
-    if !duplicate {
-        env.mappingDefs[index] = atom;
-        // probably edge cases where interned is non-nil
-        // when we had a recursive reference, but the reference got normalized out of the resulting semtype
-        if interned == () { 
-            env.internedMappingAtomicTypes.add({ atom, index });
-        }
-    }
-    return index;
+public function defineMappingTypeWrapped(MappingDefinition md, Env env, Field[] fields, SemType rest, CellMutability mut = CELL_MUT_LIMITED) returns SemType {
+    CellField[] cellFields = from var { name, ty, ro, opt } in fields
+        select [name, cellContaining(env, opt ? union(ty, UNDEF) : ty, ro ? CELL_MUT_NONE : mut)];
+    CellSemType restCell = cellContaining(env, union(rest, UNDEF), rest == NEVER ? CELL_MUT_NONE : mut);
+    return md.define(env, cellFields, restCell);
 }
 
-function dummyMappingDef(Env env) returns int {
-    int i = env.mappingDefs.length();
-    MappingAtomicType dummy = { names: [], types: [], rest: NEVER };
-    env.mappingDefs.push(dummy);
-    return i;
-}
-
-function splitFields(Field[] fields) returns [string[], SemType[]] {
-    Field[] sortedFields = fields.sort("ascending", fieldName);
+function splitFields(CellField[] fields) returns [string[], CellSemType[]] {
+    CellField[] sortedFields = fields.sort("ascending", fieldName);
     string[] names = [];
-    SemType[] types = [];
+    CellSemType[] types = [];
     foreach var [s, t] in sortedFields {
         names.push(s);
         types.push(t);
@@ -113,63 +98,40 @@ function splitFields(Field[] fields) returns [string[], SemType[]] {
     return [names, types];
 }
 
-isolated function fieldName(Field f) returns string {
+isolated function fieldName(CellField f) returns string {
     return f[0];
 }
 
-function mappingRoSubtypeIsEmpty(TypeCheckContext tc, SubtypeData t) returns boolean {
-    return mappingSubtypeIsEmpty(tc, bddFixReadOnly(<Bdd>t));
+function mappingSubtypeIsEmpty(Context cx, SubtypeData t) returns boolean {
+    return memoSubtypeIsEmpty(cx, cx.mappingMemo, mappingBddIsEmpty, <Bdd>t);
 }
 
-function mappingSubtypeIsEmpty(TypeCheckContext tc, SubtypeData t) returns boolean {
-    Bdd b = <Bdd>t;
-    BddMemo? mm = tc.mappingMemo[b];
-    BddMemo m;
-    if mm is () {
-        m = { bdd: b };
-        tc.mappingMemo.add(m);
-    }
-    else {
-        m = mm;
-        boolean? res = m.isEmpty;
-        if res is () {
-            // we've got a loop
-            // XXX is this right???
-            return true;
-        }
-        else {
-            return res;
-        }
-    }
-    boolean isEmpty = bddEvery(tc, b, (), (), mappingFormulaIsEmpty);
-    m.isEmpty = isEmpty;
-    return isEmpty;    
+function mappingBddIsCyclic(Context cx, Bdd b) returns boolean {
+    return memoSubtypeIsCyclic(cx, cx.mappingMemo, mappingBddIsEmpty, b);
+}
+
+function mappingBddIsEmpty(Context cx, Bdd b) returns boolean {
+    return bddEvery(cx, b, (), (), mappingFormulaIsEmpty);
 }
 
 // This works the same as the tuple case, except that instead of
 // just comparing the lengths of the tuples we compare the sorted list of field names
-function mappingFormulaIsEmpty(TypeCheckContext tc, Conjunction? posList, Conjunction? negList) returns boolean {
+function mappingFormulaIsEmpty(Context cx, Conjunction? posList, Conjunction? negList) returns boolean {
     TempMappingSubtype combined;
-    if posList is () {
-        combined = {
-            types: [],
-            names: [],
-            // This isn't right for the readonly case.
-            // bddFixReadOnly avoids this
-            rest: TOP
-        };
+    if posList == () {
+        combined = MAPPING_ATOMIC_INNER;
     }
     else {
         // combine all the positive atoms using intersection
-        combined = tc.mappingDefs[posList.atom];
+        combined = cx.mappingAtomType(posList.atom);
         Conjunction? p = posList.next;
         while true {
-            if p is () {
+            if p == () {
                 break;
             }
             else {
-                var m = intersectMapping(combined, tc.mappingDefs[p.atom]);
-                if m is () {
+                var m = intersectMapping(cx.env, combined, cx.mappingAtomType(p.atom));
+                if m == () {
                     return true;
                 }
                 else {
@@ -179,77 +141,54 @@ function mappingFormulaIsEmpty(TypeCheckContext tc, Conjunction? posList, Conjun
             }
         }
         foreach var t in combined.types {
-            if isEmpty(tc, t) {
+            if isEmpty(cx, t) {
                 return true;
             }
         }
        
     }
-    return !mappingInhabited(tc, combined, negList);
+    return !mappingInhabited(cx, combined, negList);
 }
 
-function mappingInhabited(TypeCheckContext tc, TempMappingSubtype pos, Conjunction? negList) returns boolean {
-    if negList is () {
+function mappingInhabited(Context cx, TempMappingSubtype pos, Conjunction? negList) returns boolean {
+    if negList == () {
         return true;
     }
     else {
-        MappingAtomicType neg = tc.mappingDefs[negList.atom];
+        MappingAtomicType neg = cx.mappingAtomType(negList.atom);
 
-        MappingPairing pairing;
-
-        if pos.names != neg.names {
-            // If this negative type has required fields that the positive one does not allow
-            // or vice-versa, then this negative type has no effect,
-            // so we can move on to the next one
-
-            // Deal the easy case of two closed records fast.
-            if isNever(pos.rest) && isNever(neg.rest) {
-                return mappingInhabited(tc, pos, negList.next);
-            }
-            pairing = new (pos, neg);
-            foreach var {type1: posType, type2: negType} in pairing {
-                if isNever(posType) || isNever(negType) {
-                    return mappingInhabited(tc, pos, negList.next);
-                }
-            }
-            pairing.reset();
+        MappingPairing pairing = new (pos, neg);
+        if !isEmpty(cx, diff(pos.rest, neg.rest)) {
+            return mappingInhabited(cx, pos, negList.next);
         }
-        else {
-            pairing = new (pos, neg);
-        }
-
-        if !isEmpty(tc, diff(pos.rest, neg.rest)) {
-            return true;
-        }
-        foreach var {name, type1: posType, type2: negType} in pairing {
-            SemType d = diff(posType, negType);
-            if !isEmpty(tc, d) {
+        foreach var { name, index1, type1: posType, type2: negType } in pairing {
+            CellSemType d = <CellSemType>diff(posType, negType);
+            if !isEmpty(cx, d) {
                 TempMappingSubtype mt;
-                int? i = pairing.index1(name);
-                if i is () {
+                if index1 is () {
                     // the posType came from the rest type
                     mt = insertField(pos, name, d);
                 }
                 else {
-                    SemType[] posTypes = shallowCopyTypes(pos.types);
-                    posTypes[i] = d;
+                    CellSemType[] posTypes = shallowCopyCellTypes(pos.types);
+                    posTypes[index1] = d;
                     mt = { types: posTypes, names: pos.names, rest: pos.rest };
                 }
-                if mappingInhabited(tc, mt, negList.next) {
+                if mappingInhabited(cx, mt, negList.next) {
                     return true;
                 }
-            }          
+            }
         }
         return false; 
     }
 }
 
-function insertField(TempMappingSubtype m, string name, SemType t) returns TempMappingSubtype {
+function insertField(TempMappingSubtype m, string name, CellSemType t) returns TempMappingSubtype {
     string[] names = shallowCopyStrings(m.names);
-    SemType[] types = shallowCopyTypes(m.types);
+    CellSemType[] types = shallowCopyCellTypes(m.types);
     int i = names.length();
     while true {
-        if i == 0 || name <= names[i - 1] {
+        if i == 0 || name > names[i - 1] {
             names[i] = name;
             types[i] = t;
             break;
@@ -261,36 +200,54 @@ function insertField(TempMappingSubtype m, string name, SemType t) returns TempM
     return { names, types, rest: m.rest };
 }
 
+function intersectMappingAtoms(Env env, MappingAtomicType[] atoms) returns [SemType, MappingAtomicType]? {
+    if atoms.length() == 0 {
+        return ();
+    }
+    MappingAtomicType atom = atoms[0];
+    foreach int i in 1 ..< atoms.length() {
+        var tmpAtom = intersectMapping(env, atom, atoms[i]);
+        if tmpAtom is () {
+            return ();
+        }
+        atom = tmpAtom.cloneReadOnly();
+    }
+    SemType semType = createBasicSemType(BT_MAPPING, bddAtom(env.mappingAtom(atom)));
+    return [semType, atom];
+}
+
 type TempMappingSubtype record {|
     // sorted
     string[] names;
-    SemType[] types;
-    SemType rest;
+    CellSemType[] types;
+    CellSemType rest;
 |};
 
-function intersectMapping(TempMappingSubtype m1, TempMappingSubtype m2) returns TempMappingSubtype? {
+function intersectMapping(Env env, TempMappingSubtype m1, TempMappingSubtype m2) returns TempMappingSubtype? {
     string[] names = [];
-    SemType[] types = [];
+    CellSemType[] types = [];
     foreach var { name, type1, type2 } in new MappingPairing(m1, m2) {
         names.push(name);
-        SemType t = intersect(type1, type2);
-        if isNever(t) {
+        CellSemType t = intersectMemberSemTypes(env, type1, type2);
+        if cellInner(type1) == NEVER {
             return ();
         }
         types.push(t);
     }
-    SemType rest = intersect(m1.rest, m2.rest);
+    CellSemType rest = intersectMemberSemTypes(env, m1.rest, m2.rest);
     return { names, types, rest };
 }
 
-type FieldPair record {|
+type CellFieldPair record {|
     string name;
-    SemType type1;
-    SemType type2;
+    CellSemType type1;
+    CellSemType type2;
+    int? index1 = ();
+    int? index2 = ();
 |};
 
 public type MappingPairIterator object {
-    public function next() returns record {| FieldPair value; |}?;
+    public function next() returns record {| CellFieldPair value; |}?;
 };
 
 class MappingPairing {
@@ -298,14 +255,14 @@ class MappingPairing {
     *object:Iterable;
     private final string[] names1;
     private final string[] names2;
-    private final SemType[] types1;
-    private final SemType[] types2;
+    private final CellSemType[] types1;
+    private final CellSemType[] types2;
     private final int len1;
     private final int len2;
     private int i1 = 0;
     private int i2 = 0;
-    private final SemType rest1;
-    private final SemType rest2;
+    private final CellSemType rest1;
+    private final CellSemType rest2;
 
     function init(TempMappingSubtype m1, TempMappingSubtype m2) {
         self.names1 = m1.names;
@@ -322,18 +279,13 @@ class MappingPairing {
         return self;
     }
 
-    function index1(string name) returns int? {
-        int i1Prev = self.i1 - 1;
-        return i1Prev >= 0 && self.names1[i1Prev] == name ? i1Prev : ();
-    }
-
     function reset() {
         self.i1 = 0;
         self.i2 = 0;
     }
 
-    public function next() returns record {| FieldPair value; |}? {
-        FieldPair p;
+    public function next() returns record {| CellFieldPair value; |}? {
+        CellFieldPair p;
         if self.i1 >= self.len1 {
             if self.i2 >= self.len2 {
                 return ();
@@ -341,7 +293,8 @@ class MappingPairing {
             p = {
                 name: self.curName2(),
                 type1: self.rest1,
-                type2: self.curType2()
+                type2: self.curType2(),
+                index2: self.i2
             };
             self.i2 += 1;
         }
@@ -349,7 +302,8 @@ class MappingPairing {
             p = {
                 name: self.curName1(),
                 type1: self.curType1(),
-                type2: self.rest2
+                type2: self.rest2,
+                index1: self.i1
             };
             self.i1 += 1;
         }
@@ -360,7 +314,8 @@ class MappingPairing {
                 p = {
                     name: name1,
                     type1: self.curType1(),
-                    type2: self.rest2
+                    type2: self.rest2,
+                    index1: self.i1
                 };
                 self.i1 += 1;
             }          
@@ -368,7 +323,8 @@ class MappingPairing {
                 p = {
                     name: name2,
                     type1: self.rest1,
-                    type2: self.curType2()
+                    type2: self.curType2(),
+                    index2: self.i2
                 };
                 self.i2 += 1;
             }
@@ -376,7 +332,9 @@ class MappingPairing {
                 p = {
                     name: name1,
                     type1: self.curType1(),
-                    type2: self.curType2()
+                    type2: self.curType2(),
+                    index1: self.i1,
+                    index2: self.i2
                 };
                 self.i1 += 1;
                 self.i2 += 1;
@@ -385,29 +343,65 @@ class MappingPairing {
         return { value: p };
     }
     
-    private function curType1() returns SemType => self.types1[self.i1];
+    private function curType1() returns CellSemType => self.types1[self.i1];
     
-    private function curType2() returns SemType => self.types2[self.i2];
+    private function curType2() returns CellSemType => self.types2[self.i2];
     
     private function curName1() returns string => self.names1[self.i1];
 
     private function curName2() returns string => self.names2[self.i2];
 }
 
+function bddMappingMemberTypeInner(Context cx, Bdd b, StringSubtype|true key, SemType accum) returns SemType {
+    if b is boolean {
+        return b ? accum : NEVER;
+    }
+    else {
+        return union(bddMappingMemberTypeInner(cx, b.left, key,
+                                          intersect(mappingAtomicMemberTypeInner(cx.mappingAtomType(b.atom), key),
+                                                    accum)),
+                     union(bddMappingMemberTypeInner(cx, b.middle, key, accum),
+                           bddMappingMemberTypeInner(cx, b.right, key, accum)));
+    }
+}
 
-final UniformTypeOps mappingRoOps = {
-    union: bddSubtypeUnion,
-    intersect: bddSubtypeIntersect,
-    diff: bddSubtypeDiff,
-    complement: bddSubtypeComplement,
-    isEmpty: mappingRoSubtypeIsEmpty
-};
+function mappingAtomicMemberTypeInner(MappingAtomicType atomic, StringSubtype|true key) returns SemType {
+    SemType? memberType = ();
+    foreach SemType ty in mappingAtomicApplicableMemberTypesInner(atomic, key) {
+        if memberType == () {
+            memberType = ty;
+        }
+        else {
+            memberType = union(memberType, ty);
+        }
+    }
+    return memberType ?: UNDEF;
+}
 
-final UniformTypeOps mappingRwOps = {
+function mappingAtomicApplicableMemberTypesInner(MappingAtomicType atomic, StringSubtype|true key) returns SemType[] {
+    SemType[] types = from CellSemType t in atomic.types select cellInner(t);
+    SemType rest = cellInner(atomic.rest);
+    SemType[] memberTypes = [];
+    if key == true {
+        memberTypes.push(...types);
+        memberTypes.push(rest);
+    }
+    else {
+        StringSubtypeListCoverage coverage = stringSubtypeListCoverage(key, atomic.names);
+        foreach int index in coverage.indices {
+            memberTypes.push(types[index]);
+        }
+        if !coverage.isSubtype {
+            memberTypes.push(rest);
+        }
+    }
+    return memberTypes;
+}
+
+final BasicTypeOps mappingOps = {
     union: bddSubtypeUnion,
     intersect: bddSubtypeIntersect,
     diff: bddSubtypeDiff,
     complement: bddSubtypeComplement,
     isEmpty: mappingSubtypeIsEmpty
 };
-

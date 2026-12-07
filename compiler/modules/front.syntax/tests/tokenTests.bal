@@ -38,6 +38,30 @@ function test1() {
     test:assertEquals(tokenization("x-=3; x =- 5;"), [[IDENTIFIER, "x"], "-=", [DECIMAL_NUMBER, "3"], ";", [IDENTIFIER, "x"], "=", "-", [DECIMAL_NUMBER, "5"], ";"]);
     test:assertEquals(tokenization("x>>=1; y>>>=2; z>=3;"), [[IDENTIFIER, "x"], ">>=", [DECIMAL_NUMBER, "1"], ";", [IDENTIFIER, "y"], ">>>=", [DECIMAL_NUMBER, "2"], ";", [IDENTIFIER, "z"], ">=", [DECIMAL_NUMBER, "3"], ";"]);
     test:assertEquals(tokenization("1 => {x>>=1}"), [[DECIMAL_NUMBER, "1"], "=>", "{", [IDENTIFIER, "x"], ">>=", [DECIMAL_NUMBER, "1"], "}"]);
+    test:assertEquals(tokenization("x !is int"), [[IDENTIFIER, "x"], "!", "is", "int"]);
+    test:assertEquals(tokenization("_ = x"), ["_", "=", [IDENTIFIER, "x"]]);
+    test:assertEquals(tokenization("_ => {"), ["_", "=>", "{"]);
+    test:assertEquals(tokenization("int _ = x"), ["int", "_", "=", [IDENTIFIER, "x"]]);
+    test:assertEquals(tokenization("_x = x"), [[IDENTIFIER, "_x"], "=", [IDENTIFIER, "x"]]);
+    test:assertEquals(tokenization("__ = x"), [[IDENTIFIER, "__"], "=", [IDENTIFIER, "x"]]);
+    test:assertEquals(tokenization("int _x = x"), ["int", [IDENTIFIER, "_x"], "=", [IDENTIFIER, "x"]]);
+
+    test:assertEquals(tokenization("0e+123"), [[DECIMAL_FP_NUMBER, "0e+123", ()]]);
+    test:assertEquals(tokenization("0E123"), [[DECIMAL_FP_NUMBER, "0E123", ()]]);
+    test:assertEquals(tokenization("0E-123"), [[DECIMAL_FP_NUMBER, "0E-123", ()]]);
+    test:assertEquals(tokenization("0e123d"), [[DECIMAL_FP_NUMBER, "0e123", "d"]]);
+    test:assertEquals(tokenization("0e+123d"), [[DECIMAL_FP_NUMBER, "0e+123", "d"]]);
+    test:assertEquals(tokenization("0E123d"), [[DECIMAL_FP_NUMBER, "0E123", "d"]]);
+    test:assertEquals(tokenization("0E+123d"), [[DECIMAL_FP_NUMBER, "0E+123", "d"]]);
+    test:assertEquals(tokenization("0e123D"), [[DECIMAL_FP_NUMBER, "0e123", "d"]]);
+    test:assertEquals(tokenization("1.2e12d"), [[DECIMAL_FP_NUMBER, "1.2e12", "d"]]);
+    test:assertEquals(tokenization(".2e12d"), [[DECIMAL_FP_NUMBER, ".2e12", "d"]]);
+    test:assertEquals(tokenization("1.2d"), [[DECIMAL_FP_NUMBER, "1.2", "d"]]);
+    test:assertEquals(tokenization("0d"), [[DECIMAL_FP_NUMBER, "0", "d"]]);
+    test:assertEquals(tokenization("123D"), [[DECIMAL_FP_NUMBER, "123", "d"]]);
+
+    test:assertEquals(tokenization("decimal d = 123D"), ["decimal", [IDENTIFIER, "d"], "=", [DECIMAL_FP_NUMBER, "123", "d"]]);
+    test:assertEquals(tokenization("decimal d = 1.2e12d"), ["decimal", [IDENTIFIER, "d"], "=", [DECIMAL_FP_NUMBER, "1.2e12", "d"]]);
 }
 
 @test:Config{}
@@ -46,12 +70,13 @@ function test2() {
 }
 
 function tokenization(string str) returns Token[]|error {
-    Tokenizer tok = new([str]);
+    SourceFile file = createSourceFile([str], { filename: "<internal>" });
+    Tokenizer tok = new(file);
     Token[] tokens = [];
     while true {
         check tok.advance();
         Token? t = tok.current();
-        if t is () {
+        if t == () {
             break;
         }
         else {

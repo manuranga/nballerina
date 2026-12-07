@@ -26,11 +26,11 @@ type DefBinding record {|
    Binding? next;
 |};
 
-public function parse(t:Env env, json j) returns t:SemType|ParseError {
-    return parseType(env, (), j, []);
+public function parse(t:Context tc, json j) returns t:SemType|ParseError {
+    return parseType(tc, (), j, []);
 } 
 
-function parseType(t:Env env, Binding? b, json j, Path path) returns t:SemType|ParseError {
+function parseType(t:Context tc, Binding? b, json j, Path path) returns t:SemType|ParseError {
     match j {
         Nil => { return t:NIL; }
         Boolean => { return t:BOOLEAN; }
@@ -49,10 +49,10 @@ function parseType(t:Env env, Binding? b, json j, Path path) returns t:SemType|P
         Typedesc => { return t:TYPEDESC; }
         Handle => { return t:HANDLE; }
         Xml => { return t:XML; } 
-        Json => { return t:createJson(env); }
+        Json => { return t:createJson(tc); }
         Any => { return t:ANY; }
         Never => { return t:NEVER; }
-        ReadOnly => { return t:READONLY; }
+        ReadOnly => { return t:VAL_READONLY; }
         true => { return t:booleanConst(true); }
         false => { return t:booleanConst(false); }
         // Should be able to use match patterns here
@@ -64,11 +64,11 @@ function parseType(t:Env env, Binding? b, json j, Path path) returns t:SemType|P
             }
             else {
                 json k = js[0];
-                if !(k is string) {
+                if k !is string {
                     return parseError("expected array to begin with string", path, 0);
                 }
                 else {
-                    return parseCompoundType(env, b, k, js, path);
+                    return parseCompoundType(tc, b, k, js, path);
                 }
             }
            
@@ -81,53 +81,54 @@ function parseType(t:Env env, Binding? b, json j, Path path) returns t:SemType|P
 }
 
 // jlist is a list starting with k
-function parseCompoundType(t:Env env, Binding? b, string k, json[] jlist, Path parent) returns t:SemType|ParseError {
+function parseCompoundType(t:Context tc, Binding? b, string k, json[] jlist, Path parent) returns t:SemType|ParseError {
+    t:Env env = tc.env;
     match k {
         "|" => {
-            t:SemType[] v = check parseTypes(env, b, jlist, parent, 1);
+            t:SemType[] v = check parseTypes(tc, b, jlist, parent, 1);
             return reduce(v, t:union, t:NEVER);
         }
         "&" => {
-            t:SemType[] v = check parseTypes(env, b, jlist, parent, 1);
-            return reduce(v, t:intersect, t:TOP);
+            t:SemType[] v = check parseTypes(tc, b, jlist, parent, 1);
+            return reduce(v, t:intersect, t:VAL);
         }
         "tuple" => {
             t:SemType? s = lookupDef(env, b, jlist);
-            if !(s is ()) {
+            if s != () {
                 return s;
             }
             t:ListDefinition def = new;
-            t:SemType[] members = check parseTypes(env, consDefBinding(jlist, def, b), jlist, parent, 1);
-            return def.define(env, members, t:NEVER);
+            t:SemType[] members = check parseTypes(tc, consDefBinding(jlist, def, b), jlist, parent, 1);
+            return t:defineListTypeWrapped(def, env, members);
         }
         "list" => {
             t:SemType? s = lookupDef(env, b, jlist);
-            if !(s is ()) {
+            if s != () {
                 return s;
             }
             t:ListDefinition def = new;
-            t:SemType[] members = check parseTypes(env, consDefBinding(jlist, def, b), jlist, parent, 1);
+            t:SemType[] members = check parseTypes(tc, consDefBinding(jlist, def, b), jlist, parent, 1);
             t:SemType rest;
             if members.length() == 0 {
-                rest = t:TOP;
+                rest = t:VAL;
             }
             else {
                 rest = members.pop();
             }
-            return def.define(env, members, rest);
+            return t:defineListTypeWrapped(def, env, members, rest = rest);
         }
         "record" => {
             t:SemType? s = lookupDef(env, b, jlist);
-            if !(s is ()) {
+            if s != () {
                 return s;
             }
             t:MappingDefinition def = new;
-            t:Field[] fields = check parseFields(env, consDefBinding(jlist, def, b), jlist, parent, 1);
-            return def.define(env, fields, t:NEVER);
+            t:Field[] fields = check parseFields(tc, consDefBinding(jlist, def, b), jlist, parent, 1);
+            return t:defineMappingTypeWrapped(def, env, fields, t:NEVER);
         }
         "map" => {
             t:SemType? s = lookupDef(env, b, jlist);
-            if !(s is ()) {
+            if s != () {
                 return s;
             }
             if jlist.length() == 1 {
@@ -135,28 +136,28 @@ function parseCompoundType(t:Env env, Binding? b, string k, json[] jlist, Path p
             }
             t:MappingDefinition def = new;
             Binding? mb = consDefBinding(jlist, def, b);
-            t:SemType rest = check parseType(env, mb, jlist[1], pathAppend(parent, 1));
-            t:Field[] fields = check parseFields(env, mb, jlist, parent, 2);
-            return def.define(env, fields, rest);
+            t:SemType rest = check parseType(tc, mb, jlist[1], pathAppend(parent, 1));
+            t:Field[] fields = check parseFields(tc, mb, jlist, parent, 2);
+            return t:defineMappingTypeWrapped(def, env, fields, rest);
         }
         "function" => {
             t:SemType? s = lookupDef(env, b, jlist);
-            if !(s is ()) {
+            if s != () {
                 return s;
             }
-            t:FunctionDefinition def = new(env);
-            t:SemType[] v = check parseTypes(env, consDefBinding(jlist, def, b), jlist, parent, 1);
+            t:FunctionDefinition def = new;
+            t:SemType[] v = check parseTypes(tc, consDefBinding(jlist, def, b), jlist, parent, 1);
             if v.length() == 0 {
                 return t:FUNCTION;
             }
             t:SemType ret = v.pop();
-            return def.define(env, t:tuple(env, ...v), ret);
+            return def.define(env, t:tupleTypeWrapped(env, ...v), ret);
         }
         "error" => {
             if jlist.length() != 2 {
                 return parseError("'error' must be followed by a string", parent, 0);
             }
-            t:SemType detail = check parseType(env, b, jlist[1], pathAppend(parent, 1));
+            t:SemType detail = check parseType(tc, b, jlist[1], pathAppend(parent, 1));
             return t:errorDetail(detail);
         }
         "string" => {
@@ -164,7 +165,7 @@ function parseCompoundType(t:Env env, Binding? b, string k, json[] jlist, Path p
                 return parseError("'string' must be followed by a string", parent, 0);
             }
             final json value = jlist[1];
-            if !(value is string) {
+            if value !is string {
                 return parseError("'string' must be followed by a string", parent, 1);
             }
             else {
@@ -219,12 +220,12 @@ function parseCompoundType(t:Env env, Binding? b, string k, json[] jlist, Path p
                 return parseError("'rec' must be followed by a string and a type", parent, 0);
             }
             final json name = jlist[1];
-            if !(name is string) {
+            if name !is string {
                 return parseError("'rec' must be followed by a string", parent, 1);
             }
             else {
                 if jlist.length() == 3 {
-                    return parseRec(env, b, name, jlist[2], pathAppend(parent, 2));
+                    return parseRec(tc, b, name, jlist[2], pathAppend(parent, 2));
                 }
                 else {
                     return parseError("'rec' must be followed by two operands",
@@ -237,12 +238,12 @@ function parseCompoundType(t:Env env, Binding? b, string k, json[] jlist, Path p
                 return parseError("'ref' must be followed by a string", parent, 0);
             }
             final json name = jlist[1];
-            if !(name is string) {
+            if name !is string {
                 return parseError("'ref' must be followed by a string", parent, 1);
             }
             else {
                 var res = lookupBinding(b, name);
-                if res is () {
+                if res == () {
                     return parseError("no binding for '" + name + "'", parent, 1);
                 }
                 else if res is "loop" {
@@ -250,7 +251,7 @@ function parseCompoundType(t:Env env, Binding? b, string k, json[] jlist, Path p
                 }
                 else {
                     var [j, path] = res;
-                    return parseType(env, b, j, path);
+                    return parseType(tc, b, j, path);
                 }
             }
         }
@@ -259,35 +260,35 @@ function parseCompoundType(t:Env env, Binding? b, string k, json[] jlist, Path p
 }
 
 function consDefBinding(json desc, t:Definition def, Binding? next) returns Binding? {
-    if next is () {
+    if next == () {
         return next;
     }
     DefBinding db = { desc, def, next };
     return db;
 }
 
-function parseFields(t:Env env, Binding? b, json[] jlist, Path parent, int startIndex) returns t:Field[]|ParseError {
+function parseFields(t:Context tc, Binding? b, json[] jlist, Path parent, int startIndex) returns t:Field[]|ParseError {
     t:Field[] fields = [];
     foreach int i in startIndex ..< jlist.length() {
-        t:Field f = check parseField(env, b, jlist[i], pathAppend(parent, i));
+        t:Field f = check parseField(tc, b, jlist[i], pathAppend(parent, i));
         fields.push(f);
     }
     return fields;
 }
 
 
-function parseField(t:Env env, Binding? b, json j, Path path) returns t:Field|ParseError {
-    if !(j is json[]) || j.length() != 2 {
+function parseField(t:Context tc, Binding? b, json j, Path path) returns t:Field|ParseError {
+    if j !is json[] || j.length() != 2 {
         return parseError("field must be 2-tuple", path);
     }
     else {
         json name = j[0];
-        if !(name is string) {
+        if name !is string {
             return parseError("first member of field must be a string", path, 0);
         }
         else {
-            t:SemType t = check parseType(env, b, j[1], pathAppend(path, 1));
-            return [name, t];
+            t:SemType ty = check parseType(tc, b, j[1], pathAppend(path, 1));
+            return { name, ty };
         }
     }
 }
@@ -296,7 +297,7 @@ function lookupBinding(Binding? b, string name) returns [json, Path]|"loop"? {
     Binding? tem = b;
     boolean loop = true;
     while true {
-        if tem is () {
+        if tem == () {
            break;
         }
         else if tem is NameBinding {
@@ -319,7 +320,7 @@ function lookupBinding(Binding? b, string name) returns [json, Path]|"loop"? {
 function lookupDef(t:Env env, Binding? b, json desc) returns t:SemType? {
     Binding? tem = b;
     while true {
-        if tem is () {
+        if tem == () {
             break;
         }
         else if tem is DefBinding {
@@ -335,22 +336,22 @@ function lookupDef(t:Env env, Binding? b, json desc) returns t:SemType? {
     return ();
 }
 
-function parseRec(t:Env env, Binding? b, string name, json t, Path path) returns t:SemType|ParseError {
+function parseRec(t:Context tc, Binding? b, string name, json t, Path path) returns t:SemType|ParseError {
     NameBinding nb = { name, next: b, desc: t, path };
-    return parseType(env, nb, t, path);
+    return parseType(tc, nb, t, path);
 }
 
-function parseTypes(t:Env env, Binding? b, json[] js, Path parent, int startIndex) returns t:SemType[]|ParseError {
+function parseTypes(t:Context tc, Binding? b, json[] js, Path parent, int startIndex) returns t:SemType[]|ParseError {
     t:SemType[] s = [];
     foreach var i in startIndex ..< js.length() {
-        t:SemType t = check parseType(env, b, js[i], pathAppend(parent, i));
+        t:SemType t = check parseType(tc, b, js[i], pathAppend(parent, i));
         s.push(t);
     }
     return s;
 }
 
 function parseError(string message, Path path, int? step = ()) returns ParseError {
-    if !(step is ()) {
+    if step != () {
         path.push(step);
     }
     return error ParseError(message, path=path);

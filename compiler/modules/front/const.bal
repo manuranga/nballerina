@@ -48,7 +48,7 @@ function resolveConstExpr(ModuleSymbols mod, s:ModuleLevelDefn defn, s:Expr expr
     ExprContext cx = new ExprContext(mod, defn, constCode, (), ());
     var { result } = check codeGenExpr(cx, constBasicBlock, expectedType, expr);
     if result is bir:FunctionConstOperand {
-        return cx.semanticErr("variable reference in a const cannot refer to a function", s:range(expr));
+        return cx.semanticErr("reference to a function where a constant is required", s:range(expr));
     }
     bir:SingleValueConstOperand operand = <bir:SingleValueConstOperand>result;
     t:SemType semType = operand.semType;

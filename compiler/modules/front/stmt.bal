@@ -1278,7 +1278,7 @@ function lookupLocalVarRef(ClosureContext cx, ModuleSymbols mod, string name, Bi
             var signature = defn.signature;
             if signature is () {
                 // Signature will not be () if we are in a function
-                return cx.semanticErr("variable reference in a const cannot refer to a function", pos);
+                return cx.semanticErr("reference to a function where a constant is required", pos);
             }
             int index = <int>functionDefnIndex(mod, defn);
             return { index, signature, erasedSignature: signature };

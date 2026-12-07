@@ -642,8 +642,8 @@ function codeGenMatchStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChai
     var { result: matched, block: testBlock, binding } = check codeGenExpr(ec, startBlock, (), stmt.expr);
     t:Context tc = cx.syms.tc;
     t:SemType matchedType = operandSemType(tc, matched);
-    // defaultCodeIndex is either () or the index of the last clause;
-    // the latter case means that the match is exhaustive
+    // defaultClauseIndex is either () or the index of the first clause by which the match is exhaustive;
+    // clauses after it are unreachable
     int? defaultClauseIndex = ();
     boolean hadWildcardPattern = false;
     table<EqualMatchTest> key(value) equalMatchTests = table [];
@@ -657,7 +657,9 @@ function codeGenMatchStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChai
 
     foreach int i in 0 ..< stmt.clauses.length() {
         var clause = stmt.clauses[i];
-        clauseBlocks[i] = cx.createBasicBlock("clause." + i.toString());
+        if defaultClauseIndex == () {
+            clauseBlocks[i] = cx.createBasicBlock("clause." + i.toString());
+        }
         t:SemType clausePatternUnion = t:NEVER;
         foreach var pattern in clause.patterns {
             t:SemType patternType;
@@ -696,10 +698,7 @@ function codeGenMatchStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChai
         precedingPatternsUnion = t:union(precedingPatternsUnion, clausePatternUnion);
         clauseUnmatchedLooksLike[i] = t:diff(matchedType , precedingPatternsUnion);
         clausePatternUnions[i] = clausePatternUnion;
-        if t:isSubtype(cx.syms.tc, matchedType, precedingPatternsUnion) {
-            if i != stmt.clauses.length() - 1 {
-                return cx.semanticErr("match clause unmatchable because of previous wildcard match pattern", pos=s:range(stmt.clauses[i + 1]));
-            }
+        if defaultClauseIndex == () && t:isSubtype(cx.syms.tc, matchedType, precedingPatternsUnion) {
             defaultClauseIndex = i;
         }
     }
@@ -767,6 +766,10 @@ function codeGenMatchStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChai
     BindingChain? bindings =  ();
     foreach int clauseIndex in 0 ..< stmt.clauses.length() {
         s:MatchClause clause = stmt.clauses[clauseIndex];
+        if defaultClauseIndex != () && clauseIndex > defaultClauseIndex {
+            check codeGenUnreachableScope(cx, initialBindings, clause.block);
+            continue;
+        }
         bir:BasicBlock stmtBlock = clauseBlocks[clauseIndex];
         var { block: stmtBlockEnd, bindings: blockBindings } = check codeGenScope(cx, stmtBlock, clauseBindings[clauseIndex] ?: initialBindings, clause.block);
         if stmtBlockEnd == () {

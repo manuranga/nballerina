@@ -3,21 +3,21 @@
 #include "string_utils.h"
 
 HASH_DEFINE_KEY;
-
-void func2(int);
-void func1(int);
+// Backtraces show only Ballerina functions, whose names start with _B
+void _B_func2(int);
+void _B_func1(int);
 
 int decrement(int i) {
     return --i;
 }
 
-void func1(int j) {
-    func2(decrement(j));
+void _B_func1(int j) {
+    _B_func2(decrement(j));
 }
 
-void func2(int j) {
+void _B_func2(int j) {
     if (j >= 0) {
-        func1(decrement(j));
+        _B_func1(decrement(j));
     } 
     else {
         TaggedPtr taggedErr = _bal_error_construct(makeString("Func1 error"), 23);
@@ -27,5 +27,5 @@ void func2(int j) {
 }
 
 int main() {
-    func1(3);
+    _B_func1(3);
 }

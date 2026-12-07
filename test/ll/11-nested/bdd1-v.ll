@@ -13,9 +13,9 @@ declare void @_bal_mapping_init_member(ptr addrspace(1), ptr addrspace(1), ptr a
 declare zeroext i1 @_bal_exact_eq(ptr addrspace(1) readonly, ptr addrspace(1) readonly)
 declare ptr addrspace(1) @_bal_mapping_indexed_get(ptr addrspace(1) readonly, i64)
 declare i64 @_bal_tagged_to_int(ptr addrspace(1) readonly)
-declare ptr addrspace(1) @_bal_tagged_member_clear_exact_ptr(ptr addrspace(1), ptr addrspace(1)) readnone
+declare ptr addrspace(1) @_bal_tagged_member_clear_exact_ptr(ptr addrspace(1), ptr addrspace(1)) memory(none)
 declare i1 @_bal_type_contains(ptr readonly, ptr addrspace(1) readonly)
-declare {i64, i1} @llvm.ssub.with.overflow.i64.i64(i64, i64) nocallback nofree nosync nounwind readnone speculatable willreturn
+declare {i64, i1} @llvm.ssub.with.overflow.i64.i64(i64, i64) nocallback nofree nosync nounwind speculatable willreturn memory(none)
 define void @_B04rootmain() !dbg !5 {
   %b1 = alloca ptr addrspace(1)
   %1 = alloca ptr addrspace(1)

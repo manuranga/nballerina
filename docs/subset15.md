@@ -437,7 +437,7 @@ The grammar allows two kinds of `import`.
 
 * `list-constructor-expr` and `mapping-constructor-expr` are not allowed within a `const-expr`.
 * Types in type definitions are restricted in the same way as other type descriptors: every type definition, whether or not it is referenced, must match the type-defn grammar in this document. The larger [grammar supported for semantic type-checking](type-subset.md) applies only with `--showTypes`.
-* After a variable is captured, its type can no longer be narrowed (e.g. by a type test) unless the variable is final.
+* After a variable is captured, its type can no longer be narrowed (e.g. by a type test) unless the variable is final or could have been final (it is never assigned after its declaration).
 * An unreachable `panic` statement is type-checked with the variable types in effect where it occurs; in a branch that cannot be taken, variables are not narrowed to `never`.
 
 ## Additions from subset 14

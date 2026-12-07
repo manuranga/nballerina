@@ -151,7 +151,7 @@ function sentence(Rng rng, Grammar g, Program p, Node[] nearby, Symbol[] syms, i
 }
 
 function isTokenOf(Bnf b, string name, string text) returns boolean {
-    return !b.reserved.hasKey(text) && recognizes(b, name, charTokens(text));
+    return !isExcludedKeyword(b, name, text) && recognizes(b, name, charTokens(text));
 }
 
 function nodeText(Program p, Node n) returns string {

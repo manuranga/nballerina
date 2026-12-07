@@ -2,6 +2,7 @@ import ballerina/io;
 import ballerina/test;
 
 import wso2/nballerina.types as t;
+// JBUG the spec's form is `wso2/nballerina.types.json`, which jBallerina rejects since `json` is a keyword
 import wso2/nballerina.types.'json as j;
 
 @test:Config {}

@@ -65,9 +65,8 @@ type IndirectFunctionValue record {|
 
 function buildCapture(llvm:Builder builder, Scaffold scaffold, bir:CaptureInsn insn) returns BuildError? {
     var { functionIndex, result, operands } = insn;
-    bir:DeclRegister[] capturedRegisters = from var operand in operands
-                                             select operand is bir:CapturedRegister ? underlyingRegister(operand):
-                                                                                      operand;
+    CapturedValueRegister[] capturedRegisters = from var operand in operands
+                                                  select operand is bir:CapturedRegister ? underlyingRegister(operand) : operand;
     int nOperands = operands.length();
     if nOperands > int:UNSIGNED32_MAX_VALUE {
         // We are using a struct for captured values (since each value has different type) and we can't

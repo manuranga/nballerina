@@ -248,7 +248,7 @@ class Scaffold {
             }
             llvm:PointerValue heapPtr = builder.getElementPtr(closure, [constIndex(self, 0),
                                                                         constIndex(self, index)]);
-            bir:DeclRegister capturedReg = underlyingRegister(register);
+            CapturedValueRegister capturedReg = underlyingRegister(register);
             if !captureByValue(capturedReg) {
                 self.changeAddress(register, <llvm:PointerValue>builder.load(heapPtr));
             }
@@ -474,8 +474,8 @@ class Scaffold {
     }
 }
 
-function captureByValue(bir:CapturableRegister reg) returns boolean {
-    return reg is bir:ParamRegister|bir:FinalRegister;
+function captureByValue(CapturedValueRegister reg) returns boolean {
+    return reg !is bir:VarRegister;
 }
 
 function functionPartIndex(bir:Function func) returns int {
@@ -704,7 +704,7 @@ function functionValueType(t:FunctionSignature signature) returns llvm:StructTyp
                             llvm:pointerType(buildFunctionSignature(signature))]);
 }
 
-function closureValueType(t:FunctionSignature signature, bir:DeclRegister[] capturedValues) returns llvm:StructType {
+function closureValueType(t:FunctionSignature signature, CapturedValueRegister[] capturedValues) returns llvm:StructType {
     llvm:StructType closureTy = closureStructType(capturedValues);
     return llvm:structType([llvm:pointerType(llFunctionDescType),
                             llvm:pointerType(buildClosureFunctionSignature(signature, llvm:pointerType(closureTy, HEAP_ADDR_SPACE))),
@@ -712,7 +712,7 @@ function closureValueType(t:FunctionSignature signature, bir:DeclRegister[] capt
                             closureTy]);
 }
 
-function closureStructType(bir:DeclRegister[] capturedValues) returns llvm:StructType {
+function closureStructType(CapturedValueRegister[] capturedValues) returns llvm:StructType {
     llvm:Type[] capturedTypes = [];
     foreach var capturedValue in capturedValues {
         llvm:Type valueTy = exactValueType(capturedValue.semType);
@@ -734,11 +734,11 @@ function capturedRegisters(bir:Module mod, bir:FunctionCode code) returns bir:De
             if insn !is bir:CaptureInsn {
                 continue;
             }
-            bir:DeclRegister[] captured = from bir:CapturableRegister reg in insn.operands
-                                            select reg is bir:DeclRegister ? reg : underlyingRegister(reg);
+            CapturedValueRegister[] captured = from bir:CapturableRegister reg in insn.operands
+                                                 select reg is bir:CapturedRegister ? underlyingRegister(reg) : reg;
             foreach var reg in captured {
                 int index = reg.number;
-                if index < parentRegisters.length() && parentRegisters[index] === reg {
+                if reg is bir:DeclRegister && index < parentRegisters.length() && parentRegisters[index] === reg {
                     capturedRegisters.push(reg);
                 }
             }
@@ -747,10 +747,9 @@ function capturedRegisters(bir:Module mod, bir:FunctionCode code) returns bir:De
     return capturedRegisters;
 }
 
-function underlyingRegister(bir:CapturedRegister register) returns bir:DeclRegister {
+type CapturedValueRegister bir:DeclRegister|bir:NarrowRegister;
+
+function underlyingRegister(bir:CapturedRegister register) returns CapturedValueRegister {
     bir:CapturableRegister captured = register.captured;
-    while captured is bir:CapturedRegister {
-        captured = captured.captured;
-    }
-    return <bir:DeclRegister>captured;
+    return captured is bir:CapturedRegister ? underlyingRegister(captured) : captured;
 }

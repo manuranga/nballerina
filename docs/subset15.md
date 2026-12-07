@@ -437,7 +437,7 @@ The grammar allows two kinds of `import`.
 
 * `list-constructor-expr` and `mapping-constructor-expr` are not allowed within a `const-expr`.
 * Types in type definitions are restricted in the same way as other type descriptors: every type definition, whether or not it is referenced, must match the type-defn grammar in this document. The larger [grammar supported for semantic type-checking](type-subset.md) applies only with `--showTypes`.
-* After a variable is captured, its type can no longer be narrowed (e.g. by a type test) unless the variable is final.
+* After a variable is captured, its type can no longer be narrowed (e.g. by a type test) unless the variable is final or could have been final (it is never assigned after its declaration).
 * An unreachable `panic` statement is type-checked with the variable types in effect where it occurs; in a branch that cannot be taken, variables are not narrowed to `never`.
 
 ## Additions from subset 14
@@ -452,6 +452,7 @@ The grammar allows two kinds of `import`.
 * [#356](https://github.com/ballerina-platform/ballerina-spec/issues/356) - an unused local variable is a compile-time error
 * [#995](https://github.com/ballerina-platform/ballerina-spec/issues/995) - a decimal result that would be subnormal is zero, not a panic
 * [#1024](https://github.com/ballerina-platform/ballerina-spec/issues/1024#issuecomment-1016003543) - decimal values must not use hexadecimal literals
+* [#1043](https://github.com/ballerina-platform/ballerina-spec/issues/1043#issuecomment-1039862681) - capturing a variable in an anonymous function is treated as an assignment to it, unless the variable is final or could have been final
 * [#1152](https://github.com/ballerina-platform/ballerina-spec/issues/1152) - a list or record type that contains only infinite shapes is a compile-time error
 * [#1168](https://github.com/ballerina-platform/ballerina-spec/issues/1168#issuecomment-1251000500) - a constant expression whose evaluation would panic is a compile-time error
 * an expression that always panics is a compile-time error: one whose static type would be a singleton type ([#902](https://github.com/ballerina-platform/ballerina-spec/issues/902)) but whose evaluation fails, extending [#1168](https://github.com/ballerina-platform/ballerina-spec/issues/1168#issuecomment-1251000500) beyond const-expr; also a constant index out of range of a tuple or fixed-length list

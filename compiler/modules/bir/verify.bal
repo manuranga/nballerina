@@ -480,6 +480,9 @@ function verifyCaptureInsn(VerifyContext vc, CaptureInsn insn) returns err:Inter
         if regs.indexOf(each) == () {
             return vc.invalidErr("capturing registers outside of current function", insn.pos);
         }
+        if each is NarrowRegister && unnarrow(each) is VarRegister {
+            return vc.invalidErr("captured narrow register narrows a var register", insn.pos);
+        }
         capturedRegisters.push(each);
     }
     vc.capturedFunctions.push(insn.functionIndex);

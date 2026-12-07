@@ -368,111 +368,102 @@ define internal i64 @.anonFunction4(ptr addrspace(1) %0, i64 %1) !dbg !13 {
   %4 = alloca i64
   %p1 = alloca i64
   %5 = alloca i64
-  %6 = alloca i64
   %p2 = alloca i64
+  %6 = alloca i64
+  %p3 = alloca i64
   %7 = alloca i64
   %8 = alloca i64
-  %p3 = alloca i64
-  %9 = alloca i64
-  %10 = alloca i64
-  %11 = alloca i64
-  %12 = alloca ptr addrspace(1)
-  %13 = alloca i8
-  %14 = load ptr, ptr @_bal_stack_guard
-  %15 = icmp ult ptr %13, %14
-  br i1 %15, label %30, label %16
-16:
+  %9 = alloca ptr addrspace(1)
+  %10 = alloca i8
+  %11 = load ptr, ptr @_bal_stack_guard
+  %12 = icmp ult ptr %10, %11
+  br i1 %12, label %27, label %13
+13:
   store i64 %1, ptr %p4
-  %17 = getelementptr {ptr addrspace(1), i64, i64, i64}, ptr addrspace(1) %0, i32 0, i32 0
-  %18 = load ptr addrspace(1), ptr addrspace(1) %17
-  %19 = getelementptr {ptr addrspace(1), i64, i64, i64}, ptr addrspace(1) %0, i32 0, i32 1
-  %20 = load i64, ptr addrspace(1) %19
-  store i64 %20, ptr %p1
-  %21 = getelementptr {ptr addrspace(1), i64, i64, i64}, ptr addrspace(1) %0, i32 0, i32 2
-  %22 = load i64, ptr addrspace(1) %21
-  store i64 %22, ptr %p2
-  %23 = getelementptr {ptr addrspace(1), i64, i64, i64}, ptr addrspace(1) %0, i32 0, i32 3
-  %24 = load i64, ptr addrspace(1) %23
-  store i64 %24, ptr %p3
-  %25 = load i64, ptr addrspace(1) %18
-  %26 = call {i64, i1} @llvm.smul.with.overflow.i64.i64(i64 %25, i64 2)
-  %27 = extractvalue {i64, i1} %26, 1
-  br i1 %27, label %41, label %32
-28:
-  %29 = load ptr addrspace(1), ptr %12
-  call void @_bal_panic(ptr addrspace(1) %29), !dbg !59
+  %14 = getelementptr {ptr addrspace(1), i64, i64, i64}, ptr addrspace(1) %0, i32 0, i32 0
+  %15 = load ptr addrspace(1), ptr addrspace(1) %14
+  %16 = getelementptr {ptr addrspace(1), i64, i64, i64}, ptr addrspace(1) %0, i32 0, i32 1
+  %17 = load i64, ptr addrspace(1) %16
+  store i64 %17, ptr %p1
+  %18 = getelementptr {ptr addrspace(1), i64, i64, i64}, ptr addrspace(1) %0, i32 0, i32 2
+  %19 = load i64, ptr addrspace(1) %18
+  store i64 %19, ptr %p2
+  %20 = getelementptr {ptr addrspace(1), i64, i64, i64}, ptr addrspace(1) %0, i32 0, i32 3
+  %21 = load i64, ptr addrspace(1) %20
+  store i64 %21, ptr %p3
+  %22 = load i64, ptr addrspace(1) %15
+  %23 = call {i64, i1} @llvm.smul.with.overflow.i64.i64(i64 %22, i64 2)
+  %24 = extractvalue {i64, i1} %23, 1
+  br i1 %24, label %37, label %29
+25:
+  %26 = load ptr addrspace(1), ptr %9
+  call void @_bal_panic(ptr addrspace(1) %26), !dbg !59
   unreachable
-30:
-  %31 = call ptr addrspace(1) @_bal_panic_construct(i64 2564), !dbg !57
-  call void @_bal_panic(ptr addrspace(1) %31), !dbg !58
+27:
+  %28 = call ptr addrspace(1) @_bal_panic_construct(i64 2564), !dbg !57
+  call void @_bal_panic(ptr addrspace(1) %28), !dbg !58
   unreachable
-32:
-  %33 = extractvalue {i64, i1} %26, 0
-  store i64 %33, ptr %3
-  %34 = load i64, ptr %3
-  store i64 %34, ptr addrspace(1) %18
-  %35 = load i64, ptr addrspace(1) %18
-  store i64 %35, ptr %4
-  %36 = load i64, ptr %p1
-  store i64 %36, ptr %5
-  %37 = load i64, ptr %4
-  %38 = load i64, ptr %5
-  %39 = call {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64 %37, i64 %38)
-  %40 = extractvalue {i64, i1} %39, 1
-  br i1 %40, label %50, label %43
-41:
-  %42 = call ptr addrspace(1) @_bal_panic_construct(i64 2817), !dbg !57
-  store ptr addrspace(1) %42, ptr %12
-  br label %28
-43:
-  %44 = extractvalue {i64, i1} %39, 0
-  store i64 %44, ptr %6
-  %45 = load i64, ptr %p2
-  store i64 %45, ptr %7
-  %46 = load i64, ptr %6
-  %47 = load i64, ptr %7
-  %48 = call {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64 %46, i64 %47)
-  %49 = extractvalue {i64, i1} %48, 1
-  br i1 %49, label %59, label %52
-50:
-  %51 = call ptr addrspace(1) @_bal_panic_construct(i64 3073), !dbg !57
-  store ptr addrspace(1) %51, ptr %12
-  br label %28
-52:
-  %53 = extractvalue {i64, i1} %48, 0
-  store i64 %53, ptr %8
-  %54 = load i64, ptr %p3
-  store i64 %54, ptr %9
-  %55 = load i64, ptr %8
-  %56 = load i64, ptr %9
-  %57 = call {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64 %55, i64 %56)
-  %58 = extractvalue {i64, i1} %57, 1
-  br i1 %58, label %67, label %61
-59:
-  %60 = call ptr addrspace(1) @_bal_panic_construct(i64 3073), !dbg !57
-  store ptr addrspace(1) %60, ptr %12
-  br label %28
+29:
+  %30 = extractvalue {i64, i1} %23, 0
+  store i64 %30, ptr %3
+  %31 = load i64, ptr %3
+  store i64 %31, ptr addrspace(1) %15
+  %32 = load i64, ptr addrspace(1) %15
+  store i64 %32, ptr %4
+  %33 = load i64, ptr %4
+  %34 = load i64, ptr %p1
+  %35 = call {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64 %33, i64 %34)
+  %36 = extractvalue {i64, i1} %35, 1
+  br i1 %36, label %45, label %39
+37:
+  %38 = call ptr addrspace(1) @_bal_panic_construct(i64 2817), !dbg !57
+  store ptr addrspace(1) %38, ptr %9
+  br label %25
+39:
+  %40 = extractvalue {i64, i1} %35, 0
+  store i64 %40, ptr %5
+  %41 = load i64, ptr %5
+  %42 = load i64, ptr %p2
+  %43 = call {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64 %41, i64 %42)
+  %44 = extractvalue {i64, i1} %43, 1
+  br i1 %44, label %53, label %47
+45:
+  %46 = call ptr addrspace(1) @_bal_panic_construct(i64 3073), !dbg !57
+  store ptr addrspace(1) %46, ptr %9
+  br label %25
+47:
+  %48 = extractvalue {i64, i1} %43, 0
+  store i64 %48, ptr %6
+  %49 = load i64, ptr %6
+  %50 = load i64, ptr %p3
+  %51 = call {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64 %49, i64 %50)
+  %52 = extractvalue {i64, i1} %51, 1
+  br i1 %52, label %61, label %55
+53:
+  %54 = call ptr addrspace(1) @_bal_panic_construct(i64 3073), !dbg !57
+  store ptr addrspace(1) %54, ptr %9
+  br label %25
+55:
+  %56 = extractvalue {i64, i1} %51, 0
+  store i64 %56, ptr %7
+  %57 = load i64, ptr %7
+  %58 = load i64, ptr %p4
+  %59 = call {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64 %57, i64 %58)
+  %60 = extractvalue {i64, i1} %59, 1
+  br i1 %60, label %66, label %63
 61:
-  %62 = extractvalue {i64, i1} %57, 0
-  store i64 %62, ptr %10
-  %63 = load i64, ptr %10
-  %64 = load i64, ptr %p4
-  %65 = call {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64 %63, i64 %64)
-  %66 = extractvalue {i64, i1} %65, 1
-  br i1 %66, label %72, label %69
-67:
-  %68 = call ptr addrspace(1) @_bal_panic_construct(i64 3073), !dbg !57
-  store ptr addrspace(1) %68, ptr %12
-  br label %28
-69:
-  %70 = extractvalue {i64, i1} %65, 0
-  store i64 %70, ptr %11
-  %71 = load i64, ptr %11
-  ret i64 %71
-72:
-  %73 = call ptr addrspace(1) @_bal_panic_construct(i64 3073), !dbg !57
-  store ptr addrspace(1) %73, ptr %12
-  br label %28
+  %62 = call ptr addrspace(1) @_bal_panic_construct(i64 3073), !dbg !57
+  store ptr addrspace(1) %62, ptr %9
+  br label %25
+63:
+  %64 = extractvalue {i64, i1} %59, 0
+  store i64 %64, ptr %8
+  %65 = load i64, ptr %8
+  ret i64 %65
+66:
+  %67 = call ptr addrspace(1) @_bal_panic_construct(i64 3073), !dbg !57
+  store ptr addrspace(1) %67, ptr %9
+  br label %25
 }
 !llvm.module.flags = !{!0}
 !llvm.dbg.cu = !{!2}

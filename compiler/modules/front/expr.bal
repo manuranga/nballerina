@@ -28,7 +28,8 @@ type ExprEffect record {|
 
 type DeclBinding record {|
     string name;
-    bir:DeclRegister reg;
+    // A CapturedRegister for a closure's view of a variable of an enclosing function that is never assigned
+    bir:DeclRegister|bir:CapturedRegister reg;
     boolean isFinal;
     boolean used = false;
 |};
@@ -165,12 +166,12 @@ class ExprContext {
         // we need to check if the register captured by the child is in this function
         // if not we need to capture that register as well
         if self.registerInCurrentFunction(capturedReg) {
-            if capturedReg is bir:DeclRegister {
+            if capturedReg is bir:VarRegister {
                 self.stmtContext().markAsCaptured(capturedReg);
             }
             return capturedReg;
         }
-        return self.getCaptureRegister(capturedReg.semType, capturedReg);
+        return self.stmtContext().getCaptureRegister(capturedReg.semType, capturedReg);
     }
 
     function markAsDirectRef(bir:VarRegister register) {
@@ -181,7 +182,7 @@ class ExprContext {
         self.stmtContext().markCaptureInsn();
     }
 
-    function isCaptured(bir:DeclRegister register) returns boolean {
+    function isCaptured(bir:VarRegister register) returns boolean {
         return self.stmtContext().isCaptured(register);
     }
 
@@ -193,8 +194,8 @@ class ExprContext {
         return bir:createNarrowRegister(self.code, t, underlying, pos);
     }
 
-    function getCaptureRegister(bir:SemType t, bir:CapturableRegister underlying, Position? pos = ()) returns bir:CapturedRegister {
-        return self.stmtContext().getCaptureRegister(t, underlying, pos);
+    function getBindingCaptureRegister(Binding binding, Position? pos = ()) returns bir:CapturedRegister {
+        return self.stmtContext().getBindingCaptureRegister(binding, pos);
     }
 
     function createBasicBlock(string? name = ()) returns bir:BasicBlock {
@@ -1287,17 +1288,19 @@ function codeGenVarRefExpr(ExprContext cx, s:VarRefExpr ref, t:SemType? expected
             var { binding: b, inOuterFunction } = v;
             bir:Register bindingReg = b.reg;
             if inOuterFunction {
-                if bindingReg !is bir:CapturableRegister {
-                    panic err:impossible("unexpected underlying register to capture");
+                bir:CapturedRegister reg = cx.getBindingCaptureRegister(b, ref.qNamePos);
+                if reg.captured is bir:VarRegister {
+                    result = createLocalCopy(cx, bb, reg, ref.qNamePos);
+                    binding = ();
                 }
-                t:SemType semType = bindingReg.semType;
-                bir:CapturedRegister reg = cx.getCaptureRegister(semType, bindingReg, ref.qNamePos);
-                binding = ();
-                result = createLocalCopy(cx, bb, reg, ref.qNamePos);
+                else {
+                    result = constifyRegister(reg);
+                    binding = result === reg ? { name: b.name, reg, isFinal: true } : ();
+                }
             }
             else {
-                bir:DeclRegister underlyingReg = unnarrowBinding(b).reg;
-                if cx.isCaptured(underlyingReg) {
+                bir:Register underlyingReg = unnarrowBinding(b).reg;
+                if underlyingReg is bir:VarRegister && cx.isCaptured(underlyingReg) {
                     result = createLocalCopy(cx, bb, underlyingReg, ref.qNamePos);
                 }
                 else {
@@ -1590,10 +1593,8 @@ function genLocalFunction(ExprContext cx, string funcName, Position pos) returns
     }
     else if ref is BindingLookupResult {
         var { binding, inOuterFunction } = ref;
-        bir:Register bindingReg = binding.reg;
-        t:SemType semType = bindingReg.semType;
-        bir:Register operand = inOuterFunction ? cx.getCaptureRegister(semType, <bir:CapturableRegister>bindingReg):
-                                                 bindingReg;
+        bir:Register operand = inOuterFunction ? cx.getBindingCaptureRegister(binding) : binding.reg;
+        t:SemType semType = operand.semType;
         t:FunctionAtomicType? atom = t:functionAtomicType(cx.mod.tc, semType);
         if atom != () {
             t:FunctionSignature signature = t:functionSignature(cx.mod.tc, atom);

@@ -4,7 +4,7 @@
 #include <math.h>
 #include "balrt.h"
 #include "third-party/decNumber/decQuad.h"
-#include "third-party/dtoa/emyg_dtoa.h"
+#include "third-party/ryu/ryu/ryu.h"
 
 typedef GC decQuad *DecimalPtr;
 
@@ -207,8 +207,8 @@ TaggedPtrPanicCode _bal_decimal_from_float(double val) {
         result.ptr = createDecimal(&d);
         return result;
     }
-    char str[EMYG_DTOA_BUFFER_LEN];
-    emyg_dtoa_non_special(val, str);
+    char str[25];
+    d2s_buffered(val, str);
     decContext cx;
     initContext(&cx);
     decQuadFromString(&d, str, &cx);

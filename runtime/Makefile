@@ -12,8 +12,8 @@ BT_OBJS=$(addprefix third-party/libbacktrace/, atomic.o dwarf.o fileline.o posix
 DN_OBJS=$(addprefix third-party/decNumber/, decQuad.o decContext.o)
 # Required defines for using decNumber
 DN_DEFINES=-DHAVE_STDBOOL_H -DHAVE_STDINT_H -DDECPRINT=0
-DTOA_OBJS=third-party/dtoa/emyg_dtoa.o
-THIRD_PARTY_OBJS=$(DTOA_OBJS) $(BT_OBJS) $(DN_OBJS)
+RYU_OBJS=third-party/ryu/ryu/d2s.o
+THIRD_PARTY_OBJS=$(RYU_OBJS) $(BT_OBJS) $(DN_OBJS)
 RT_OBJS=alloc.o error.o list.o main.o mapping.o structure.o panic.o print.o string.o int.o decimal.o float.o boolean.o convert.o function.o
 OBJS=$(RT_OBJS) $(THIRD_PARTY_OBJS)
 DEFINES=$(DN_DEFINES)
@@ -53,8 +53,11 @@ $(BCLIB): $(BCS)
 $(BT_OBJS): %.o: %.c
 	$(CLANG) -DHAVE_CONFIG_H $(TARGET) -funwind-tables -frandom-seed=$< $(BT_WARN_FLAGS) $(CFLAGS) -c -o $@ $<
 
-$(DTOA_OBJS) $(DN_OBJS): %.o: %.c
+$(DN_OBJS): %.o: %.c
 	$(CLANG) $(DEFINES) $(CFLAGS) $(TARGET) -c -o $@ $<
+
+$(RYU_OBJS): %.o: %.c
+	$(CLANG) -Ithird-party/ryu $(CFLAGS) $(TARGET) -c -o $@ $<
 
 %.o: %.bc
 	$(CLANG) -O2 $(TARGET) -c -o $@ $<

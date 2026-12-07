@@ -81,7 +81,8 @@ distinct class LLVMMemoryBuffer {
             bytesRead = checkpanic jRead(inputStream, bufferHandle);
         }
         BytePointer resourcePointer = new(jBytePointerFromByteArray(checkpanic jarrays:toHandle(inputBytes, "byte")));
-        self.jObject = jLLVMCreateMemoryBufferWithMemoryRange(resourcePointer.jObject, inputBytes.length(), jBytePointerFromString(java:fromString("libBuffer")), 1);
+        // Copy, because the garbage collector may free resourcePointer's memory once this returns
+        self.jObject = jLLVMCreateMemoryBufferWithMemoryRangeCopy(resourcePointer.jObject, inputBytes.length(), jBytePointerFromString(java:fromString("libBuffer")));
     }
 }
 
@@ -161,8 +162,14 @@ function jBytePointerGetString(handle receiver) returns handle = @java:Method {
     paramTypes: []
 } external;
 
-function jLLVMCreateMemoryBufferWithMemoryRange(handle inputData, int inputDataLength, handle name, int nullTerminated) returns handle = @java:Method {
-    name: "LLVMCreateMemoryBufferWithMemoryRange",
+function jLLVMCreateMemoryBufferWithMemoryRangeCopy(handle inputData, int inputDataLength, handle name) returns handle = @java:Method {
+    name: "LLVMCreateMemoryBufferWithMemoryRangeCopy",
     'class: "org.bytedeco.llvm.global.LLVM",
-    paramTypes: ["org.bytedeco.javacpp.BytePointer", "long", "org.bytedeco.javacpp.BytePointer", "int"]
+    paramTypes: ["org.bytedeco.javacpp.BytePointer", "long", "org.bytedeco.javacpp.BytePointer"]
+} external;
+
+function jLLVMDisposeMemoryBuffer(handle memoryBuffer) = @java:Method {
+    name: "LLVMDisposeMemoryBuffer",
+    'class: "org.bytedeco.llvm.global.LLVM",
+    paramTypes: ["org.bytedeco.llvm.LLVM.LLVMMemoryBufferRef"]
 } external;

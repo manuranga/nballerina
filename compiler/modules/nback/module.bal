@@ -22,8 +22,8 @@ public function buildModule(bir:Module birMod, *Options options) returns [llvm:M
     foreach var func in functions {
         llvm:FunctionType ty;
         if check isClosureFunction(birMod, func) {
-            bir:DeclRegister[] capturedRegisters = from var register in check closureCapturedRegisters(birMod, <bir:AnonFunction>func)
-                                                     select underlyingRegister(register);
+            CapturedValueRegister[] capturedRegisters = from var register in check closureCapturedRegisters(birMod, <bir:AnonFunction>func)
+                                                          select underlyingRegister(register);
             ty = buildClosureFunctionSignature(func.decl, llvm:pointerType(closureStructType(capturedRegisters),
                                                                            HEAP_ADDR_SPACE));
         }

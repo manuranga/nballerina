@@ -113,7 +113,9 @@ class StmtContext {
         if memo != () {
             return memo.innerRegister;
         }
-        bir:CapturedRegister register = bir:createCapturedRegister(self.code, t, underlying, underlying.name, self.getCurrentScope(), pos);
+        // A captured NarrowRegister narrows a variable, which has a name
+        string name = <string>bir:unnarrow(underlying).name;
+        bir:CapturedRegister register = bir:createCapturedRegister(self.code, t, underlying, name, self.getCurrentScope(), pos);
         self.outerCapturedRegisters.add({ outerRegister: underlying, innerRegister: register });
         return register;
     }

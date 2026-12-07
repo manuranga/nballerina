@@ -41,3 +41,11 @@ function testProfileInterpolation() returns error? {
     test:assertTrue(ids.indexOf("string-template-expr/1") != () && ids.indexOf("interpolation/1") != () && ids.indexOf("ternary-conditional-expr/1") != ());
     test:assertFalse(ids.some(id => id.startsWith("Backtick")));
 }
+
+@test:Config {}
+function testLocations() {
+    test:assertEquals(locations("a:b:1: c:2: x"), [["a:b:1: c", "2", "x"], ["a:b", "1", "c:2: x"]]);
+    test:assertEquals(locations("a:: x:b: 1:"), []);
+    test:assertEquals(readClassifications("a.bal:3: out: unexpected \"b:1: c\" at line 3"),
+                      { "a.bal:3": { inSubset: false, reason: "unexpected \"b:1: c\" at line 3" } });
+}

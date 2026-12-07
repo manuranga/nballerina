@@ -1,6 +1,5 @@
 import ballerina/file;
 import ballerina/io;
-import ballerina/lang.regexp;
 
 // Reports, for each profile, the tests in the subset, those outside it that use a feature, and those that the
 // features unlock: tests outside the subset that use a feature and otherwise only alternatives of the subset.
@@ -84,16 +83,29 @@ function tally(Profile[] profiles, map<Classification> classes, map<true> used, 
 function readClassifications(string text) returns map<Classification>|error {
     map<Classification> classes = {};
     foreach string line in split(text, "\n") {
-        regexp:Groups? g = re `(.*):([0-9]+): (?:[a-z-]+ )?(in|out: (.*))`.fullMatchGroups(line);
-        if g != () {
-            // A group that does not take part in the match is left out at the end
-            regexp:Span? reason = g.length() > 4 ? g[4] : ();
-            string key = string `${(<regexp:Span>g[1]).substring()}:${(<regexp:Span>g[2]).substring()}`;
-            classes[key] = reason == () ? { inSubset: true } : { inSubset: false, reason: reason.substring() };
+        foreach var [path, n, rest] in locations(line) {
+            Classification? c = classification(rest);
+            if c != () {
+                classes[path + ":" + n] = c;
+                break;
+            }
         }
     }
     return classes;
 }
+
+// Reads `in` or `out: reason`, after the kind of a case if it has one.
+function classification(string s) returns Classification? {
+    int? space = s.indexOf(" ");
+    string result = space != () && isKind(s.substring(0, space)) ? s.substring(space + 1) : s;
+    if result == "in" {
+        return { inSubset: true };
+    }
+    return result.startsWith("out: ") ? { inSubset: false, reason: result.substring("out: ".length()) } : ();
+}
+
+// The kind of a case, such as `parser-error`, is lower-case letters and hyphens.
+function isKind(string s) returns boolean => s != "" && s.toCodePointInts().every(c => (c >= 0x61 && c <= 0x7A) || c == 0x2D);
 
 function testCase(map<TestCase[]> cases, Profile p) returns TestCase|error {
     TestCase[] fileCases = cases[p.path] ?: check testCases(p.path);

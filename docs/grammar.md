@@ -43,6 +43,10 @@ A grammar can be layered on others: a nonterminal that it references but does no
 * `object-visibility-qual` is required in `method-defn`; it is made optional, as in `object-field`, since a method without one has module-level visibility, and jBallerina accepts it;
 * `UnicodePatternSyntaxChar` is defined in prose; it is replaced by the characters outside ASCII with the Unicode property `Pattern_Syntax`, which is immutable.
 
+It also makes the grammar's part of the [implemented spec changes](subset15.md#implemented-spec-changes-since-2024r1), which, unlike errata, change the language:
+
+* `key` is not a reserved keyword: `"key"NR` in `key-specifier` and `key-type-constraint`.
+
 ## Tool
 
 The tool takes a *grammar* as a list of files separated by `:`, each layered on the ones before it, for example `spec-2024R1.txt:../../docs/subset15.md`.

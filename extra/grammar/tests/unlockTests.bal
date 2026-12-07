@@ -29,3 +29,10 @@ e.bal:1: out: unexpected x at line 1
     test:assertEquals(from var [p, reason] in t.outside select [p.path, reason], [["d.bal", "unexpected int at line 2"]]);
     test:assertTrue(tally(profiles, {}, {}, {}) is error);
 }
+
+@test:Config {}
+function testFeatures() {
+    test:assertEquals(featureIds(" a/1 \tb/2: c d: e"), ["a/1", "b/2"]);
+    test:assertEquals(unmatchedToken("unexpected end of input, but first error expected at line 3"), "unexpected end of input");
+    test:assertEquals(withoutExtension("a.b/c.profile"), "a.b/c");
+}

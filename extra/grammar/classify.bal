@@ -17,7 +17,7 @@ type Classification readonly & record {|
 // Splits a .balt file, in the format of the spec's conformance tests, into its cases.
 function baltCases(string balt) returns TestCase[] {
     TestCase[] cases = [];
-    string[] lines = re `\n`.split(balt);
+    string[] lines = split(balt, "\n");
     int i = 0;
     while i < lines.length() {
         if !lines[i].startsWith("Test-Case:") {
@@ -48,7 +48,7 @@ function classify(Bnf b, string root, TestCase t) returns Classification {
         return t.kind == PARSER_ERROR ? { inSubset: false, reason: "no syntax error" } : { inSubset: true };
     }
     int failure = reportedIndex(tokens, index);
-    int line = t.line - 1 + (failure < tokens.length() ? tokens[failure].line : re `\n`.split(t.src).length());
+    int line = t.line - 1 + (failure < tokens.length() ? tokens[failure].line : split(t.src, "\n").length());
     string at = failure < tokens.length() ? string `${tokens[failure].text} at line ${line}` : "end of input";
     if t.kind != PARSER_ERROR {
         return { inSubset: false, reason: string `unexpected ${at}` };
@@ -68,7 +68,7 @@ function reportedIndex(Token[] tokens, int failure) returns int {
 }
 
 function firstErrorLine(TestCase t) returns int? {
-    string[] lines = re `\n`.split(t.src);
+    string[] lines = split(t.src, "\n");
     foreach int i in 0 ..< lines.length() {
         if lines[i].includes("// @error") {
             return t.line + i;

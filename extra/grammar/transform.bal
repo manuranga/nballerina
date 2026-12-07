@@ -28,7 +28,7 @@ final readonly & map<Transform> transforms = {
 function transformFiles(string paths, string names, string dir, string[] files) returns error? {
     Bnf b = check bnf(layersDefinitions(check readGrammar(paths)));
     Transform[] ts = [];
-    foreach string name in re `\+`.split(names) {
+    foreach string name in split(names, "+") {
         Transform? t = transforms[name];
         if t == () {
             return error(string `no transform ${name}; the transforms are ${" ".'join(...transforms.keys())}`);

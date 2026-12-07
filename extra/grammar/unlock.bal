@@ -1,6 +1,5 @@
 import ballerina/file;
 import ballerina/io;
-import ballerina/lang.regexp;
 
 // Reports, for each profile, the tests in the subset, those outside it that use a feature, and those that the
 // features unlock: tests outside the subset that use a feature and otherwise only alternatives of the subset.
@@ -10,20 +9,18 @@ import ballerina/lang.regexp;
 function unlock(string subsetPaths, string specPaths, string testsPath, string featuresPath, string dir, string[] profilePaths) returns error? {
     Bnf subset = check bnf(layersDefinitions(check readGrammar(subsetPaths)));
     map<true> used = subsetAlts(subset, check bnf(layersDefinitions(check readGrammar(specPaths))), check readProfiles(testsPath));
-    // A line of features is ids, optionally followed by `:` and a description
     map<true> features = map from string line in check io:fileReadLines(featuresPath)
-                         from string id in re `\s+`.split(re `:.*`.replace(line, "").trim()) where id != ""
-                         select [id, true];
+                         from string id in featureIds(line) select [id, true];
     foreach string path in profilePaths {
-        string name = re `\.[^.]*$`.replace(check file:basename(path), "");
-        map<Classification> classes = check readClassifications(check io:fileReadString(re `\.[^.]*$`.replace(path, ".classify")));
+        string name = withoutExtension(check file:basename(path));
+        map<Classification> classes = check readClassifications(check io:fileReadString(withoutExtension(path) + ".classify"));
         Tally t = check tally(check readProfiles(path), classes, used, features);
         map<TestCase[]> cases = {};
         // Tests that only use alternatives of the subset, but are not in it, by the first token not matched
         map<int> outside = {};
         foreach int n in 0 ..< t.outside.length() {
             var [p, reason] = t.outside[n];
-            string token = re ` at line.*| before .*|, but .*`.replace(reason, "");
+            string token = unmatchedToken(reason);
             outside[token] = (outside[token] ?: 0) + 1;
             check io:fileWriteString(string `${dir}/${name}-outside-${n}.bal`, nballerinaSource(check testCase(cases, p)));
             io:println(string `${name}-outside-${n}: ${p.path}:${p.line}: ${reason}`);
@@ -80,20 +77,54 @@ function tally(Profile[] profiles, map<Classification> classes, map<true> used, 
     return t;
 }
 
+// A line of features is ids, optionally followed by `:` and a description.
+function featureIds(string line) returns string[] {
+    int? colon = line.indexOf(":");
+    string ids = replaceAll(colon == () ? line : line.substring(0, colon), "\t", " ");
+    return from string id in split(ids, " ") where id != "" select id;
+}
+
+function withoutExtension(string path) returns string {
+    int? dot = path.lastIndexOf(".");
+    return dot == () ? path : path.substring(0, dot);
+}
+
+// The token in a reason from `classify`.
+function unmatchedToken(string reason) returns string {
+    int end = reason.length();
+    foreach string suffix in [" at line", " before ", ", but "] {
+        end = int:min(end, reason.indexOf(suffix) ?: end);
+    }
+    return reason.substring(0, end);
+}
+
 // Reads the output of `classify`, by path and line.
 function readClassifications(string text) returns map<Classification>|error {
     map<Classification> classes = {};
-    foreach string line in re `\n`.split(text) {
-        regexp:Groups? g = re `(.*):([0-9]+): (?:[a-z-]+ )?(in|out: (.*))`.fullMatchGroups(line);
-        if g != () {
-            // A group that does not take part in the match is left out at the end
-            regexp:Span? reason = g.length() > 4 ? g[4] : ();
-            string key = string `${(<regexp:Span>g[1]).substring()}:${(<regexp:Span>g[2]).substring()}`;
-            classes[key] = reason == () ? { inSubset: true } : { inSubset: false, reason: reason.substring() };
+    foreach string line in split(text, "\n") {
+        foreach var [path, n, rest] in locations(line) {
+            Classification? c = classification(rest);
+            if c != () {
+                classes[path + ":" + n] = c;
+                break;
+            }
         }
     }
     return classes;
 }
+
+// Reads `in` or `out: reason`, after the kind of a case if it has one.
+function classification(string s) returns Classification? {
+    int? space = s.indexOf(" ");
+    string result = space != () && isKind(s.substring(0, space)) ? s.substring(space + 1) : s;
+    if result == "in" {
+        return { inSubset: true };
+    }
+    return result.startsWith("out: ") ? { inSubset: false, reason: result.substring("out: ".length()) } : ();
+}
+
+// The kind of a case, such as `parser-error`, is lower-case letters and hyphens.
+function isKind(string s) returns boolean => s != "" && s.toCodePointInts().every(c => (c >= 0x61 && c <= 0x7A) || c == 0x2D);
 
 function testCase(map<TestCase[]> cases, Profile p) returns TestCase|error {
     TestCase[] fileCases = cases[p.path] ?: check testCases(p.path);
@@ -113,7 +144,7 @@ function nballerinaSource(TestCase t) returns string {
         return t.src;
     }
     string init = "function init()";
-    string[] lines = from string line in re `\n`.split(t.src)
+    string[] lines = from string line in split(t.src, "\n")
                      select line.startsWith(init) ? "public function main()" + line.substring(init.length()) : line;
     return "\n".'join(...(t.src.includes("io:") ? ["import ballerina/io;", ...lines] : lines));
 }

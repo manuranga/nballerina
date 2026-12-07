@@ -124,7 +124,7 @@ type Layer record {|
 
 function readGrammar(string paths) returns Layer[]|error {
     Layer[] layers = [];
-    foreach string path in re `:`.split(paths) {
+    foreach string path in split(paths, ":") {
         string text = check io:fileReadString(path);
         Production[]|SyntaxError prods = parseGrammar(path.endsWith(".md") ? markdownGrammar(text) : text);
         if prods is SyntaxError {
@@ -144,4 +144,17 @@ function layersDefinitions(Layer[] layers) returns map<Rhs> {
         defs = definitions(layer.prods, defs);
     }
     return defs;
+}
+
+function split(string s, string separator) returns string[] {
+    string[] parts = [];
+    int begin = 0;
+    int? i = s.indexOf(separator);
+    while i != () {
+        parts.push(s.substring(begin, i));
+        begin = i + separator.length();
+        i = s.indexOf(separator, begin);
+    }
+    parts.push(s.substring(begin));
+    return parts;
 }

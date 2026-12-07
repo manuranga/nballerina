@@ -1,5 +1,4 @@
 import ballerina/io;
-import ballerina/lang.regexp;
 
 // A test is a module.
 const MODULE_PART = "module-part";
@@ -39,18 +38,35 @@ type Profile readonly & record {|
 function readProfiles(string path) returns Profile[]|error {
     Profile[] profiles = [];
     foreach string line in check io:fileReadLines(path) {
-        regexp:Groups? g = re `(.*):([0-9]+): (.*)`.fullMatchGroups(line);
-        if g != () {
-            string result = (<regexp:Span>g[3]).substring();
+        [string, string, string][] locs = locations(line);
+        if locs.length() > 0 {
+            var [file, n, result] = locs[0];
             int? i = result.indexOf("in: ");
             profiles.push({
-                path: (<regexp:Span>g[1]).substring(),
-                line: check int:fromString((<regexp:Span>g[2]).substring()),
-                ids: i == () ? () : re ` `.split(result.substring(i + "in: ".length())).cloneReadOnly()
+                path: file,
+                line: check int:fromString(n),
+                ids: i == () ? () : split(result.substring(i + "in: ".length()), " ").cloneReadOnly()
             });
         }
     }
     return profiles;
+}
+
+// Each split of a line `path:line: rest` into path, line and rest, the longest path first.
+function locations(string line) returns [string, string, string][] {
+    [string, string, string][] locs = [];
+    int? colon = line.lastIndexOf(":");
+    while colon != () {
+        int end = colon + 1;
+        while end < line.length() && isDigit(line.getCodePoint(end)) {
+            end += 1;
+        }
+        if end > colon + 1 && line.substring(end).startsWith(": ") {
+            locs.push([line.substring(0, colon), line.substring(colon + 1, end), line.substring(end + ": ".length())]);
+        }
+        colon = colon == 0 ? () : line.lastIndexOf(":", colon - 1);
+    }
+    return locs;
 }
 
 // The alternatives of the spec that the subset uses: those in the profiles of the coverage sentences

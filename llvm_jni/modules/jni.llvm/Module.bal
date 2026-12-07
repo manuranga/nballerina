@@ -92,6 +92,7 @@ public distinct class Module {
         runtimeMemBuffer.storeResource(self.pickRuntime());
         Module libModule = new("balrt_inline", self.context);
         libModule.parseBitCode(runtimeMemBuffer);
+        jLLVMDisposeMemoryBuffer(runtimeMemBuffer.jObject);
         int result = jLLVMLinkModules2(self.LLVMModule, libModule.LLVMModule);
         if result != 0 {
             panic error("Failed to link the inline runtime");

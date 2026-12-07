@@ -68,6 +68,7 @@ class StmtContext {
     final bir:FunctionCode code;
     final t:SemType returnType;
     final s:FunctionDefn moduleLevelDefn;
+    final Position[] assignedVarDecls;
     table<CapturedRegisterMemo> key(outerRegister) outerCapturedRegisters = table[];
     LoopContext? loopContext = ();
     bir:RegionIndex[] openRegions = [];
@@ -84,6 +85,7 @@ class StmtContext {
         self.code = {};
         self.returnType = returnType;
         self.moduleLevelDefn = moduleLevelDefn;
+        self.assignedVarDecls = assignedVarDecls(func.body);
         self.scopeStack.push({ scope: (), startPos: func.startPos, endPos: func.endPos });
     }
 
@@ -938,7 +940,7 @@ function codeGenPanicStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChai
 }
 
 function codeGenVarDeclStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain? initialBindings, s:VarDeclStmt stmt) returns CodeGenError|StmtEffect {
-    var { name, namePos, initExpr, td, isFinal } = stmt;
+    var { name, namePos, initExpr, td } = stmt;
     if name is s:WILDCARD {
         return codeGenWildcardDeclStmt(cx, startBlock, initialBindings, initExpr, td, stmt.opPos);
     }
@@ -947,6 +949,8 @@ function codeGenVarDeclStmt(StmtContext cx, bir:BasicBlock startBlock, BindingCh
             return cx.semanticErr(`duplicate declaration of ${name}`, namePos);
         }
         t:SemType semType = check cx.resolveTypeDesc(td);
+        // A variable that is never assigned could have been final
+        boolean isFinal = stmt.isFinal || cx.assignedVarDecls.indexOf(namePos) == ();
         bir:VarRegister|bir:FinalRegister result = isFinal ? cx.createFinalRegister(semType, namePos, name) : cx.createVarRegister(semType, namePos, name);
         bir:BasicBlock nextBlock = check codeGenAssign(cx, initialBindings, startBlock, result, initExpr, semType, stmt.opPos);
         return { block: nextBlock, bindings: { head: { name, reg: result, isFinal }, prev: initialBindings } };
@@ -1378,4 +1382,140 @@ function uniquePush(int[] buffer, int val) {
         return;
     }
     buffer.push(val);
+}
+
+// Positions of the names of the local variables declared in `body` that are assigned, including in closures
+function assignedVarDecls(s:StmtBlock body) returns Position[] {
+    VarAssignments va = {};
+    addBlockAssignments(va, body);
+    return va.assigned;
+}
+
+type VarAssignments record {|
+    // Name positions of the variable declarations in scope
+    map<Position> decls = {};
+    Position[] assigned = [];
+|};
+
+function addBlockAssignments(VarAssignments va, s:StmtBlock block) {
+    foreach var stmt in block.stmts {
+        addStmtAssignments(va, stmt);
+    }
+    foreach var stmt in block.stmts {
+        if stmt is s:VarDeclStmt {
+            _ = va.decls.removeIfHasKey(stmt.name ?: "");
+        }
+    }
+}
+
+function addStmtAssignments(VarAssignments va, s:Stmt stmt) {
+    if stmt is s:VarDeclStmt {
+        addExprAssignments(va, stmt.initExpr);
+        string? name = stmt.name;
+        if name != () {
+            va.decls[name] = stmt.namePos;
+        }
+    }
+    else if stmt is s:AssignStmt|s:CompoundAssignStmt {
+        s:LExpr? lValue = stmt.lValue;
+        if lValue is s:VarRefExpr {
+            Position? pos = va.decls[lValue.name];
+            if pos != () {
+                va.assigned.push(pos);
+            }
+        }
+        else if lValue != () {
+            addExprAssignments(va, lValue);
+        }
+        addExprAssignments(va, stmt.expr);
+    }
+    else if stmt is s:IfElseStmt {
+        addExprAssignments(va, stmt.condition);
+        addBlockAssignments(va, stmt.ifTrue);
+        s:StmtBlock|s:IfElseStmt? ifFalse = stmt.ifFalse;
+        if ifFalse is s:StmtBlock {
+            addBlockAssignments(va, ifFalse);
+        }
+        else if ifFalse != () {
+            addStmtAssignments(va, ifFalse);
+        }
+    }
+    else if stmt is s:MatchStmt {
+        addExprAssignments(va, stmt.expr);
+        foreach var clause in stmt.clauses {
+            addBlockAssignments(va, clause.block);
+        }
+    }
+    else if stmt is s:WhileStmt {
+        addExprAssignments(va, stmt.condition);
+        addBlockAssignments(va, stmt.body);
+    }
+    else if stmt is s:ForeachStmt {
+        addExprAssignments(va, stmt.range.lower);
+        addExprAssignments(va, stmt.range.upper);
+        addBlockAssignments(va, stmt.body);
+    }
+    else if stmt is s:ReturnStmt {
+        s:Expr? returnExpr = stmt.returnExpr;
+        if returnExpr != () {
+            addExprAssignments(va, returnExpr);
+        }
+    }
+    else if stmt is s:PanicStmt {
+        addExprAssignments(va, stmt.panicExpr);
+    }
+    else if stmt is s:CallStmt {
+        addExprAssignments(va, stmt.callExpr);
+    }
+    else if stmt is s:CheckingStmt {
+        addExprAssignments(va, stmt.checkingExpr);
+    }
+}
+
+function addExprAssignments(VarAssignments va, s:Expr expr) {
+    if expr is s:ExplicitAnonymousFunctionExpr {
+        addBlockAssignments(va, expr.func.body);
+    }
+    else {
+        foreach var operand in subExprs(expr) {
+            addExprAssignments(va, operand);
+        }
+    }
+}
+
+function subExprs(s:Expr expr) returns s:Expr[] {
+    if expr is s:BinaryExpr {
+        return [expr.left, expr.right];
+    }
+    else if expr is s:GroupingExpr {
+        return [expr.expr];
+    }
+    else if expr is s:UnaryExpr|s:CheckingExpr|s:TypeCastExpr {
+        return [expr.operand];
+    }
+    else if expr is s:TypeTestExpr {
+        return [expr.left];
+    }
+    else if expr is s:FunctionCallExpr {
+        return expr.args;
+    }
+    else if expr is s:MethodCallExpr {
+        return [expr.target, ...expr.args];
+    }
+    else if expr is s:ListConstructorExpr {
+        return expr.members;
+    }
+    else if expr is s:MappingConstructorExpr {
+        return from var f in expr.fields select f.value;
+    }
+    else if expr is s:ErrorConstructorExpr {
+        return [expr.message];
+    }
+    else if expr is s:MemberAccessExpr {
+        return [expr.container, expr.index];
+    }
+    else if expr is s:FieldAccessExpr {
+        return [expr.container];
+    }
+    return [];
 }

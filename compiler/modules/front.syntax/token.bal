@@ -100,7 +100,6 @@ type ReservedOnlyKeyword
     | "from"
     | "future"
     | "isolated"
-    | "key"
     | "let"
     | "listener"
     | "lock"

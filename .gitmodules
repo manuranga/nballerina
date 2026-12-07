@@ -7,3 +7,6 @@
 [submodule "sstt/sstt"]
 	path = sstt/sstt
 	url = https://github.com/E-Sh4rk/sstt.git
+[submodule "ryu/ryu"]
+	path = ryu/ryu
+	url = https://github.com/ulfjack/ryu.git

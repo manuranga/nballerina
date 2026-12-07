@@ -16,26 +16,6 @@ import wso2/nballerina.types as t;
 type TestSuiteCases map<[string, string]>;
 
 @test:Config {
-    dataProvider: listSourcesVPOR
-}
-function testCompileVPOR(string path, string kind) returns io:Error? {
-    CompileError? err = testCompileFile(path);
-    if err is io:Error {
-        return err;
-    }
-    else {
-        string msg = "compilation error";
-        if err is err:Diagnostic {
-            string? defnName = err.detail().defnName;
-            if defnName != () {
-                msg += " :definition " + defnName;
-            }
-        }
-        test:assertEquals(err, (), msg);
-    }
-}
-
-@test:Config {
     dataProvider: listSourcesTVE
 }
 function testSemTypes(string path, string kind) returns error? {

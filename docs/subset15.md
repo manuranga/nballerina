@@ -455,3 +455,4 @@ The grammar allows two kinds of `import`.
 * [#1152](https://github.com/ballerina-platform/ballerina-spec/issues/1152) - a list or record type that contains only infinite shapes is a compile-time error
 * [#1168](https://github.com/ballerina-platform/ballerina-spec/issues/1168#issuecomment-1251000500) - a constant expression whose evaluation would panic is a compile-time error
 * an expression that always panics is a compile-time error: one whose static type would be a singleton type ([#902](https://github.com/ballerina-platform/ballerina-spec/issues/902)) but whose evaluation fails, extending [#1168](https://github.com/ballerina-platform/ballerina-spec/issues/1168#issuecomment-1251000500) beyond const-expr; also a constant index out of range of a tuple or fixed-length list
+* `key` is not a reserved keyword; it is recognized by context after `table`

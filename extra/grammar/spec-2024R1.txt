@@ -154,8 +154,8 @@ record-rest-descriptor := type-descriptor "..." ";"
 table-type-descriptor := "table" row-type-parameter [key-constraint]
 row-type-parameter := type-parameter
 key-constraint := key-specifier | key-type-constraint
-key-specifier := "key" "(" [ field-name ("," field-name)* ] ")"
-key-type-constraint := "key" type-parameter
+key-specifier := "key"NR "(" [ field-name ("," field-name)* ] ")"
+key-type-constraint := "key"NR type-parameter
 
 behavioral-type-descriptor :=
    error-type-descriptor

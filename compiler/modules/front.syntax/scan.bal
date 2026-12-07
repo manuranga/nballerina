@@ -140,7 +140,6 @@ final readonly & Keyword[] keywords = [
     "is",
     "isolated",
     "json",
-    "key",
     "let",
     "listener",
     "lock",

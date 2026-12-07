@@ -7,13 +7,13 @@ declare ptr addrspace(1) @_bal_mapping_construct(ptr, i64)
 declare ptr addrspace(1) @_bal_list_construct_8(ptr, i64)
 declare ptr addrspace(1) @_bal_int_to_tagged(i64)
 declare void @_Bb02ioprintln(ptr addrspace(1))
-declare {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64, i64) nocallback nofree nosync nounwind readnone speculatable willreturn
+declare {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64, i64) nocallback nofree nosync nounwind speculatable willreturn memory(none)
 declare ptr addrspace(1) @_Bb0m4lang3inttoHexString(i64)
 declare ptr addrspace(1) @_bal_mapping_get(ptr addrspace(1) readonly, ptr addrspace(1))
-declare ptr addrspace(1) @_bal_tagged_member_clear_exact_any(ptr addrspace(1), ptr addrspace(1)) readnone
+declare ptr addrspace(1) @_bal_tagged_member_clear_exact_any(ptr addrspace(1), ptr addrspace(1)) memory(none)
 declare {ptr addrspace(1), i1} @_bal_convert_to_int(ptr addrspace(1) readonly)
 declare i64 @_bal_tagged_to_int(ptr addrspace(1) readonly)
-declare {i64, i1} @llvm.ssub.with.overflow.i64.i64(i64, i64) nocallback nofree nosync nounwind readnone speculatable willreturn
+declare {i64, i1} @llvm.ssub.with.overflow.i64.i64(i64, i64) nocallback nofree nosync nounwind speculatable willreturn memory(none)
 declare i64 @_bal_mapping_set(ptr addrspace(1), ptr addrspace(1), ptr addrspace(1))
 define void @_B04rootmain() !dbg !5 {
   %m = alloca ptr addrspace(1)

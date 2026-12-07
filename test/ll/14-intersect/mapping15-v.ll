@@ -9,7 +9,7 @@ declare ptr addrspace(1) @_bal_mapping_get(ptr addrspace(1) readonly, ptr addrsp
 declare i64 @_bal_tagged_to_int(ptr addrspace(1) readonly)
 declare ptr addrspace(1) @_bal_list_construct_8(ptr, i64)
 declare void @_Bb02ioprintln(ptr addrspace(1))
-declare ptr addrspace(1) @_bal_tagged_clear_exact_any(ptr addrspace(1)) readnone
+declare ptr addrspace(1) @_bal_tagged_clear_exact_any(ptr addrspace(1)) memory(none)
 define void @_B04rootmain() !dbg !5 {
   %r = alloca ptr addrspace(1)
   %1 = alloca ptr addrspace(1)

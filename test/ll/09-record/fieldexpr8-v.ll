@@ -14,7 +14,7 @@ declare double @_bal_tagged_to_float(ptr addrspace(1) readonly)
 declare ptr addrspace(1) @_bal_list_construct_8(ptr, i64)
 declare void @_Bb02ioprintln(ptr addrspace(1))
 declare i64 @_bal_tagged_to_int(ptr addrspace(1) readonly)
-declare {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64, i64) nocallback nofree nosync nounwind readnone speculatable willreturn
+declare {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64, i64) nocallback nofree nosync nounwind speculatable willreturn memory(none)
 declare ptr addrspace(1) @_bal_int_to_tagged(i64)
 define void @_B04rootmain() !dbg !5 {
   %r = alloca ptr addrspace(1)

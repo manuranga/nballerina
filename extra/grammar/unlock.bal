@@ -9,20 +9,18 @@ import ballerina/io;
 function unlock(string subsetPaths, string specPaths, string testsPath, string featuresPath, string dir, string[] profilePaths) returns error? {
     Bnf subset = check bnf(layersDefinitions(check readGrammar(subsetPaths)));
     map<true> used = subsetAlts(subset, check bnf(layersDefinitions(check readGrammar(specPaths))), check readProfiles(testsPath));
-    // A line of features is ids, optionally followed by `:` and a description
     map<true> features = map from string line in check io:fileReadLines(featuresPath)
-                         from string id in re `\s+`.split(re `:.*`.replace(line, "").trim()) where id != ""
-                         select [id, true];
+                         from string id in featureIds(line) select [id, true];
     foreach string path in profilePaths {
-        string name = re `\.[^.]*$`.replace(check file:basename(path), "");
-        map<Classification> classes = check readClassifications(check io:fileReadString(re `\.[^.]*$`.replace(path, ".classify")));
+        string name = withoutExtension(check file:basename(path));
+        map<Classification> classes = check readClassifications(check io:fileReadString(withoutExtension(path) + ".classify"));
         Tally t = check tally(check readProfiles(path), classes, used, features);
         map<TestCase[]> cases = {};
         // Tests that only use alternatives of the subset, but are not in it, by the first token not matched
         map<int> outside = {};
         foreach int n in 0 ..< t.outside.length() {
             var [p, reason] = t.outside[n];
-            string token = re ` at line.*| before .*|, but .*`.replace(reason, "");
+            string token = unmatchedToken(reason);
             outside[token] = (outside[token] ?: 0) + 1;
             check io:fileWriteString(string `${dir}/${name}-outside-${n}.bal`, nballerinaSource(check testCase(cases, p)));
             io:println(string `${name}-outside-${n}: ${p.path}:${p.line}: ${reason}`);
@@ -77,6 +75,27 @@ function tally(Profile[] profiles, map<Classification> classes, map<true> used, 
         }
     }
     return t;
+}
+
+// A line of features is ids, optionally followed by `:` and a description.
+function featureIds(string line) returns string[] {
+    int? colon = line.indexOf(":");
+    string ids = replaceAll(colon == () ? line : line.substring(0, colon), "\t", " ");
+    return from string id in split(ids, " ") where id != "" select id;
+}
+
+function withoutExtension(string path) returns string {
+    int? dot = path.lastIndexOf(".");
+    return dot == () ? path : path.substring(0, dot);
+}
+
+// The token in a reason from `classify`.
+function unmatchedToken(string reason) returns string {
+    int end = reason.length();
+    foreach string suffix in [" at line", " before ", ", but "] {
+        end = int:min(end, reason.indexOf(suffix) ?: end);
+    }
+    return reason.substring(0, end);
 }
 
 // Reads the output of `classify`, by path and line.

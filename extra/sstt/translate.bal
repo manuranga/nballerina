@@ -1,3 +1,4 @@
+// JBUG the spec's form is `ballerina/lang.float`, which jBallerina rejects since `float` is a keyword
 import ballerina/lang.'float as floats;
 import wso2/nballerina.front.syntax as s;
 

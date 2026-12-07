@@ -12,6 +12,8 @@ type Bnf record {|
     map<true> lexical;
     map<true> nullable = {};
     map<true> reserved;
+    // Whether each lexical nonterminal matches each text scanned, keyed by name and text
+    map<boolean> lexicalMatches = {};
     int freshCount = 0;
 |};
 

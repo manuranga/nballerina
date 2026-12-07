@@ -2,12 +2,19 @@ TARGETS=test all compile testll
 
 TDIRS= $(sort $(basename $(notdir $(wildcard ../compiler/testSuite/*))))
 
+COMPILER?=../../../build/compiler/bin/nballerina.jar
+LINK_FILE_EXTENSION?=.bc
+
 $(TARGETS): $(TDIRS)
 
 # The filter is so we can say e.g. make 07-error
-$(TDIRS):
+$(TDIRS): $(if $(filter compile testll, $(MAKECMDGOALS)),,batch)
 	mkdir -p out/$@
 	$(MAKE) -C out/$@ -f ../../sub.mk tdir=$@ $(filter-out $@, $(MAKECMDGOALS))
+
+batch:
+	mkdir -p out/batch
+	cd out/batch && ../../compile.sh $(COMPILER) $(if $(filter .bc, $(LINK_FILE_EXTENSION)),ll,result) $(or $(filter-out $(TARGETS), $(filter $(TDIRS), $(MAKECMDGOALS))), $(TDIRS))
 
 clean:
 	-rm -fr out
@@ -29,4 +36,4 @@ diff:
 		[ -e $$ll ] && cmp -s $$f $$ll || echo $$f; \
 	done
 
-.PHONY: $(TARGETS) $(TDIRS) clean update diff
+.PHONY: $(TARGETS) $(TDIRS) batch clean update diff

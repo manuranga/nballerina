@@ -1,9 +1,10 @@
 # The default target is `test`, which runs in 3 phases
 # 1. Remove the compile.stamp file if the compiler has changes
 # 2. If LINK_FILE_EXTENSION is .bc: compile the .bal test cases into .ll files
-# 	 Then these files are linked with RT_INLINE to create .bc files
+# 	 Then the files of each case are linked with RT_INLINE to create a .bc file
 # 	 Else: compile the .bal test cases into .o files
-# 3. Link .bc/.o files with RT to generate .exe files
+# 3. If LINK_FILE_EXTENSION is .bc: link the .bc files with RT into one executable, which each case's .exe links to, but a panic case's is its own
+# 	 Else: link the .o files of each case with RT to generate its .exe file
 # 	 Then these .exe files are executed and output validated against the expected output
 # Phase 2 only updates .ll/.o if they have changed.
 # Phases 2 and 3 use recursive invocations of make so dependencies are recalculated.
@@ -32,6 +33,7 @@ bal_files = $(wildcard ../../../compiler/testSuite/$(tdir)/*-[vpor].bal)
 LLVM_SUFFIX ?=
 CLANG ?= clang$(LLVM_SUFFIX)
 LLVM_LINK ?= llvm-link$(LLVM_SUFFIX)
+OPT ?= opt$(LLVM_SUFFIX)
 CFLAGS ?= -O2
 mod_compiler_output_files = $(wildcard $(COMPILER_OUTPUT_DIR)/*-[vpor].*)
 mod_link_files = $(addsuffix $(LINK_FILE_EXTENSION), $(addprefix result/, $(basename $(notdir $(mod_compiler_output_files)))))
@@ -82,11 +84,6 @@ fail.txt: $(diff_files)
 result/%.diff: result/%.exe expect/%.txt
 	-../../runcheck.sh $^ >$@
 
-# llvm-link verifies its output, but by default strips invalid debug info with just a warning
-result/%.bc: ll/%.ll $(RT_INLINE)
-	@mkdir -p result
-	$(LLVM_LINK) --disable-auto-upgrade-debug-info -o $@ $^
-
 expect/%.txt: ../../../compiler/testSuite/$(tdir)/%.bal
 	@mkdir -p expect
 	../../expect.sh $< >$@
@@ -96,8 +93,38 @@ clean:
 
 .PHONY: all test clean compile testIntermediate
 
-# <name>.exe dependes of all files of the form <name>.*LINK_FILE_EXTENSION (This includes both "_init" file as well as any imports) and RT
 .SECONDEXPANSION:
-$(exe_files): $$(patsubst %.exe,%$(LINK_FILE_EXTENSION),$$@) $$(filter $$(patsubst %.exe,%,$$@).%$(LINK_FILE_EXTENSION), $(mod_link_files)) $(RT)
+ifeq ($(LINK_FILE_EXTENSION),.bc)
+# macOS scans each new executable on its first run, which takes longer than running a case,
+# so all but the panic cases are links to one executable
+$(filter-out %-p.exe, $(exe_files)): result/%.exe: result/cases.exe
+	ln -f $< $@
+
 # we need -lm since frem instruction gets lowerd to fmod() in X86
+result/cases.exe: $(filter-out %-p.case.bc, $(exe_files:.exe=.case.bc)) result/dispatch.o $(RT)
+	$(CLANG) $(CFLAGS) -g -rdynamic -o $@ $^ -lm
+
+# ld64 moves cold code, such as a function that always panics, outside its compile unit's range,
+# where libbacktrace finds its line only if there is no other compile unit
+$(filter %-p.exe, $(exe_files)): result/%.exe: result/%.case.bc result/dispatch.o $(RT)
+	$(CLANG) $(CFLAGS) -g -rdynamic -o $@ $^ -lm
+
+# With debug info here, libbacktrace fails to read the cases' on macOS
+result/dispatch.o: ../../dispatch.c
+	@mkdir -p result
+	$(CLANG) $(CFLAGS) -g0 -c -o $@ $<
+
+# A case's files (_init and any imports), with all but its renamed _bal_main internalized so that cases don't clash, and RT_INLINE
+# optnone keeps the case's debug info, which inlining into _bal_main, which has none, would drop
+# llvm-link verifies its output, but by default strips invalid debug info with just a warning
+result/%.case.bc: ll/%.ll ll/%._init.ll $(RT_INLINE) $$(wildcard ll/$$*.[^_]*.ll)
+	@mkdir -p result
+	sed -e 's/^define void @_bal_main()/define void @"_bal_main.$*"() noinline optnone/' ll/$*._init.ll >result/$*._init.ll
+	$(LLVM_LINK) --disable-auto-upgrade-debug-info -o result/$*.own.bc $< result/$*._init.ll $(wordlist 4, $(words $^), $^)
+	$(OPT) --disable-auto-upgrade-debug-info -passes=internalize -internalize-public-api-list=_bal_main.$* -o result/$*.own.bc result/$*.own.bc
+	$(LLVM_LINK) --disable-auto-upgrade-debug-info -o $@ result/$*.own.bc $(RT_INLINE)
+else
+# <name>.exe dependes of all files of the form <name>.*.o (This includes both "_init" file as well as any imports) and RT
+$(exe_files): $$(patsubst %.exe,%.o,$$@) $$(filter $$(patsubst %.exe,%,$$@).%.o, $(mod_link_files)) $(RT)
 	$(CLANG) $(CFLAGS) -g -o $@ $^ -lm
+endif

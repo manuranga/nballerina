@@ -13,6 +13,8 @@ public type Options record {
     int? debugLevel;
     // outDir also implies treating each file as a separate module
     string? outDir = ();
+    // With outDir, each output goes at its source's path relative to rootDir, rather than directly in outDir
+    string? rootDir = ();
     string? expectOutDir = ();
     string? gc = ();
     string? htmlError = ();
@@ -52,7 +54,7 @@ public function main(string[] filenames, *Options opts) returns error? {
     foreach string filename in filenames {
         var [basename, ext] = basenameExtension(filename);
         if ext == SOURCE_EXTENSION {
-            string outputBasename = check chooseOutputBasename(basename, opts.outDir);
+            string outputBasename = check chooseOutputBasename(basename, opts);
             Emitter emitter;
             if opts.bir {
                 emitter = new BirEmitter(outputBasename);
@@ -73,7 +75,7 @@ public function main(string[] filenames, *Options opts) returns error? {
             }
         }
         else if ext == TEST_EXTENSION {
-            error? err = compileBaltFile(filename, basename, opts.outDir ?: check file:parentPath(filename), nbackOptions, opts);
+            error? err = compileBaltFile(filename, basename, check file:parentPath(check chooseOutputBasename(basename, opts)), nbackOptions, opts);
             if err != () {
                 errorFileCount += 1;
                 io:println(err.message());
@@ -103,12 +105,19 @@ function printDiagnostic(CompileError? err) returns CompileError? {
 }
 
 // Basename here means filename without extension
-function chooseOutputBasename(string sourceBasename, string? outDir = ()) returns string|error {
+function chooseOutputBasename(string sourceBasename, Options opts) returns string|error {
+    string? outDir = opts.outDir;
+    string? rootDir = opts.rootDir;
     if outDir == () {
         return sourceBasename;
     }
-    else {
+    else if rootDir == () {
         return check file:joinPath(outDir, check file:basename(sourceBasename));
+    }
+    else {
+        string outputBasename = check file:joinPath(outDir, check file:relativePath(rootDir, sourceBasename));
+        check file:createDir(check file:parentPath(outputBasename), file:RECURSIVE);
+        return outputBasename;
     }
 }
 

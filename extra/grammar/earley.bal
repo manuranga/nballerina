@@ -309,7 +309,7 @@ function scanEnds(Bnf b, Scan sym, Token[] tokens, int i) returns int[] {
         return text == sym.text ? [j] : [];
     }
     if !tokens[i].punct {
-        boolean matches = (tokens[i].inTemplate || !b.reserved.hasKey(tokens[i].text)) && recognizes(b, sym.name, charTokens(tokens[i].text));
+        boolean matches = (tokens[i].inTemplate || !b.reserved.hasKey(tokens[i].text)) && getLexicalMatch(b, sym.name, tokens[i].text);
         return matches ? [i + 1] : [];
     }
     int[] ends = [];
@@ -318,11 +318,23 @@ function scanEnds(Bnf b, Scan sym, Token[] tokens, int i) returns int[] {
     while j < tokens.length() && tokens[j].punct && (j == i || tokens[j].joined) {
         text += tokens[j].text;
         j += 1;
-        if recognizes(b, sym.name, charTokens(text)) {
+        if getLexicalMatch(b, sym.name, text) {
             ends.push(j);
         }
     }
     return ends;
+}
+
+// The same tokens are scanned again and again, so the matches are cached.
+function getLexicalMatch(Bnf b, string name, string text) returns boolean {
+    string key = string `${name} ${text}`;
+    boolean? cached = b.lexicalMatches[key];
+    if cached != () {
+        return cached;
+    }
+    boolean matches = recognizes(b, name, charTokens(text));
+    b.lexicalMatches[key] = matches;
+    return matches;
 }
 
 function isInCharSet(CharSet set, string text) returns boolean {

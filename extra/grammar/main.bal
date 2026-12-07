@@ -147,8 +147,10 @@ function layersDefinitions(Layer[] layers) returns map<Rhs> {
     return defs;
 }
 
+// The spec's grammar is in the spec's order, which starts with identifier.
 function startSymbol(Layer[] layers) returns string {
-    return layers[layers.length() - 1].prods[0].name;
+    Production[] prods = layers[layers.length() - 1].prods;
+    return prods.some(p => p.name == MODULE_PART) ? MODULE_PART : prods[0].name;
 }
 
 function split(string s, string separator) returns string[] {

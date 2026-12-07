@@ -216,7 +216,7 @@ class ExprContext {
         return <StmtContext>self.sc;
     }
 
-    function lookupLocalVarRef(string varName, Position pos) returns t:SingleValue|BindingLookupResult|bir:FunctionRef|CodeGenError {
+    function lookupLocalVarRef(string varName, Position pos) returns t:SingleValue|BindingLookupResult|bir:FunctionRef|s:TypeDefn|CodeGenError {
         return check lookupLocalVarRef(self, self.mod, varName, self.bindings, pos);
     }
 
@@ -1269,8 +1269,11 @@ function codeGenVarRefExpr(ExprContext cx, s:VarRefExpr ref, t:SemType? expected
         if v is bir:FunctionRef {
             result = functionValOperand(cx.mod.tc, v);
         }
+        else if v is s:ResolvedConst {
+            result = singletonOperand(cx, v[1]);
+        }
         else {
-            result = singletonOperand(cx, v);
+            return typedescValueErr(cx, ref);
         }
         binding = ();
     }
@@ -1283,6 +1286,9 @@ function codeGenVarRefExpr(ExprContext cx, s:VarRefExpr ref, t:SemType? expected
         else if v is bir:FunctionRef {
             result = functionValOperand(cx.mod.tc, v);
             binding = ();
+        }
+        else if v is s:TypeDefn {
+            return typedescValueErr(cx, ref);
         }
         else {
             var { binding: b, inOuterFunction } = v;
@@ -1314,6 +1320,11 @@ function codeGenVarRefExpr(ExprContext cx, s:VarRefExpr ref, t:SemType? expected
         }
     }
     return { result, block: bb, binding };
+}
+
+function typedescValueErr(ExprContext cx, s:VarRefExpr ref) returns CodeGenError {
+    check cx.notInConst(ref);
+    return cx.unimplementedErr("typedesc-value", "values of type descriptor type not yet implemented", cx.qNameRange(ref.qNamePos));
 }
 
 function createLocalCopy(ExprContext cx, bir:BasicBlock block, bir:CapturableRegister register, bir:Position pos) returns bir:Operand {
@@ -2206,11 +2217,11 @@ function unnarrowBinding(Binding binding) returns DeclBinding {
     return binding is DeclBinding ? binding : binding.unnarrowed;
 }
 
-function lookupImportedVarRef(ExprContext cx, string prefix, string identifier, Position pos) returns t:SingleValue|bir:FunctionRef|err:Semantic {
+function lookupImportedVarRef(ExprContext cx, string prefix, string identifier, Position pos) returns s:ResolvedConst|t:SemType|bir:FunctionRef|err:Semantic {
     Import mod = check lookupPrefix(cx.mod, cx.defn, prefix, pos);
     ExportedDefn? defn = mod.defns[identifier];
-    if defn is s:ResolvedConst {
-        return defn[1];
+    if defn is s:ResolvedConst|t:SemType {
+        return defn;
     }
     else if defn is t:FunctionSignature {
         return {

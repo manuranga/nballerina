@@ -1276,7 +1276,7 @@ function lookupVarRefBinding(StmtContext cx, string name, BindingChain? bindings
     }
 }
 
-function lookupLocalVarRef(ClosureContext cx, ModuleSymbols mod, string name, BindingChain? bindings, Position pos) returns t:SingleValue|BindingLookupResult|bir:FunctionRef|CodeGenError {
+function lookupLocalVarRef(ClosureContext cx, ModuleSymbols mod, string name, BindingChain? bindings, Position pos) returns t:SingleValue|BindingLookupResult|bir:FunctionRef|s:TypeDefn|CodeGenError {
     BindingLookupResult? binding = envLookup(cx, name, bindings);
     if binding == () {
         s:ModuleLevelDefn? defn = mod.defns[name];
@@ -1296,10 +1296,7 @@ function lookupLocalVarRef(ClosureContext cx, ModuleSymbols mod, string name, Bi
             return { index, signature, erasedSignature: signature };
         }
         else {
-            s:TypeDefn _ = defn;
-            // SUBSET typedesc
-            // XXX should be unimplementedErr
-            return cx.semanticErr(`values of type descriptor type not yet implemented`, pos);
+            return defn;
         }
     }
     else {

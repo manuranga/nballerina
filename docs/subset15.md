@@ -410,7 +410,7 @@ There are the following additional restrictions. A restriction that the compiler
 
  * a `const-expr` must also satisfy the restrictions of [const-expr](https://ballerina.io/spec/lang/2024R1/#const-expr) in the spec
  * a `const-reference-expr` must refer to something defined with a `const-defn`
- * a `variable-reference-expr` can refer to a parameter, local variable or constant
+ * a `variable-reference-expr` can refer to a parameter, local variable, constant or function, but not to a type (unimplemented: typedesc-value)
 
  * member access `s[i]` is not supported when `s` has type `string` (unimplemented: string-member-access)
  * field access `o.f` is not supported when `o` has an object type (unimplemented: object-field-access)

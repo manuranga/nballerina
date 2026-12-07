@@ -50,7 +50,7 @@ Programs that nBallerina should come to compile are *pull targets*: tools of thi
 | integration-samples | [wso2/integration-samples](https://github.com/wso2/integration-samples) at `7fb1c9d` | 5% | 1053 | 1021 | 34 |
 | private | 32 private repositories | 5% | 2224 | 2123 | 75 |
 
-nBallerina was at `bb4253cb`, main at `4506f3be` with the change to `extra/grammar/Makefile` that precedes this document, built with jBallerina 2201.14.2. The applications are their sources without tests, with a file whose content repeats an earlier one's left out. In the copies of nBallerina's sources and the applications that were profiled, `key` used as an identifier was renamed: the spec reserves it, and it is to be unreserved. `compiler/testJsonTypes.bal` is left out of nBallerina's sources, since it is to move out of the compiler's package.
+nBallerina was at `bb4253cb`, main at `4506f3be` with the change to `extra/grammar/Makefile` that precedes this document, built with jBallerina 2201.14.2. The applications are their sources without tests, with a file whose content repeats an earlier one's left out. In the copies of nBallerina's sources and the applications that were profiled, `key` used as an identifier was renamed, since the grammar tool then reserved it as the spec does; subset 15 now implements the change that unreserves it. `compiler/testJsonTypes.bal` is left out of nBallerina's sources, since it is to move out of the compiler's package.
 
 The counts of unlocked tests are upper bounds. The profile of a file is the set of alternatives it uses, without their context, so an alternative of the subset counts wherever the spec shares it, and an optional part that a file omits is not seen. A test that is unlocked can also break a restriction that is not syntactic, such as calling a langlib function that subset 15 lacks.
 
@@ -382,7 +382,6 @@ What is settled is read from James Clark's own comments on the spec's issues, li
 | Feature | Change | Spec issue | James |
 |---|---|---|---|
 | `var` | `var` infers a type from the shapes of the initializer, not a type descriptor | [spec#870](https://github.com/ballerina-platform/ballerina-spec/issues/870#issuecomment-869366842) | proposal |
-| `var` | a reference to a constant is typed as its literal would be | [spec#1025](https://github.com/ballerina-platform/ballerina-spec/issues/1025#issuecomment-1016294370) | conclusion |
 | Conditional expressions | which of `x ? a:b:c` and `x ? a : b:c` a declarative rule prefers; James's parser prefers the qualified name | [spec#1004](https://github.com/ballerina-platform/ballerina-spec/issues/1004) | tentative |
 | String templates | an interpolation may have type nil; other types are left open | [spec#796](https://github.com/ballerina-platform/ballerina-spec/issues/796#issuecomment-810073205) | proposal |
 | Constructor shorthands | a computed key whose type is a string singleton is treated as a literal key | [spec#772](https://github.com/ballerina-platform/ballerina-spec/issues/772) | proposal |
@@ -441,25 +440,26 @@ The upstream issues of nBallerina that each feature closes or follows:
 * Garbage collection: [#165](https://github.com/ballerina-platform/nballerina/issues/165) (precise roots), [#300](https://github.com/ballerina-platform/nballerina/issues/300) (a simple copying collector)
 * Strands: [#926](https://github.com/ballerina-platform/nballerina/issues/926#issuecomment-1047461507) (BIR for strands)
 
-Some changes touch features that subset 15 already has, so they belong with subset 15, or with whichever subset next changes that feature, rather than with a step of this plan:
+Some changes touch features that subset 15 already has, so they belong with subset 15, or with whichever subset next changes that feature, rather than with a step of this plan. The changes that subset 15 implements, some of which, such as `key` not being reserved, have no row here, are listed in [its document](subset15.md#implemented-spec-changes-since-2024r1).
 
 | Change | Spec issue | James | nBallerina |
 |---|---|---|---|
 | a floating-point literal out of range is a compile-time error | [spec#939](https://github.com/ballerina-platform/ballerina-spec/issues/939#issuecomment-940628695) | conclusion | not implemented |
 | a constant expression whose evaluation would panic is a compile-time error | [spec#1168](https://github.com/ballerina-platform/ballerina-spec/issues/1168#issuecomment-1251000500) | conclusion | implemented |
-| capturing a narrowed variable undoes the narrowing unless it is final or could have been | [spec#1043](https://github.com/ballerina-platform/ballerina-spec/issues/1043#issuecomment-1039862681) | conclusion | partly: only `final` |
-| a list constructor whose member type cannot be chosen safely is a compile-time error | [spec#1145](https://github.com/ballerina-platform/ballerina-spec/issues/1145#issuecomment-1251789750) | conclusion | not checked |
-| `string:Char + ""` has type `string:Char` | [spec#944](https://github.com/ballerina-platform/ballerina-spec/issues/944#issuecomment-930126582) | conclusion | not checked |
-| the string of a decimal keeps its precision | [spec#1046](https://github.com/ballerina-platform/ballerina-spec/issues/1046#issuecomment-1042623014) | conclusion | not checked |
+| capturing a narrowed variable undoes the narrowing unless it is final or could have been | [spec#1043](https://github.com/ballerina-platform/ballerina-spec/issues/1043#issuecomment-1039862681) | conclusion | implemented |
+| a reference to a constant is typed as its literal would be | [spec#1025](https://github.com/ballerina-platform/ballerina-spec/issues/1025#issuecomment-1016294370) | conclusion | implemented |
+| `string:Char + ""` has type `string:Char` | [spec#944](https://github.com/ballerina-platform/ballerina-spec/issues/944#issuecomment-930126582) | conclusion | not implemented |
+| the string of a decimal keeps its precision, with an exponent only where needed | [spec#1046](https://github.com/ballerina-platform/ballerina-spec/issues/1046#issuecomment-1042623014) | conclusion | precision kept, as in `7.50`; an exponent where IEEE 754 decimal uses one, as in `1E-7` |
+| filling does not make a list constructor ambiguous: `int[1]\|int[2] x = [17]` chooses `int[1]` | [spec#1145](https://github.com/ballerina-platform/ballerina-spec/issues/1145#issuecomment-1251789750) | proposal | implemented: an alternative is chosen by length, without filling |
 | the informal string of a float keeps `1.0` | [spec#909](https://github.com/ballerina-platform/ballerina-spec/issues/909#issuecomment-987508881) | conclusion | implemented |
 | a list or record type with only infinite shapes is an error | [spec#1152](https://github.com/ballerina-platform/ballerina-spec/issues/1152) | proposal | implemented |
 | operands are evaluated left to right | [spec#150](https://github.com/ballerina-platform/ballerina-spec/issues/150#issuecomment-876052364) | proposal | implemented |
 | a decimal result that would be subnormal is zero | [spec#995](https://github.com/ballerina-platform/ballerina-spec/issues/995) | proposal | implemented |
 | `m.x = v` when the type has no field descriptors, such as `map<T>` | [spec#417](https://github.com/ballerina-platform/ballerina-spec/issues/417) | proposal | not implemented |
 | string literals accept the escapes of JSON | [spec#722](https://github.com/ballerina-platform/ballerina-spec/issues/722) | proposal | not implemented |
-| the rule against casting away `error` applies only when `error` is written | [spec#744](https://github.com/ballerina-platform/ballerina-spec/issues/744) | proposal | not checked |
-| precise types for shifts | [spec#848](https://github.com/ballerina-platform/ballerina-spec/issues/848) | proposal | not checked |
-| the expected type of a constructor is normalized to a union of atomic types | [spec#1143](https://github.com/ballerina-platform/ballerina-spec/issues/1143#issuecomment-1199027654) | proposal | not checked |
+| the rule against casting away `error` applies only when `error` is written | [spec#744](https://github.com/ballerina-platform/ballerina-spec/issues/744) | proposal | neither rule is checked ([#137](https://github.com/manuranga/nballerina/issues/137)) |
+| precise types for shifts, such as `int:Unsigned16` for `E >> 16` | [spec#848](https://github.com/ballerina-platform/ballerina-spec/issues/848) | proposal | not implemented: only `>>` and `>>>` keep the type of a left operand within `int:Unsigned32` |
+| the expected type of a constructor is normalized to a union of atomic types | [spec#1143](https://github.com/ballerina-platform/ballerina-spec/issues/1143#issuecomment-1199027654) | proposal | implemented for subset 15, without `readonly`: an inherent type is chosen among semantic alternatives, which covers intersections |
 | `equals`, `ascending` and `descending` are not reserved | [spec#1255](https://github.com/ballerina-platform/ballerina-spec/issues/1255) | proposal | not implemented |
 
 Some things are deliberately not planned: types whose shapes are only infinite (co-inductive types) are prohibited rather than supported ([spec#1152](https://github.com/ballerina-platform/ballerina-spec/issues/1152)); `var` takes its type from its initializer, never from later uses; regular expressions get backreferences only when there is demand ([spec#1239](https://github.com/ballerina-platform/ballerina-spec/issues/1239#issuecomment-1532347201)); and the details of an XML literal, such as its white space, need not be kept.
@@ -560,7 +560,7 @@ There are three chains. They are divided by the part of the compiler that a step
 | Modules, objects and data | module level of the front end, BIR, `nback`, runtime values | Module variables with initializer | M | 4.5 | 10 |
 | Library | runtime, `front/lib.bal` | `toString` and `toBalString` | M | 2.3 | 18 |
 
-**Expressions and statements: `var`, with unary `+` and the inclusive range.** `var` and conditional expressions lead the frontier, at 16.0 and 16.5, the same within the accuracy of the inputs. `var` goes first because the spec's direction for it is settled: it infers a type from the initializer, and a reference to a constant is typed as its literal would be ([Spec changes](#spec-changes)). For conditional expressions, how `x ? a:b:c` parses is still open, and the step also forces in evaluation in a `const-expr`.
+**Expressions and statements: `var`, with unary `+` and the inclusive range.** `var` and conditional expressions lead the frontier, at 16.0 and 16.5, the same within the accuracy of the inputs. `var` goes first because the spec's direction for it is settled: it infers a type from the initializer ([Spec changes](#spec-changes)), and subset 15 already gives a reference to a constant the broad type of its literal ([spec#1025](https://github.com/ballerina-platform/ballerina-spec/issues/1025#issuecomment-1016294370)), which is what `var` infers from a constant. For conditional expressions, how `x ? a:b:c` parses is still open, and the step also forces in evaluation in a `const-expr`.
 
 This is the one step that groups features. Unary `+` and the inclusive range `...` of a `foreach` each add an operator to what subset 15 already parses and types, an estimated few dozen lines each, so the three stay within S; the step then reaches 62% of the conformance files rather than 53%, counting the cases that either pair unlocks, which is a lower bound. Those two are worth little alone, since no corpus of programs uses them, and would otherwise wait. No other two S features of the chain are clearly small enough to share a step, so they stay steps of their own: conditional expressions next, then constructor shorthands, string templates, a local variable without initializer, and rest and named arguments. The three shorthands of constructors are already one row.
 
@@ -631,7 +631,7 @@ Every one of the four programs has a `main` with parameters, and three of them t
 * output that is the same from run to run;
 * not strands, and not the Network epoch.
 
-The sources also use `key` as an identifier, 34 times in 7 of its 79 files, which needs `key` unreserved.
+The sources also use `key` as an identifier, 34 times in 7 of its 79 files, which subset 15 now allows.
 
 Every target is far more than two steps away, so the targets only break ties: among features with similar scores they favour those that all four programs use: `var`, conditional expressions, constructor shorthands, binding patterns, query expressions, string templates, rest arguments and function shorthands. `conformance/transform.bal` and `extra/grammar` also use regular expressions, which this plan parks; they are to be rewritten without them, so their distances do not count them.
 

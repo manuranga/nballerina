@@ -937,15 +937,7 @@ function codeGenBitwiseBinaryExpr(ExprContext cx, bir:BasicBlock bb, s:BinaryBit
     var [leftValue, leftFlags] = intOperandValue(lhs);
     var [rightValue, rightFlags] = intOperandValue(rhs);
     ValueFlags resultFlags = leftFlags & rightFlags;
-    t:SemType leftWidenedType = t:widenUnsigned(lhs.semType);
-    t:SemType rightWidenedType = t:widenUnsigned(rhs.semType);
-    t:SemType resultType;
-    if op is s:BitwiseShiftOp {
-        resultType = op is ">>"|">>>" && t:isSubtype(cx.mod.tc, leftWidenedType, t:intWidthUnsigned(32)) ? leftWidenedType : t:INT;
-    }
-    else {
-        resultType = op == "&" ? t:intersect(leftWidenedType, rightWidenedType) : t:union(leftWidenedType, rightWidenedType);
-    }
+    t:SemType resultType = bitwiseResultType(cx.mod.tc, op, lhs.semType, rhs.semType);
     if resultFlags != 0 {
         int value = bitwiseEval(op, leftValue, rightValue);
         if (resultFlags & VALUE_SINGLE_SHAPE) != 0 {
@@ -957,6 +949,17 @@ function codeGenBitwiseBinaryExpr(ExprContext cx, bir:BasicBlock bb, s:BinaryBit
     bir:IntBitwiseBinaryInsn insn = { op, pos, operands: [lhs, rhs], result };
     bb.insns.push(insn);
     return { result, block: bb };
+}
+
+function bitwiseResultType(t:Context tc, s:BinaryBitwiseOp op, t:SemType lhs, t:SemType rhs) returns t:SemType {
+    t:SemType leftWidenedType = t:widenUnsigned(lhs);
+    t:SemType rightWidenedType = t:widenUnsigned(rhs);
+    if op is s:BitwiseShiftOp {
+        return op is ">>"|">>>" && t:isSubtype(tc, leftWidenedType, t:intWidthUnsigned(32)) ? leftWidenedType : t:INT;
+    }
+    else {
+        return op == "&" ? t:intersect(leftWidenedType, rightWidenedType) : t:union(leftWidenedType, rightWidenedType);
+    }
 }
 
 function codeGenListConstructor(ExprContext cx, bir:BasicBlock bb, t:SemType? expected, s:ListConstructorExpr expr) returns CodeGenError|ExprEffect {

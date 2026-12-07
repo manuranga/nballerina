@@ -684,7 +684,7 @@ lang/expressions/is-expr/is_expr.balt 6773c37a in
 lang/expressions/is-expr/is_expr.balt 16af2c16 in
 lang/expressions/is-expr/is_expr.balt d7430279 in
 lang/expressions/is-expr/is_expr.balt 04baf31f in
-lang/expressions/is-expr/is_expr.balt 03072534 out syntax: unexpected `
+lang/expressions/is-expr/is_expr.balt 03072534 out syntax: unexpected base64 `aGVsbG8gYmFsbGVyaW5hICEhIQ==`
 lang/expressions/is-expr/is_expr.balt 5735691e out syntax: unexpected string
 lang/expressions/is-expr/is_expr.balt b55812b3 out syntax: unexpected xml
 lang/expressions/is-expr/is_expr.balt 3fcbab0e in
@@ -774,7 +774,7 @@ lang/expressions/is-expr/negation_is_expr.balt 63a96d3c in
 lang/expressions/is-expr/negation_is_expr.balt ffbea23a in
 lang/expressions/is-expr/negation_is_expr.balt 20d69975 in
 lang/expressions/is-expr/negation_is_expr.balt 25badcbd in
-lang/expressions/is-expr/negation_is_expr.balt 32239a18 out syntax: unexpected `
+lang/expressions/is-expr/negation_is_expr.balt 32239a18 out syntax: unexpected base64 `aGVsbG8gYmFsbGVyaW5hICEhIQ==`
 lang/expressions/is-expr/negation_is_expr.balt 7a69daa2 out syntax: unexpected string
 lang/expressions/is-expr/negation_is_expr.balt dc4c6925 out syntax: unexpected xml
 lang/expressions/is-expr/negation_is_expr.balt 2742b1b2 in
@@ -953,7 +953,7 @@ lang/expressions/list_constructor.balt 48489dcc in
 lang/expressions/list_constructor.balt ad32af56 out syntax: unexpected int
 lang/expressions/list_constructor.balt 2d6c105d out syntax: unexpected [
 lang/expressions/list_constructor.balt 39100513 out syntax: unexpected [
-lang/expressions/list_constructor.balt d13a7d63 out syntax: unexpected `
+lang/expressions/list_constructor.balt d13a7d63 out syntax: unexpected base64 `bGlnaHQgd29y`
 lang/expressions/list_constructor.balt 9f779f71 out syntax: unexpected string
 lang/expressions/list_constructor.balt a94cce9f out syntax: unexpected xml
 lang/expressions/list_constructor.balt d0597d96 out syntax: unexpected `
@@ -1011,46 +1011,46 @@ lang/expressions/literals/boolean_literal.balt bf5ff816 in
 lang/expressions/literals/boolean_literal.balt 4c056702 out syntax: unexpected `
 lang/expressions/literals/boolean_literal.balt 185224ca in
 lang/expressions/literals/boolean_literal.balt 0307904d in
-lang/expressions/literals/byte_array_literal.balt f1fb3c08 out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt c692f3f1 out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt d86ac7f5 out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt 8fe9d184 out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt cf49ba5b out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt 9172f92b out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt c9a9c9f8 out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt 0e703859 out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt 83dd0362 out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt 8a1fdcd3 out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt b27df7ca out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt 78418e67 out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt b6f44caa out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt 08675cf5 out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt 209627b3 out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt 9578931d out syntax: unexpected `
+lang/expressions/literals/byte_array_literal.balt f1fb3c08 out syntax: unexpected base16 ``
+lang/expressions/literals/byte_array_literal.balt c692f3f1 out syntax: unexpected base16 `aaabcfccadafcd341a4bdfabcd8912df`
+lang/expressions/literals/byte_array_literal.balt d86ac7f5 out syntax: unexpected base16 `aaabcfccadafcd341a4bdfabcd8912df`
+lang/expressions/literals/byte_array_literal.balt 8fe9d184 out syntax: unexpected base16 `aaabcfccadafcd341a4bdfabcd8912df`
+lang/expressions/literals/byte_array_literal.balt cf49ba5b out syntax: unexpected base16 ``
+lang/expressions/literals/byte_array_literal.balt 9172f92b out syntax: unexpected base16 `aaabcfccadafcd341a4bdfabcd8912df`
+lang/expressions/literals/byte_array_literal.balt c9a9c9f8 out syntax: unexpected base16 `aaabcfccadafcd341a4bdfabcd8912df`
+lang/expressions/literals/byte_array_literal.balt 0e703859 out syntax: unexpected base16 `aabb12`
+lang/expressions/literals/byte_array_literal.balt 83dd0362 out syntax: unexpected base16 `aabb12`
+lang/expressions/literals/byte_array_literal.balt 8a1fdcd3 out syntax: unexpected base16 `aaabcfccadafcd341a4bdfabcd8912df`
+lang/expressions/literals/byte_array_literal.balt b27df7ca out syntax: unexpected base16 `aaabcfccadafcd341a4bdfabcd8912df`
+lang/expressions/literals/byte_array_literal.balt 78418e67 out syntax: unexpected base16 `aaabcfccadafcd341a4bdfabcd8912df`
+lang/expressions/literals/byte_array_literal.balt b6f44caa out syntax: unexpected base16 `af12daa0`
+lang/expressions/literals/byte_array_literal.balt 08675cf5 out syntax: unexpected base16 `abcd`
+lang/expressions/literals/byte_array_literal.balt 209627b3 out syntax: unexpected base16 `00FFFF`
+lang/expressions/literals/byte_array_literal.balt 9578931d out syntax: unexpected base16 `aabb`
 lang/expressions/literals/byte_array_literal.balt d0bed512 out syntax: unexpected table
-lang/expressions/literals/byte_array_literal.balt 23f233a0 out syntax: unexpected `
+lang/expressions/literals/byte_array_literal.balt 23f233a0 out syntax: unexpected base16 `abcd`
 lang/expressions/literals/byte_array_literal.balt 6f443ecc out syntax: unexpected byte
 lang/expressions/literals/byte_array_literal.balt 7dc0d835 in
-lang/expressions/literals/byte_array_literal.balt 948f6043 out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt 86dc3350 out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt 873e86ec out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt 6b9d273a out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt e02b6166 out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt cbd79d23 out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt 9431cc44 out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt 4c99075d out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt a914d415 out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt 96c12b4d out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt cedbfa46 out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt 629e3917 out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt 55d7987d out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt 4de9a305 out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt 8debc4e5 out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt 4a1217a1 out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt 73bd0e80 out syntax: unexpected `
-lang/expressions/literals/byte_array_literal.balt b9ee10da out syntax: unexpected `
+lang/expressions/literals/byte_array_literal.balt 948f6043 out syntax: unexpected base64 ``
+lang/expressions/literals/byte_array_literal.balt 86dc3350 out syntax: unexpected base64 `////AAAA///+AAA=`
+lang/expressions/literals/byte_array_literal.balt 873e86ec out syntax: unexpected base64 `++////////==`
+lang/expressions/literals/byte_array_literal.balt 6b9d273a out syntax: unexpected base64 `aGVsbG8gYmFsbGVyaW5hICEhIQ==`
+lang/expressions/literals/byte_array_literal.balt e02b6166 out syntax: unexpected base64 `aGVsbG8gYmFsbGVyaW5hICEhIQ==`
+lang/expressions/literals/byte_array_literal.balt cbd79d23 out syntax: unexpected base64 `aGVsbG8gYmFsbGVyaW5hICEhIQ==`
+lang/expressions/literals/byte_array_literal.balt 9431cc44 out syntax: unexpected base64 ``
+lang/expressions/literals/byte_array_literal.balt 4c99075d out syntax: unexpected base64 `bGlnaHQgd29y`
+lang/expressions/literals/byte_array_literal.balt a914d415 out syntax: unexpected base64 `bGlnaHQgd29y`
+lang/expressions/literals/byte_array_literal.balt 96c12b4d out syntax: unexpected base64 `bGlnaHQgd29y`
+lang/expressions/literals/byte_array_literal.balt cedbfa46 out syntax: unexpected base64 `bGlnaHQgd29y`
+lang/expressions/literals/byte_array_literal.balt 629e3917 out syntax: unexpected base64 `bGlnaHQgd29y`
+lang/expressions/literals/byte_array_literal.balt 55d7987d out syntax: unexpected base64 `bGlnaHQgd29y`
+lang/expressions/literals/byte_array_literal.balt 4de9a305 out syntax: unexpected base64 `bGlnaHQgd29y`
+lang/expressions/literals/byte_array_literal.balt 8debc4e5 out syntax: unexpected base64 `bGlnaHQgd29y`
+lang/expressions/literals/byte_array_literal.balt 4a1217a1 out syntax: unexpected base64 `bGlnaHQgd29y`
+lang/expressions/literals/byte_array_literal.balt 73bd0e80 out syntax: unexpected base64 `Cake`
+lang/expressions/literals/byte_array_literal.balt b9ee10da out syntax: unexpected base64 `More`
 lang/expressions/literals/byte_array_literal.balt 327c28a1 out syntax: unexpected table
-lang/expressions/literals/byte_array_literal.balt b5b1e6a7 out syntax: unexpected `
+lang/expressions/literals/byte_array_literal.balt b5b1e6a7 out syntax: unexpected base64 `Cake`
 lang/expressions/literals/byte_array_literal.balt e719dff8 out syntax: unexpected byte
 lang/expressions/literals/byte_array_literal.balt 8f3cd18a in
 lang/expressions/literals/int_literal.balt 08cf0951 in

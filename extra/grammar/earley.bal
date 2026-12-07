@@ -309,7 +309,7 @@ function scanEnds(Bnf b, Scan sym, Token[] tokens, int i) returns int[] {
         return text == sym.text ? [j] : [];
     }
     if !tokens[i].punct {
-        boolean matches = (tokens[i].inTemplate || !b.reserved.hasKey(tokens[i].text)) && getLexicalMatch(b, sym.name, tokens[i].text);
+        boolean matches = (tokens[i].inTemplate || !isExcludedKeyword(b, sym.name, tokens[i].text)) && getLexicalMatch(b, sym.name, tokens[i].text);
         return matches ? [i + 1] : [];
     }
     int[] ends = [];
@@ -336,6 +336,8 @@ function getLexicalMatch(Bnf b, string name, string text) returns boolean {
     b.lexicalMatches[key] = matches;
     return matches;
 }
+
+function isExcludedKeyword(Bnf b, string name, string text) returns boolean => b.identifiers.hasKey(name) && b.reserved.hasKey(text);
 
 function isInCharSet(CharSet set, string text) returns boolean {
     int[] cps = text.toCodePointInts();

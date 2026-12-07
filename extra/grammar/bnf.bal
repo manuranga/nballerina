@@ -12,6 +12,8 @@ type Bnf record {|
     map<true> lexical;
     map<true> nullable = {};
     map<true> reserved;
+    // Lexical nonterminals that refer to identifier, which a reserved keyword is not
+    map<true> identifiers;
     // Whether each lexical nonterminal matches each text scanned, keyed by name and text
     map<boolean> lexicalMatches = {};
     int freshCount = 0;
@@ -46,7 +48,8 @@ type TokenClass readonly & record {|
 |};
 
 function bnf(map<Rhs> defs) returns Bnf|error {
-    Bnf b = { lexical: lexicalNames(defs), reserved: reservedKeywords(defs) };
+    map<true> lexical = lexicalNames(defs);
+    Bnf b = { lexical, reserved: reservedKeywords(defs), identifiers: identifierNames(defs, lexical) };
     foreach var [name, rhs] in defs.entries() {
         check addRules(b, defs, name, rhs, b.lexical.hasKey(name) || isUpperCase(name) ? () : name);
     }
@@ -202,6 +205,22 @@ function reservedKeywords(map<Rhs> defs) returns map<true> {
         }
     }
     return map from var [word, reserved] in words.entries() where reserved select [word, true];
+}
+
+// Others can match a reserved keyword: a RestrictedIdentifier, such as `int` in `import ballerina/lang.int;`.
+function identifierNames(map<Rhs> defs, map<true> lexical) returns map<true> {
+    map<true> names = { identifier: true };
+    boolean changed = true;
+    while changed {
+        changed = false;
+        foreach string name in lexical.keys() {
+            if !names.hasKey(name) && subterms(defs.get(name)).some(t => t is Ref && names.hasKey(t.name)) {
+                names[name] = true;
+                changed = true;
+            }
+        }
+    }
+    return names;
 }
 
 function nullableNames(map<Symbol[][]> rules) returns map<true> {

@@ -3,8 +3,7 @@ COMPILER_JAR=../build/compiler/bin/nballerina.jar
 COMPILER_PACK=../build/pack/bala/wso2-nballerina-any-0.1.0.bala
 BAL?=bal
 BAL_BUILD_FLAGS ?= --offline
-# JBUG jBallerina's semtype Env.typeAtom reuses atom indices after a GC, giving spurious type errors; a GC that never collects avoids it
-export JAVA_OPTS += -XX:+UnlockExperimentalVMOptions -XX:+UseEpsilonGC -Xmx12g
+include ../epsilon-gc.mk
 
 # This disables long running test for the `make test` command, use `bal test` from the compiler directory to run all tests
 BAL_TEST_FLAGS ?= $(BAL_BUILD_FLAGS) --disable-groups longRunning

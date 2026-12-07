@@ -4,6 +4,7 @@ import ballerina/time;
 
 import wso2/nballerina.types as t;
 import wso2/nballerina.comm.lib;
+import wso2/nballerina.front.syntax as s;
 
 // diff-2 stand for isEmpty(diff(a, b)) and isEmpty(diff(b, a))
 enum PropositionOp {
@@ -639,12 +640,21 @@ function generateRecordFields(PropositionGenContext cx, PropositionPath path) re
     Field[] subFields = [];
     Field[] superFields = [];
     foreach int i in 0 ..< memberCount {
-        int len = cx.random.nextRange(cx.bounds.maxStringConstLen);
-        string label = cx.random.randomStringValue(len);
+        string label = generateFieldName(cx);
         subFields.push({ name: label, index: subtypes[i] });
         superFields.push({ name: label, index: supertypes[i] });
     }
     return [subFields, superFields];
+}
+
+// The parser takes letters as a variable reference unless they are a reserved keyword
+function generateFieldName(PropositionGenContext cx) returns string {
+    while true {
+        string name = cx.random.randomStringValue(cx.random.nextRange(cx.bounds.maxStringConstLen));
+        if s:parseExpression(s:createSourceFile([name], { filename: "" })) is s:VarRefExpr {
+            return name;
+        }
+    }
 }
 
 // Convert subtype proposition into non-empty preposition

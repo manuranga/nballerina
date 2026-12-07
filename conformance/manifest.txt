@@ -970,7 +970,7 @@ lang/expressions/list_constructor.balt bfc6cd49 out syntax: unexpected toString
 lang/expressions/list_constructor.balt 5e17f651 in
 lang/expressions/list_constructor.balt 793f1b5c out syntax: unexpected =
 lang/expressions/list_constructor.balt 39359582 out syntax: unexpected let
-lang/expressions/list_constructor.balt 0a52fa7c out bug: #111
+lang/expressions/list_constructor.balt 0a52fa7c in
 lang/expressions/list_constructor.balt c28974f0 out syntax: unexpected typeof
 lang/expressions/list_constructor.balt 0aec8c60 out syntax: unexpected +
 lang/expressions/list_constructor.balt c537c0f4 in

@@ -25,8 +25,7 @@ NATIVE_IMAGE_FLAGS?=--no-fallback -H:+StaticExecutableWithDynamicLibC -H:MaxDupl
 	-H:ResourceConfigurationFiles=$(RESOURCE_CONFIG) -H:ReflectionConfigurationFiles=$(REFLECTION_CONFIG) \
 	-H:JNIConfigurationFiles=$(JNI_CONFIG)
 MVN?=mvn
-# JBUG jBallerina's semtype Env.typeAtom reuses atom indices after a GC, giving spurious type errors; a GC that never collects avoids it
-export JAVA_OPTS += -XX:+UnlockExperimentalVMOptions -XX:+UseEpsilonGC -Xmx12g
+include ../epsilon-gc.mk
 VERSION=0.1
 SYSTEM?=linux
 ARCH?=amd64

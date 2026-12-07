@@ -1,4 +1,5 @@
 BAL?=bal
+include ../../epsilon-gc.mk
 JAVA?=$(shell ../../test/findJava.sh)
 LLVM_SUFFIX?=
 CLANG?=clang$(LLVM_SUFFIX)

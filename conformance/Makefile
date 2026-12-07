@@ -1,4 +1,5 @@
 BAL?=bal
+include ../epsilon-gc.mk
 JAVA?=$(shell ../test/findJava.sh)
 GRAMMAR_JAR=../build/grammar/bin/nballerina.grammar.jar
 SUBSET=../extra/grammar/spec-2024R1.txt:../docs/subset15.md

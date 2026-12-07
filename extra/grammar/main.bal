@@ -39,9 +39,10 @@ public function main(string command, string... args) returns error? {
 
 function lintGrammar(string paths) returns error? {
     Layer[] layers = check readGrammar(paths);
+    string root = startSymbol(layers);
     Layer top = layers.pop();
     map<Rhs> base = layersDefinitions(layers);
-    Diagnostic[] diags = lint(top.prods, base);
+    Diagnostic[] diags = lint(root, top.prods, base);
     foreach Diagnostic d in diags {
         io:println(string `${top.path}:${d.line}: ${d.message}`);
     }
@@ -83,7 +84,7 @@ function checkInclusion(string subsetPaths, string supersetPaths) returns error?
     int n = result.counterexamples.length();
     io:println(string `${names.length()} nonterminals, ${result.sentences} sentences, ${n} counterexamples`);
     // Other nonterminals can differ, as when a subset restructures a production
-    string root = subset[subset.length() - 1].prods[0].name;
+    string root = startSymbol(subset);
     if counts.hasKey(root) {
         return error(string `${root} of ${subsetPaths} is not included in ${supersetPaths}`);
     }
@@ -92,7 +93,7 @@ function checkInclusion(string subsetPaths, string supersetPaths) returns error?
 function classifyFiles(string paths, string[] files) returns error? {
     Layer[] layers = check readGrammar(paths);
     Bnf b = check bnf(layersDefinitions(layers));
-    string root = layers[layers.length() - 1].prods[0].name;
+    string root = startSymbol(layers);
     int inCount = 0;
     int outCount = 0;
     foreach string path in files {
@@ -144,6 +145,12 @@ function layersDefinitions(Layer[] layers) returns map<Rhs> {
         defs = definitions(layer.prods, defs);
     }
     return defs;
+}
+
+// The spec's grammar is in the spec's order, which starts with identifier.
+function startSymbol(Layer[] layers) returns string {
+    Production[] prods = layers[layers.length() - 1].prods;
+    return prods.some(p => p.name == MODULE_PART) ? MODULE_PART : prods[0].name;
 }
 
 function split(string s, string separator) returns string[] {

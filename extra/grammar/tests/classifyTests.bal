@@ -27,3 +27,9 @@ function testClassifyMethodName() returns error? {
     test:assertEquals(classify(b, "m", { src: "a.c(" }), <Classification>{ inSubset: false, reason: "unexpected c at line 1" });
     test:assertEquals(classify(b, "m", { src: "a.(" }), <Classification>{ inSubset: false, reason: "unexpected ( at line 1" });
 }
+
+@test:Config {}
+function testStartSymbol() returns error? {
+    test:assertEquals(startSymbol(check readGrammar("spec-2024R1.txt")), "module-part");
+    test:assertEquals(startSymbol(check readGrammar("spec-2024R1.txt:../../docs/subset15.md:../../docs/type-subset.md")), "type-defn");
+}

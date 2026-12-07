@@ -33,15 +33,18 @@ function testJsonTypes(string filename) returns error? {
     json j = check io:fileReadJson(filename);
     TestCase[] tests = check j.fromJsonWithType();
     int testNum = 0;
-    int testsPassed = 0;
+    int[] failed = [];
     foreach var [rel, j1, j2]  in tests {
         testNum += 1;
-        if runTest(rel, j1, j2, testNum) {
-            testsPassed += 1;
+        if !runTest(rel, j1, j2, testNum) {
+            failed.push(testNum);
         }
     }
-    io:println("Passed ", testsPassed, "/", testNum);
+    io:println("Passed ", testNum - failed.length(), "/", testNum);
     io:println(" created ", t:bddGetCount(), " BDDs in total");
+    if failed.length() > 0 {
+        return error(string `${filename}: failed tests ${failed.toString()}`);
+    }
 }
 
 final var relationExpect = {

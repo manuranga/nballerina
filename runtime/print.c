@@ -220,6 +220,6 @@ static void printFloat(FILE *fp, double d) {
         fprintf(fp, "0.%.*s%s", -point, zeros, digits);
     }
     else {
-        fprintf(fp, "%c%s%se%d", digits[0], len > 1 ? "." : "", digits + 1, point - 1);
+        fprintf(fp, "%c%s%se%+03d", digits[0], len > 1 ? "." : "", digits + 1, point - 1);
     }
 }

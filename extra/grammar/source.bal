@@ -46,6 +46,12 @@ final readonly & [string, string][] specChanges = [
     ]
 ];
 
+// Alternatives whose language another alternative includes, removed so that a profile has only the other.
+final readonly & [string, string][] specDisambiguations = [
+    // A tagged-data-type-descriptor is a qualified type-reference; only the module it refers to tells them apart
+    ["   | floating-point-type-descriptor\n   | tagged-data-type-descriptor", "   | floating-point-type-descriptor"]
+];
+
 // Extracts the `<pre class="grammar">` elements of the spec, as spec.awk and grammar.xsl do.
 function specGrammar(string html) returns string|error {
     string[] blocks = [];
@@ -67,7 +73,7 @@ function specGrammar(string html) returns string|error {
         i = end;
     }
     string text = "\n\n".'join(...blocks.map(markupText));
-    foreach var [before, after] in [...specErrata, ...specChanges] {
+    foreach var [before, after] in [...specErrata, ...specChanges, ...specDisambiguations] {
         int? k = text.indexOf(before);
         if k == () || text.indexOf(before, k + 1) != () {
             return error(string `does not apply exactly once: ${before}`);

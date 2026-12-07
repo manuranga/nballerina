@@ -47,6 +47,8 @@ It also makes the grammar's part of the [implemented spec changes](subset15.md#i
 
 * `key` is not a reserved keyword: `"key"NR` in `key-specifier` and `key-type-constraint`.
 
+Last, it removes `tagged-data-type-descriptor` from `simple-type-descriptor`, which leaves the language as it is: a `tagged-data-type-descriptor` is a `qualified-identifier`, which is also a `type-reference`, and only the module that it refers to tells them apart. So a qualified type such as `int:Signed32` has one parse tree, and its profile has `type-reference/2`.
+
 ## Tool
 
 The tool takes a *grammar* as a list of files separated by `:`, each layered on the ones before it, for example `spec-2024R1.txt:../../docs/subset15.md`.

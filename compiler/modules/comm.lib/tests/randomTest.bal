@@ -11,15 +11,9 @@ function testRandomReproducibility() {
     }
 }
 
-// This test might take up some time to get to zero.
+// Seed 0 gives the state 0, whose next state is the addend, for which next() returns 0
 @test:Config
-function testRandPropertyZeroAndNonNeg() {
-    time:Utc time = time:utcNow();
-    Random r1 = new(time[0]);
-    while true {
-        int r = r1.next();
-        if r == 0 {
-            break;
-        }
-    }
+function testRandPropertyZero() {
+    Random r = new(0);
+    test:assertEquals(r.next(), 0);
 }

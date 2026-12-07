@@ -83,7 +83,7 @@ function tally(Profile[] profiles, map<Classification> classes, map<true> used, 
 // Reads the output of `classify`, by path and line.
 function readClassifications(string text) returns map<Classification>|error {
     map<Classification> classes = {};
-    foreach string line in re `\n`.split(text) {
+    foreach string line in split(text, "\n") {
         regexp:Groups? g = re `(.*):([0-9]+): (?:[a-z-]+ )?(in|out: (.*))`.fullMatchGroups(line);
         if g != () {
             // A group that does not take part in the match is left out at the end
@@ -113,7 +113,7 @@ function nballerinaSource(TestCase t) returns string {
         return t.src;
     }
     string init = "function init()";
-    string[] lines = from string line in re `\n`.split(t.src)
+    string[] lines = from string line in split(t.src, "\n")
                      select line.startsWith(init) ? "public function main()" + line.substring(init.length()) : line;
     return "\n".'join(...(t.src.includes("io:") ? ["import ballerina/io;", ...lines] : lines));
 }

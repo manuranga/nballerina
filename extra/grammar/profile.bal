@@ -46,7 +46,7 @@ function readProfiles(string path) returns Profile[]|error {
             profiles.push({
                 path: (<regexp:Span>g[1]).substring(),
                 line: check int:fromString((<regexp:Span>g[2]).substring()),
-                ids: i == () ? () : re ` `.split(result.substring(i + "in: ".length())).cloneReadOnly()
+                ids: i == () ? () : split(result.substring(i + "in: ".length()), " ").cloneReadOnly()
             });
         }
     }

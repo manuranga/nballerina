@@ -14,7 +14,7 @@ function printFrontier(string subsetPaths, string specPaths, string testsPath) r
 // alternatives it needs to derive a sentence. An alternative that is a single nonterminal that cannot
 // derive a sentence is listed once for each of its alternatives.
 function frontier(Bnf b, map<true> used) returns string[][] {
-    map<true> usedNames = map from string id in used.keys() select [re `/`.split(id)[0], true];
+    map<true> usedNames = map from string id in used.keys() select [split(id, "/")[0], true];
     map<true> productive = productiveNames(b, used);
     string[][] result = [];
     foreach var [name, rule] in b.alts.entries() {
@@ -31,7 +31,7 @@ function frontier(Bnf b, map<true> used) returns string[][] {
 
 // The id of the alternative that contains the part with this alternative, or () for an alternative of a production.
 function parentId(string id) returns string? {
-    string[] path = re `/`.split(id);
+    string[] path = split(id, "/");
     return path.length() == 2 ? () : "/".'join(...path.slice(0, path.length() - 2));
 }
 

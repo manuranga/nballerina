@@ -6,7 +6,7 @@ const GRAMMAR_FENCE = "```grammar";
 function markdownGrammar(string md) returns string {
     string[] lines = [];
     boolean inGrammar = false;
-    foreach string line in re `\n`.split(md) {
+    foreach string line in split(md, "\n") {
         boolean fence = line.startsWith("```");
         lines.push(inGrammar && !fence ? line : "");
         if fence {

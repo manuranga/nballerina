@@ -52,11 +52,11 @@ function testParseError() {
 @test:Config {}
 function testLint() returns error? {
     Production[] prods = check parseGrammar("a := b c\nb := \"x\" | b d\nb := \"y\"\nd := \"z\"\ne := a");
-    test:assertEquals(lint(prods, { c: <Terminal>{ text: "c" } }), [
+    test:assertEquals(lint("a", prods, { c: <Terminal>{ text: "c" } }), [
         { line: 3, message: "duplicate definition of b" },
         { line: 5, message: "unused e" }
     ]);
-    test:assertEquals(lint(prods, {})[1], { line: 1, message: "undefined c in a" });
+    test:assertEquals(lint("a", prods, {})[1], { line: 1, message: "undefined c in a" });
     test:assertEquals(inherited(prods, { c: <Terminal>{ text: "c" }, f: <Terminal>{ text: "f" } }), ["c"]);
 }
 

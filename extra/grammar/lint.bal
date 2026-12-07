@@ -3,8 +3,8 @@ type Diagnostic readonly & record {|
     string message;
 |};
 
-// The first production is the start symbol, so is not reported as unused.
-function lint(Production[] prods, map<Rhs> base) returns Diagnostic[] {
+// Root, the start symbol, is not reported as unused.
+function lint(string root, Production[] prods, map<Rhs> base) returns Diagnostic[] {
     Diagnostic[] diags = [];
     map<true> defined = {};
     map<true> referenced = {};
@@ -24,8 +24,8 @@ function lint(Production[] prods, map<Rhs> base) returns Diagnostic[] {
             }
         }
     }
-    foreach Production p in prods.slice(1) {
-        if !referenced.hasKey(p.name) {
+    foreach Production p in prods {
+        if p.name != root && !referenced.hasKey(p.name) {
             diags.push({ line: p.line, message: string `unused ${p.name}` });
         }
     }

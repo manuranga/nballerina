@@ -31,7 +31,7 @@ const MAX_DEPTH = 2;
 // Writes count mutated programs to dir, each named with its number and whether it is in the subset.
 function generate(string subsetPaths, string supersetPaths, int seed, int count, string dir, string[] files) returns error? {
     Layer[] layers = check readGrammar(subsetPaths);
-    string root = layers[layers.length() - 1].prods[0].name;
+    string root = startSymbol(layers);
     Grammar subset = grammar(check bnf(layersDefinitions(layers)), "subset");
     Grammar superset = grammar(check bnf(layersDefinitions(check readGrammar(supersetPaths))), "superset");
     io:println(string `seed ${seed}`);

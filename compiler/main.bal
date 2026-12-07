@@ -9,7 +9,6 @@ import ballerina/file;
 type CompileError err:Diagnostic|io:Error|file:Error;
 
 public type Options record {
-    boolean testJsonTypes = false;
     boolean showTypes = false;
     int? debugLevel;
     // outDir also implies treating each file as a separate module
@@ -29,13 +28,6 @@ const TEST_EXTENSION = ".balt";
 public function main(string[] filenames, *Options opts) returns error? {
     if filenames.length() == 0 {
         return error("no input files");
-    }
-    if opts.testJsonTypes {
-        if filenames.length() > 1 {
-            return error("multiple input files not supported with --testJsonTypes");
-        }
-        check testJsonTypes(filenames[0]);
-        return;
     }
     if opts.showTypes {
         if filenames.length() > 1 {

@@ -1380,6 +1380,9 @@ function codeGenTypeCast(ExprContext cx, bir:BasicBlock bb, t:SemType? expected,
     var { result: operand, block: nextBlock, broadType } = check codeGenExpr(cx, bb, operandExpectedType, tcExpr.operand);
     t:SemType fromType = operandSemType(cx.mod.tc, operand);
     t:SemType fromBroadType = broadType ?: fromType;
+    if !t:isEmpty(cx.mod.tc, t:intersect(fromType, t:ERROR)) && t:isEmpty(cx.mod.tc, t:intersect(toType, t:ERROR)) {
+        return cx.semanticErr("type cast cannot cast away an error", tcExpr.opPos);
+    }
     t:BasicTypeBitSet? toNumType = t:singleNumericType(toType);
     if toNumType != () && !t:isSubtypeSimple(t:intersect(fromType, t:NUMBER), toNumType) {
         toType = t:diff(toType, t:diff(t:NUMBER, toNumType));

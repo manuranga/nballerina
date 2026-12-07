@@ -118,6 +118,12 @@ class StmtContext {
         return register;
     }
 
+    // Capturing a variable is an assignment to it, so the closure does not see its narrowed type.
+    function getBindingCaptureRegister(Binding binding, Position? pos = ()) returns bir:CapturedRegister {
+        bir:DeclRegister reg = unnarrowBinding(binding).reg;
+        return self.getCaptureRegister(reg.semType, reg, pos);
+    }
+
     function currentState() returns StmtContextState {
         int registerCount = self.code.registers.length();
         int regionCount = self.code.regions.length();
@@ -1009,13 +1015,7 @@ function codeGenLExpr(StmtContext cx, bir:BasicBlock startBlock, BindingChain? i
     bir:BasicBlock block;
     if container is s:VarRefExpr {
         var { binding, inOuterFunction } = check lookupVarRefBinding(cx, container.name, initialBindings, container.startPos);
-        bir:Register underlying = binding.reg;
-        if inOuterFunction {
-            reg = cx.getCaptureRegister(underlying.semType, <bir:CapturableRegister>underlying);
-        }
-        else {
-            reg = underlying;
-        }
+        reg = inOuterFunction ? cx.getBindingCaptureRegister(binding) : binding.reg;
         block = startBlock;
     }
     else  {

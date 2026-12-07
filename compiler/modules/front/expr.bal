@@ -170,7 +170,7 @@ class ExprContext {
             }
             return capturedReg;
         }
-        return self.getCaptureRegister(capturedReg.semType, capturedReg);
+        return self.stmtContext().getCaptureRegister(capturedReg.semType, capturedReg);
     }
 
     function markAsDirectRef(bir:VarRegister register) {
@@ -193,8 +193,8 @@ class ExprContext {
         return bir:createNarrowRegister(self.code, t, underlying, pos);
     }
 
-    function getCaptureRegister(bir:SemType t, bir:CapturableRegister underlying, Position? pos = ()) returns bir:CapturedRegister {
-        return self.stmtContext().getCaptureRegister(t, underlying, pos);
+    function getBindingCaptureRegister(Binding binding, Position? pos = ()) returns bir:CapturedRegister {
+        return self.stmtContext().getBindingCaptureRegister(binding, pos);
     }
 
     function createBasicBlock(string? name = ()) returns bir:BasicBlock {
@@ -1287,11 +1287,7 @@ function codeGenVarRefExpr(ExprContext cx, s:VarRefExpr ref, t:SemType? expected
             var { binding: b, inOuterFunction } = v;
             bir:Register bindingReg = b.reg;
             if inOuterFunction {
-                if bindingReg !is bir:CapturableRegister {
-                    panic err:impossible("unexpected underlying register to capture");
-                }
-                t:SemType semType = bindingReg.semType;
-                bir:CapturedRegister reg = cx.getCaptureRegister(semType, bindingReg, ref.qNamePos);
+                bir:CapturedRegister reg = cx.getBindingCaptureRegister(b, ref.qNamePos);
                 binding = ();
                 result = createLocalCopy(cx, bb, reg, ref.qNamePos);
             }
@@ -1590,10 +1586,8 @@ function genLocalFunction(ExprContext cx, string funcName, Position pos) returns
     }
     else if ref is BindingLookupResult {
         var { binding, inOuterFunction } = ref;
-        bir:Register bindingReg = binding.reg;
-        t:SemType semType = bindingReg.semType;
-        bir:Register operand = inOuterFunction ? cx.getCaptureRegister(semType, <bir:CapturableRegister>bindingReg):
-                                                 bindingReg;
+        bir:Register operand = inOuterFunction ? cx.getBindingCaptureRegister(binding) : binding.reg;
+        t:SemType semType = operand.semType;
         t:FunctionAtomicType? atom = t:functionAtomicType(cx.mod.tc, semType);
         if atom != () {
             t:FunctionSignature signature = t:functionSignature(cx.mod.tc, atom);

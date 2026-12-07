@@ -1,6 +1,6 @@
 import ballerina/io;
 
-// From Ryu's d2s_test.cc and double-conversion's gay-shortest.cc: floats that the printer
+// From Ryu's d2s_test.cc and double-conversion's gay-shortest.cc, and 1e23: floats that Grisu2
 // does not print as the shortest digits closest to the value.
 public function main() {
     io:println("2.9802322387695312E-8 ", scaled(1, -25)); // @output 2.9802322387695312E-8 2.9802322387695312e-8
@@ -17,6 +17,7 @@ public function main() {
     io:println("6.461782125206272E-220 ", scaled(8218241972541901, -781)); // @output 6.461782125206272E-220 6.461782125206272e-220
     io:println("2.576980327478044E17 ", scaled(1006632940421111, 8)); // @output 2.576980327478044E17 257698032747804400.0
     io:println("1.8820702707321848E15 ", scaled(7528281082928739, -2)); // @output 1.8820702707321848E15 1882070270732184.8
+    io:println("1E23 ", 1e23); // @output 1E23 1e23
 }
 
 // Returns m * 2^e exactly, when that is a float.

@@ -27,8 +27,10 @@ jobs:
         cd $GITHUB_WORKSPACE/main
         git reset --hard $(git log --author=github-actions@github.com -1 --pretty=format:"%H")
         cd $GITHUB_WORKSPACE
+        rm -rf main/*/third-party/$DEPENDENCY/
         for f in third-party/$DEPENDENCY/config.sh; do [ ! -f $f ] || (cd `dirname $f`; sh config.sh); done
         for f in third-party/$DEPENDENCY/mapping.txt; do
+          [ -f $f ] || continue
           d=`dirname $f`
           root=`cat $d/root.txt 2>/dev/null || echo runtime`
           xargs -n2 sh -c 'mkdir -p "main/$1/$2/$4" && cp -r $2/$3 "main/$1/$2/$4"' sh $root $d < $f

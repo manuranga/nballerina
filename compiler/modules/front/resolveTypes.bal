@@ -62,7 +62,7 @@ function nonEmptyTypeNoDefer(ModuleSymbols mod, t:SemType semType, s:ModuleLevel
 
 function resolveDefn(ModuleSymbols mod, s:ModuleLevelDefn defn) returns ResolveTypeError? {
     if defn is s:TypeDefn {
-        _ = check resolveTypeDefn(mod, defn, 0);
+        check resolveReachableTypeDefns(mod, defn);
     }
     else if defn is s:ConstDefn {
         _ = check resolveConstDefn(mod, defn);
@@ -71,6 +71,103 @@ function resolveDefn(ModuleSymbols mod, s:ModuleLevelDefn defn) returns ResolveT
         // it's a FunctionDefn
         defn.signature = check resolveFunctionSignature(mod, defn, defn);
     }
+}
+
+type TypeDefnVisit record {|
+    s:TypeDefn defn;
+    s:TypeDefn[] refs;
+    int index;
+    int low;
+|};
+
+// Tarjan's algorithm: resolves each strongly connected component after those it refers to
+function resolveReachableTypeDefns(ModuleSymbols mod, s:TypeDefn root) returns ResolveTypeError? {
+    map<int> indexes = {};
+    TypeDefnVisit[] stack = [];
+    pushTypeDefnVisit(mod, stack, indexes, root);
+    while stack.length() > 0 {
+        TypeDefnVisit v = stack[stack.length() - 1];
+        if v.refs.length() > 0 {
+            s:TypeDefn ref = v.refs.shift();
+            if ref.semType == () {
+                int? index = indexes[ref.name];
+                if index == () {
+                    pushTypeDefnVisit(mod, stack, indexes, ref);
+                }
+                else {
+                    v.low = int:min(v.low, index);
+                }
+            }
+        }
+        else {
+            _ = stack.pop();
+            if v.low == v.index {
+                _ = check resolveTypeDefn(mod, v.defn, 0);
+            }
+            else {
+                TypeDefnVisit parent = stack[stack.length() - 1];
+                parent.low = int:min(parent.low, v.low);
+            }
+        }
+    }
+}
+
+function pushTypeDefnVisit(ModuleSymbols mod, TypeDefnVisit[] stack, map<int> indexes, s:TypeDefn defn) {
+    int index = indexes.length();
+    indexes[defn.name] = index;
+    s:TypeDefn[] refs = [];
+    addTypeDefnRefs(mod, refs, defn.td);
+    stack.push({ defn, refs, index, low: index });
+}
+
+function addTypeDefnRefs(ModuleSymbols mod, s:TypeDefn[] refs, s:TypeDesc? typeDesc) {
+    if typeDesc is s:TypeDescRef {
+        s:ModuleLevelDefn? defn = mod.defns[typeDesc.typeName];
+        if typeDesc.prefix == () && defn is s:TypeDefn {
+            refs.push(defn);
+        }
+    }
+    else if typeDesc != () {
+        foreach var td in typeDescChildren(typeDesc) {
+            addTypeDefnRefs(mod, refs, td);
+        }
+    }
+}
+
+function typeDescChildren(s:TypeDesc typeDesc) returns s:TypeDesc?[] {
+    if typeDesc is s:BinaryTypeDesc {
+        return typeDesc.tds;
+    }
+    if typeDesc is s:TupleTypeDesc {
+        return [...typeDesc.members, typeDesc.rest];
+    }
+    if typeDesc is s:ArrayTypeDesc {
+        return [typeDesc.member];
+    }
+    if typeDesc is s:MappingTypeDesc {
+        s:TypeDesc|s:INCLUSIVE_RECORD_TYPE_DESC? rest = typeDesc.rest;
+        s:TypeDesc?[] fields = from var f in typeDesc.fields ?: [] select f.typeDesc;
+        return [...fields, rest is s:TypeDesc ? rest : ()];
+    }
+    if typeDesc is s:FunctionTypeDesc {
+        return [...from var p in typeDesc.params select p.td, typeDesc.ret];
+    }
+    if typeDesc is s:ObjectTypeDesc {
+        return from var m in typeDesc.members select m.td;
+    }
+    if typeDesc is s:UnaryTypeDesc {
+        return [typeDesc.td];
+    }
+    if typeDesc is s:ErrorTypeDesc {
+        return [typeDesc.detail];
+    }
+    if typeDesc is s:XmlSequenceTypeDesc {
+        return [typeDesc.constituent];
+    }
+    if typeDesc is s:TableTypeDesc {
+        return [typeDesc.row];
+    }
+    return [];
 }
 
 function resolveFunctionSignature(ModuleSymbols mod, s:FunctionDefn defn, s:Function func) returns t:FunctionSignature|ResolveTypeError {

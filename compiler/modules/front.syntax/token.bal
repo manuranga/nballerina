@@ -206,16 +206,16 @@ class Tokenizer {
                     return;
                 }
                 FRAG_STRING_CHARS => {
-                    str += self.getFragment();
+                    str += self.nextFragment();
                 }
                 FRAG_STRING_CHAR_ESCAPE => {
-                    str += self.getFragment()[1];
+                    str += self.nextFragment()[1];
                 }
                 FRAG_STRING_CONTROL_ESCAPE => {
-                    str += ESCAPES.get(self.getFragment()[1]);
+                    str += ESCAPES.get(self.nextFragment()[1]);
                 }
                 FRAG_STRING_NUMERIC_ESCAPE => {
-                    string fragment = self.getFragment();
+                    string fragment = self.nextFragment();
                     string|error ch = unicodeEscapeValue(fragment);
                     if ch is error {
                         self.tokenStartCodePointIndex = self.codePointIndex - fragment.length();
@@ -246,11 +246,11 @@ class Tokenizer {
                 }
                 FRAG_INVALID => {
                     self.tokenStartCodePointIndex = self.codePointIndex;
-                    _ = self.getFragment();
+                    _ = self.nextFragment();
                     return self.err("invalid token");
                 }
                 FRAG_WHITESPACE => {
-                    _ = self.getFragment();
+                    _ = self.nextFragment();
                     self.tokenStartCodePointIndex = self.codePointIndex;
                 }
                 FRAG_COMMENT => {
@@ -259,29 +259,29 @@ class Tokenizer {
                     // so we don't need to update all the counters
                 }
                 FRAG_DECIMAL_NUMBER => {
-                    self.curTok = [DECIMAL_NUMBER, self.getFragment()];
+                    self.curTok = [DECIMAL_NUMBER, self.nextFragment()];
                     return;
                 }
                 FRAG_IDENTIFIER => {
-                    self.curTok = [IDENTIFIER, self.getFragment()];
+                    self.curTok = [IDENTIFIER, self.nextFragment()];
                     return;
                 }
                 FRAG_HEX_NUMBER => {
                     // skip the 0x
-                    self.curTok = [HEX_INT_LITERAL, self.getFragment().substring(2)];
+                    self.curTok = [HEX_INT_LITERAL, self.nextFragment().substring(2)];
                     return;
                 }
                 FRAG_DECIMAL_FP_NUMBER_F => {
-                    string number = self.getFragment();
+                    string number = self.nextFragment();
                     self.curTok = [DECIMAL_FP_NUMBER, number.substring(0, number.length() - 1), "f"];
                     return;
                 }
                 FRAG_DECIMAL_FP_NUMBER => {
-                    self.curTok = [DECIMAL_FP_NUMBER, self.getFragment(), ()];
+                    self.curTok = [DECIMAL_FP_NUMBER, self.nextFragment(), ()];
                     return;
                 }
                 FRAG_DECIMAL_FP_NUMBER_D => {
-                    string number = self.getFragment();
+                    string number = self.nextFragment();
                     self.curTok = [DECIMAL_FP_NUMBER, number.substring(0, number.length() - 1), "d"];
                     return;
                 }
@@ -432,7 +432,7 @@ class Tokenizer {
         return createPosition(self.prevTokenEndLineIndex, self.prevTokenEndCodePointIndex);
     }
 
-    private function getFragment() returns string {
+    private function nextFragment() returns string {
         string fragment = self.fragments[self.fragmentIndex];
         self.codePointIndex += fragment.length();
         self.fragmentIndex += 1;

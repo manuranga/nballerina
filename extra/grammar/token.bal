@@ -1,5 +1,5 @@
-// Splits Ballerina source into tokens: words, numbers, string literals, documentation strings
-// and single punctuation characters. Multi-character terminals such as `>>=` are matched
+// Splits Ballerina source into tokens: words, numbers, string literals, byte array literals,
+// documentation strings and single punctuation characters. Multi-character terminals such as `>>=` are matched
 // against joined punctuation tokens, so that `map<map<int>>` needs no special case.
 // A backtick string is split as BacktickString is defined: see templateTokens.
 function sourceTokens(string src) returns Token[] {
@@ -47,6 +47,10 @@ function addTokens(int[] cps, int begin, int beginLine, Token[] tokens, boolean 
         }
         else if isWordStart(c) {
             j = wordEnd(cps, i + 1);
+            int k = scanWhile(cps, j, x => isOneOf(x, " \t\n\r"));
+            if at(cps, k) == 0x60 && ["base16", "base64"].indexOf(substring(cps, i, j)) != () {
+                j = quotedEnd(cps, k);
+            }
         }
         else if c == 0x22 {
             j = quotedEnd(cps, i);

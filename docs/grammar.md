@@ -47,6 +47,8 @@ It also makes the grammar's part of the [implemented spec changes](subset15.md#i
 
 * `key` is not a reserved keyword: `"key"NR` in `key-specifier` and `key-type-constraint`.
 
+Last, it removes `tagged-data-type-descriptor` from `simple-type-descriptor`, which leaves the language as it is: a `tagged-data-type-descriptor` is a `qualified-identifier`, which is also a `type-reference`, and only the module that it refers to tells them apart. So a qualified type such as `int:Signed32` has one parse tree, and its profile has `type-reference/2`.
+
 ## Tool
 
 The tool takes a *grammar* as a list of files separated by `:`, each layered on the ones before it, for example `spec-2024R1.txt:../../docs/subset15.md`.
@@ -71,4 +73,4 @@ The tool takes a *grammar* as a list of files separated by `:`, each layered on 
 
 `make test` in `extra/grammar` lints the current subset and type subset grammars, checks that the previous subset is included in the current one, and checks that each valid test of a subset (`*-v.bal` in `compiler/testSuite/NN-*`) is in the current subset. `make check-spec` checks the current subset against the spec; it is not part of `make test`, since it fails and most of its counterexamples are not errors: a nonterminal of a subset grammar can have the same name as one in the spec but a different meaning (the subset's `additive-expr` includes `multiplicative-expr`, as precedence is explicit), and a subset grammar can be looser than the spec's where a semantic restriction applies (such as `const-expr`). The previous subset's grammar, written before this notation, is converted by a `sed` script.
 
-Consecutive lines whose first character other than white space is `#` are one token, which `DocumentationString` matches. A backtick string is split as `BacktickString` defines it: a token for each character, except for a run of `$`, and the tokens of the expression of each interpolation. The tokens are approximated: a multi-character terminal such as `>>` matches consecutive punctuation characters without white space between them, which also allows `map<map<int>>`; `NoSpaceColon` does not check for white space.
+Consecutive lines whose first character other than white space is `#` are one token, which `DocumentationString` matches. A byte array literal, from `base16` or `base64` to its closing backtick, is one token, which `byte-array-literal` matches. Another backtick string is split as `BacktickString` defines it: a token for each character, except for a run of `$`, and the tokens of the expression of each interpolation. The tokens are approximated: a multi-character terminal such as `>>` matches consecutive punctuation characters without white space between them, which also allows `map<map<int>>`; `NoSpaceColon` does not check for white space.

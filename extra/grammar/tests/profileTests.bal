@@ -43,6 +43,23 @@ function testProfileInterpolation() returns error? {
 }
 
 @test:Config {}
+function testProfileTaggedData() returns error? {
+    Bnf b = check bnf(definitions(check parseGrammar(check io:fileReadString("spec-2024R1.txt"))));
+    // Source, alternatives its profile has, and alternatives it does not have
+    [string, string[], string[]][] cases = [
+        ["byte[] a = base16 `aa\n bb`;", ["literal/5"], ["template-expr/3"]],
+        ["byte[] a = base64 `AAAA bb==`;", ["literal/5"], ["template-expr/3"]],
+        ["var r = re `a+${x}`;", ["template-expr/3", "tagged-data-template-expr/1", "data-tag/1"], ["literal/5"]],
+        ["type T m:U;", ["other-type-descriptor/1", "type-reference/2"], ["simple-type-descriptor/5", "tagged-data-type-descriptor/1"]]
+    ];
+    foreach var [src, used, unused] in cases {
+        Node? tree = parse(b, MODULE_PART, sourceTokens(src));
+        string[] ids = tree == () ? [] : profile(b, tree);
+        test:assertTrue(used.every(id => ids.indexOf(id) != ()) && !unused.some(id => ids.indexOf(id) != ()), src);
+    }
+}
+
+@test:Config {}
 function testLocations() {
     test:assertEquals(locations("a:b:1: c:2: x"), [["a:b:1: c", "2", "x"], ["a:b", "1", "c:2: x"]]);
     test:assertEquals(locations("a:: x:b: 1:"), []);

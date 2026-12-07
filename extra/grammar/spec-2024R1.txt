@@ -48,7 +48,6 @@ simple-type-descriptor :=
    | boolean-type-descriptor
    | int-type-descriptor
    | floating-point-type-descriptor
-   | tagged-data-type-descriptor
 
 nil-type-descriptor := nil-literal
 nil-literal :=  "(" ")" | "null"

@@ -76,5 +76,6 @@ StringChar := ^ ( 0xA | <code>\</code> | <code>"</code> | <code>&lt;</code> )
 class="grammar">where-clause := "where"NR expression
 StringChar := ^ ( 0xA | "\" | '"' | "<" )
 </pre><pre class="grammar">wait-future-expr := expression but not mapping-constructor-expr</pre>`);
+    test:assertEquals(markupText("<code>a<i>b</i></code> <code>&amp;lt;</code>"), "<code>a<i>b</i></code> \"&lt;\"");
     test:assertTrue(specGrammar(html) is error);
 }

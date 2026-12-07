@@ -1,5 +1,3 @@
-import ballerina/lang.regexp;
-
 const GRAMMAR_FENCE = "```grammar";
 
 // Blanks the lines outside ```grammar blocks, so that line numbers stay those of the document.
@@ -81,13 +79,25 @@ function specGrammar(string html) returns string|error {
 
 // Unknown markup is left as it is, so that parsing the result fails.
 function markupText(string html) returns string {
-    string s = re `<code>([^<]*)</code>`.replaceAll(html, isolated function(regexp:Groups g) returns string {
-        string t = unescape((<regexp:Span>g[1]).substring());
-        return t.indexOf("\"") == () ? "\"" + t + "\"" : "'" + t + "'";
-    });
-    return re `<em>but not</em>`.replaceAll(re `<sub>NR</sub>`.replaceAll(s, "NR"), "but not");
+    string s = "";
+    int i = 0;
+    int? begin = html.indexOf("<code>");
+    while begin != () {
+        int textBegin = begin + "<code>".length();
+        int? end = html.indexOf("</code>", textBegin);
+        if end != () && end == html.indexOf("<", textBegin) {
+            string t = unescape(html.substring(textBegin, end));
+            s += html.substring(i, begin) + (t.indexOf("\"") == () ? "\"" + t + "\"" : "'" + t + "'");
+            i = end + "</code>".length();
+        }
+        begin = html.indexOf("<code>", textBegin);
+    }
+    s += html.substring(i);
+    return replaceAll(replaceAll(s, "<sub>NR</sub>", "NR"), "<em>but not</em>", "but not");
 }
 
-isolated function unescape(string s) returns string {
-    return re `&amp;`.replaceAll(re `&gt;`.replaceAll(re `&lt;`.replaceAll(s, "<"), ">"), "&");
+function unescape(string s) returns string {
+    return replaceAll(replaceAll(replaceAll(s, "&lt;", "<"), "&gt;", ">"), "&amp;", "&");
 }
+
+function replaceAll(string s, string target, string replacement) returns string => replacement.'join(...split(s, target));

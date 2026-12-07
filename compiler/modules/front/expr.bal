@@ -28,7 +28,8 @@ type ExprEffect record {|
 
 type DeclBinding record {|
     string name;
-    bir:DeclRegister reg;
+    // A CapturedRegister for a closure's view of a variable of an enclosing function that is never assigned
+    bir:DeclRegister|bir:CapturedRegister reg;
     boolean isFinal;
     boolean used = false;
 |};
@@ -165,7 +166,7 @@ class ExprContext {
         // we need to check if the register captured by the child is in this function
         // if not we need to capture that register as well
         if self.registerInCurrentFunction(capturedReg) {
-            if capturedReg is bir:DeclRegister {
+            if capturedReg is bir:VarRegister {
                 self.stmtContext().markAsCaptured(capturedReg);
             }
             return capturedReg;
@@ -181,7 +182,7 @@ class ExprContext {
         self.stmtContext().markCaptureInsn();
     }
 
-    function isCaptured(bir:DeclRegister register) returns boolean {
+    function isCaptured(bir:VarRegister register) returns boolean {
         return self.stmtContext().isCaptured(register);
     }
 
@@ -1288,12 +1289,18 @@ function codeGenVarRefExpr(ExprContext cx, s:VarRefExpr ref, t:SemType? expected
             bir:Register bindingReg = b.reg;
             if inOuterFunction {
                 bir:CapturedRegister reg = cx.getBindingCaptureRegister(b, ref.qNamePos);
-                binding = ();
-                result = createLocalCopy(cx, bb, reg, ref.qNamePos);
+                if reg.captured is bir:VarRegister {
+                    result = createLocalCopy(cx, bb, reg, ref.qNamePos);
+                    binding = ();
+                }
+                else {
+                    result = constifyRegister(reg);
+                    binding = result === reg ? { name: b.name, reg, isFinal: true } : ();
+                }
             }
             else {
-                bir:DeclRegister underlyingReg = unnarrowBinding(b).reg;
-                if cx.isCaptured(underlyingReg) {
+                bir:Register underlyingReg = unnarrowBinding(b).reg;
+                if underlyingReg is bir:VarRegister && cx.isCaptured(underlyingReg) {
                     result = createLocalCopy(cx, bb, underlyingReg, ref.qNamePos);
                 }
                 else {

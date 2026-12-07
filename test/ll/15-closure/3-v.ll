@@ -150,41 +150,38 @@ define internal i64 @.anonFunction2(ptr addrspace(1) %0, i64 %1) !dbg !9 {
   %y = alloca i64
   %x = alloca i64
   %3 = alloca i64
-  %4 = alloca i64
-  %5 = alloca ptr addrspace(1)
-  %6 = alloca i8
-  %7 = load ptr, ptr @_bal_stack_guard
-  %8 = icmp ult ptr %6, %7
-  br i1 %8, label %19, label %9
-9:
+  %4 = alloca ptr addrspace(1)
+  %5 = alloca i8
+  %6 = load ptr, ptr @_bal_stack_guard
+  %7 = icmp ult ptr %5, %6
+  br i1 %7, label %17, label %8
+8:
   store i64 %1, ptr %y
-  %10 = getelementptr {i64}, ptr addrspace(1) %0, i32 0, i32 0
-  %11 = load i64, ptr addrspace(1) %10
-  store i64 %11, ptr %x
-  %12 = load i64, ptr %x
-  store i64 %12, ptr %3
-  %13 = load i64, ptr %3
-  %14 = load i64, ptr %y
-  %15 = call {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64 %13, i64 %14)
-  %16 = extractvalue {i64, i1} %15, 1
-  br i1 %16, label %24, label %21
+  %9 = getelementptr {i64}, ptr addrspace(1) %0, i32 0, i32 0
+  %10 = load i64, ptr addrspace(1) %9
+  store i64 %10, ptr %x
+  %11 = load i64, ptr %x
+  %12 = load i64, ptr %y
+  %13 = call {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64 %11, i64 %12)
+  %14 = extractvalue {i64, i1} %13, 1
+  br i1 %14, label %22, label %19
+15:
+  %16 = load ptr addrspace(1), ptr %4
+  call void @_bal_panic(ptr addrspace(1) %16), !dbg !33
+  unreachable
 17:
-  %18 = load ptr addrspace(1), ptr %5
-  call void @_bal_panic(ptr addrspace(1) %18), !dbg !33
+  %18 = call ptr addrspace(1) @_bal_panic_construct(i64 1284), !dbg !31
+  call void @_bal_panic(ptr addrspace(1) %18), !dbg !32
   unreachable
 19:
-  %20 = call ptr addrspace(1) @_bal_panic_construct(i64 1284), !dbg !31
-  call void @_bal_panic(ptr addrspace(1) %20), !dbg !32
-  unreachable
-21:
-  %22 = extractvalue {i64, i1} %15, 0
-  store i64 %22, ptr %4
-  %23 = load i64, ptr %4
-  ret i64 %23
-24:
-  %25 = call ptr addrspace(1) @_bal_panic_construct(i64 1537), !dbg !31
-  store ptr addrspace(1) %25, ptr %5
-  br label %17
+  %20 = extractvalue {i64, i1} %13, 0
+  store i64 %20, ptr %3
+  %21 = load i64, ptr %3
+  ret i64 %21
+22:
+  %23 = call ptr addrspace(1) @_bal_panic_construct(i64 1537), !dbg !31
+  store ptr addrspace(1) %23, ptr %4
+  br label %15
 }
 !llvm.module.flags = !{!0}
 !llvm.dbg.cu = !{!2}

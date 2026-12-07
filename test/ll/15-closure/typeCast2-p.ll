@@ -85,22 +85,19 @@ define void @_B04rootmain() !dbg !5 {
 define internal ptr addrspace(1) @.anonFunction1(ptr addrspace(1) %0, i64 %1) !dbg !7 {
   %a = alloca i64
   %returnVal = alloca ptr addrspace(1)
-  %3 = alloca ptr addrspace(1)
-  %4 = alloca i8
-  %5 = load ptr, ptr @_bal_stack_guard
-  %6 = icmp ult ptr %4, %5
-  br i1 %6, label %11, label %7
-7:
+  %3 = alloca i8
+  %4 = load ptr, ptr @_bal_stack_guard
+  %5 = icmp ult ptr %3, %4
+  br i1 %5, label %9, label %6
+6:
   store i64 %1, ptr %a
-  %8 = getelementptr {ptr addrspace(1)}, ptr addrspace(1) %0, i32 0, i32 0
-  %9 = load ptr addrspace(1), ptr addrspace(1) %8
-  store ptr addrspace(1) %9, ptr %returnVal
-  %10 = load ptr addrspace(1), ptr %returnVal
-  store ptr addrspace(1) %10, ptr %3
+  %7 = getelementptr {ptr addrspace(1)}, ptr addrspace(1) %0, i32 0, i32 0
+  %8 = load ptr addrspace(1), ptr addrspace(1) %7
+  store ptr addrspace(1) %8, ptr %returnVal
   ret ptr addrspace(1) getelementptr(i8, ptr addrspace(1) null, i64 2738188573441261410)
-11:
-  %12 = call ptr addrspace(1) @_bal_panic_construct(i64 2564), !dbg !19
-  call void @_bal_panic(ptr addrspace(1) %12), !dbg !20
+9:
+  %10 = call ptr addrspace(1) @_bal_panic_construct(i64 2564), !dbg !19
+  call void @_bal_panic(ptr addrspace(1) %10), !dbg !20
   unreachable
 }
 !llvm.module.flags = !{!0}

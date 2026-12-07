@@ -120,9 +120,11 @@ class StmtContext {
         return register;
     }
 
-    // Capturing a variable is an assignment to it, so the closure does not see its narrowed type.
+    // Capturing a variable that may be assigned is an assignment to it, so the closure does not see its narrowed type.
+    // A variable that is never assigned keeps its value, so the closure captures it as narrowed.
     function getBindingCaptureRegister(Binding binding, Position? pos = ()) returns bir:CapturedRegister {
-        bir:DeclRegister reg = unnarrowBinding(binding).reg;
+        bir:Register unnarrowed = unnarrowBinding(binding).reg;
+        bir:CapturableRegister reg = unnarrowed is bir:VarRegister ? unnarrowed : binding.reg;
         return self.getCaptureRegister(reg.semType, reg, pos);
     }
 
@@ -149,7 +151,7 @@ class StmtContext {
         self.innerCapturedRegisters = self.innerCapturedRegisters.slice(0, innerCapturedRegisterCount);
     }
 
-    function markAsCaptured(bir:DeclRegister register) {
+    function markAsCaptured(bir:VarRegister register) {
         uniquePush(self.innerCapturedRegisters, register.number);
     }
 
@@ -161,7 +163,7 @@ class StmtContext {
         self.newCaptureInsn = true;
     }
 
-    function isCaptured(bir:DeclRegister register) returns boolean {
+    function isCaptured(bir:VarRegister register) returns boolean {
         return self.innerCapturedRegisters.indexOf(register.number) != ();
     }
 
@@ -387,7 +389,8 @@ function codeGenScope(StmtContext cx, bir:BasicBlock bb, BindingChain? initialBi
 function addBindings(BindingChain? bindingLimit, BindingChain? bodyBindings, int startRegister) returns BindingChain? {
     BindingChain? newBindings = bindingLimit;
     foreach var b in bindingsUpTo(bindingLimit, bodyBindings).reverse() {
-        if b is OccurrenceBinding && b.unnarrowed.reg.number < startRegister {
+        // A CapturedRegister is in scope throughout its function
+        if b is OccurrenceBinding && (b.unnarrowed.reg is bir:CapturedRegister || b.unnarrowed.reg.number < startRegister) {
             newBindings = { prev: newBindings, head: b };
         }
     }

@@ -60,6 +60,11 @@ public distinct class Function {
                 index = i + 1;
                 attributeContent = attr;
             }
+            // memory(none) is the memory attribute with value 0
+            ["memory", "none"] => {
+                index = -1;
+                attributeContent = "memory";
+            }
             var attr => {
                 index = -1;
                 attributeContent = <FunctionEnumAttribute>attr;

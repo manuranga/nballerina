@@ -21,6 +21,7 @@ function functionAttrib() returns Module {
     test2.addEnumAttribute("nounwind");
     test2.addEnumAttribute(["return", "noalias"]);
     test2.addEnumAttribute(["param", 0, "zeroext"]);
+    test2.addEnumAttribute(["memory", "none"]);
     return m;
 }
 

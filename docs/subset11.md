@@ -367,7 +367,7 @@ Two kinds of `import` are supported.
 ## Notes
 
 * The syntax restricts where a `list-constructor-expr` or `mapping-constructor-expr` can occur so as to avoid the need to infer a type for the constructed list.
-* Types in type definitions are restricted semantically, rather than syntactically: a type definition that is referenced from a function definition must define a type that is equivalent to one that can be described using the type-defn grammar in this document. It must also match the type-defn [grammar supported for semantic type-checking](type-subset.md).
+* Types in type definitions are restricted in the same way as other type descriptors: every type definition, whether or not it is referenced, must match the type-defn grammar in this document. The larger [grammar supported for semantic type-checking](type-subset.md) applies only with `--showTypes`.
 
 ## Additions from subset 10
 
@@ -377,6 +377,7 @@ Two kinds of `import` are supported.
 
 ## Implemented spec changes since 2021R1
 
+* [#150](https://github.com/ballerina-platform/ballerina-spec/issues/150#issuecomment-876052364) - operands are evaluated left to right
 * [#752](https://github.com/ballerina-platform/ballerina-spec/issues/752) - `!is` operator
 * [#791](https://github.com/ballerina-platform/ballerina-spec/issues/791) - restrict characters in organization/module name in an import declaration
 * [#814](https://github.com/ballerina-platform/ballerina-spec/issues/814) - improved typing rules for `==` and `!=`
@@ -387,4 +388,6 @@ Two kinds of `import` are supported.
 * [#905](https://github.com/ballerina-platform/ballerina-spec/issues/905) - disallow trailing dot in floating-point literals
 * [#970](https://github.com/ballerina-platform/ballerina-spec/issues/970#issuecomment-952463711) - disallow white space in qualified identifier
 * [#991](https://github.com/ballerina-platform/ballerina-spec/issues/991) - clarify that `null` is allowed as a type descriptor
+* [#1168](https://github.com/ballerina-platform/ballerina-spec/issues/1168#issuecomment-1251000500) - a constant expression whose evaluation would panic is a compile-time error
+* an expression that always panics is a compile-time error: one whose static type would be a singleton type ([#902](https://github.com/ballerina-platform/ballerina-spec/issues/902)) but whose evaluation fails, extending [#1168](https://github.com/ballerina-platform/ballerina-spec/issues/1168#issuecomment-1251000500) beyond const-expr
 

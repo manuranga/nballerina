@@ -5,7 +5,7 @@ public function main() {
     io:println(<float>x1); // @output 2.0
 
     int|float|decimal x2 = 2.1e23d;
-    io:println(<float>x2); // @output 2.1e23
+    io:println(<float>x2); // @output 2.1e+23
 
     int|boolean x3 = 2;
     io:println(<float>x3); // @output 2.0

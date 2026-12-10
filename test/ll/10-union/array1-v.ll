@@ -5,8 +5,8 @@
 declare ptr addrspace(1) @_bal_panic_construct(i64) cold
 declare void @_bal_panic(ptr addrspace(1)) noreturn cold
 declare ptr addrspace(1) @_bal_list_construct_8(ptr, i64)
-declare ptr addrspace(1) @_bal_tagged_clear_exact_ptr(ptr addrspace(1)) readnone
-declare i1 @_bal_type_contains(ptr, ptr addrspace(1)) readonly
+declare ptr addrspace(1) @_bal_tagged_clear_exact_ptr(ptr addrspace(1)) memory(none)
+declare i1 @_bal_type_contains(ptr readonly, ptr addrspace(1) readonly)
 declare void @_Bb02ioprintln(ptr addrspace(1))
 define void @_B04rootmain() !dbg !5 {
   %v1 = alloca ptr addrspace(1)
@@ -20,7 +20,7 @@ define void @_B04rootmain() !dbg !5 {
   %4 = alloca i8
   %5 = load ptr, ptr @_bal_stack_guard
   %6 = icmp ult ptr %4, %5
-  br i1 %6, label %36, label %7
+  br i1 %6, label %38, label %7
 7:
   %8 = call ptr addrspace(1) @_bal_list_construct_8(ptr @_Bi04root0, i64 3), !dbg !9
   %9 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %8, i64 0, i32 3
@@ -62,14 +62,18 @@ define void @_B04rootmain() !dbg !5 {
   %33 = load ptr addrspace(1), ptr %2
   call void @_Bb02ioprintln(ptr addrspace(1) %33), !dbg !13
   store ptr addrspace(1) null, ptr %3
-  br label %34
+  br label %36
 34:
   %35 = load ptr addrspace(1), ptr %v2
-  store ptr addrspace(1) %35, ptr %v2.3
-  ret void
+  store ptr addrspace(1) %35, ptr %v2.2
+  br label %36
 36:
-  %37 = call ptr addrspace(1) @_bal_panic_construct(i64 516), !dbg !7
-  call void @_bal_panic(ptr addrspace(1) %37), !dbg !8
+  %37 = load ptr addrspace(1), ptr %v2
+  store ptr addrspace(1) %37, ptr %v2.3
+  ret void
+38:
+  %39 = call ptr addrspace(1) @_bal_panic_construct(i64 516), !dbg !7
+  call void @_bal_panic(ptr addrspace(1) %39), !dbg !8
   unreachable
 }
 !llvm.module.flags = !{!0}

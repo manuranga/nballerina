@@ -58,6 +58,7 @@ public type Diagnostic record {|
     Location location;
     string message;
     string? defnName = ();
+    string? id = ();
 |};
 
 public type SyntaxDiagnostic record {|
@@ -70,10 +71,20 @@ public type SemanticDiagnostic record {|
     SEMANTIC category = SEMANTIC;
 |};
 
+// JBUG with *Diagnostic, the default of its id overrides the id given to the error constructor
 public type UnimplementedDiagnostic record {|
-    *Diagnostic;
     UNIMPLEMENTED category = UNIMPLEMENTED;
+    Location location;
+    string message;
+    string? defnName = ();
+    UnimplementedId id;
 |};
+
+// Names what is not implemented, so that unimplemented errors can be counted; an id does not change
+public type UnimplementedId "builtin-type"|"optional-field"|"readonly-field"|"type-desc"|"object-field-access"
+                            |"string-member-access"|"library-function"|"langlib-function"|"method-call"|"module"
+                            |"main-params"|"main-error"|"init-function"|"untagged-equality"|"narrowing-conversion"
+                            |"typedesc-value";
 
 public type InternalDiagnostic record {|
     *Diagnostic;
@@ -124,7 +135,7 @@ public function format(Diagnostic d) returns string[] {
     LineColumn lc = locationLineColumn(loc);
     // lineColumn returns 0-based lines currently
     line += ":" + lc[0].toString() + ":" + (lc[1] + 1).toString();
-    line += ": error: " + d.message;
+    line += ": " + errorKind(d) + ": " + d.message;
     lines.push(line);
     Range|Position range = loc.range;
     var src = loc.file.lineContent(range);
@@ -138,6 +149,12 @@ public function format(Diagnostic d) returns string[] {
     lines.push("".'join(...src));
     lines.push(caretLine(prefix, content.length()));
     return lines;
+}
+
+// For example, `unimplemented error[method-call]`
+public function errorKind(Diagnostic d) returns string {
+    string? id = d.id;
+    return d.category + " error" + (id == () ? "" : "[" + id + "]");
 }
 
 function caretLine(string prefix, int contentLength) returns string {

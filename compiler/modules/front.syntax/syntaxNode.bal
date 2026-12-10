@@ -112,7 +112,8 @@ function syntaxNodeFromFunctionDefn(FunctionDefn defn) returns SubSyntaxNode {
                                  { token: "function" },
                                  { name: defn.name, pos: defn.namePos },
                                  syntaxNodeFromFunctionTypeDesc(defn.typeDesc, functionSignature = true),
-                                 syntaxNodeFromStmtBlock(defn.body));
+                                 syntaxNodeFromStmtBlock(defn.body),
+                                 defn.semicolonPos != () ? { token: ";", pos: defn.semicolonPos } : ());
 }
 
 function syntaxNodeFromFunctionTypeParam(FunctionTypeParam param) returns SubSyntaxNode {
@@ -160,6 +161,9 @@ function syntaxNodeFromStmt(Stmt stmt) returns NonTerminalSyntaxNode {
     }
     else if stmt is BreakContinueStmt {
         return syntaxNodeFromBreakContinueStmt(stmt);
+    }
+    else if stmt is CheckingStmt {
+        return syntaxNodeFromCheckingStmt(stmt);
     }
     else {
         return syntaxNodeFromCallStmt(stmt);
@@ -264,6 +268,11 @@ function syntaxNodeFromBreakContinueStmt(BreakContinueStmt stmt) returns NonTerm
 function syntaxNodeFromCallStmt(CallStmt stmt) returns NonTerminalSyntaxNode {
     return finishWithSemiColon(stmt,
                                syntaxNodeFromExpr(stmt.callExpr));
+}
+
+function syntaxNodeFromCheckingStmt(CheckingStmt stmt) returns NonTerminalSyntaxNode {
+    return finishWithSemiColon(stmt,
+                               syntaxNodeFromCheckingExpr(stmt.checkingExpr));
 }
 
 function syntaxNodeFromExpr(Expr expr) returns SubSyntaxNode {
@@ -468,68 +477,68 @@ function syntaxNodeFromField(Field f) returns SubSyntaxNode {
                                     syntaxNodeFromExpr(f.value));
 }
 
-function syntaxNodeFromTypeDesc(TypeDesc td) returns SubSyntaxNode {
-    if td is TerminalTypeDesc {
-        return syntaxNodeFromTerminalTypeDesc(td);
+function syntaxNodeFromTypeDesc(TypeDesc typeDesc) returns SubSyntaxNode {
+    if typeDesc is TerminalTypeDesc {
+        return syntaxNodeFromTerminalTypeDesc(typeDesc);
     }
-    else if td is TupleTypeDesc {
-        return syntaxNodeFromTupleTypeDesc(td);
+    else if typeDesc is TupleTypeDesc {
+        return syntaxNodeFromTupleTypeDesc(typeDesc);
     }
-    else if td is ArrayTypeDesc {
-        return syntaxNodeFromArrayTypeDesc(td);
+    else if typeDesc is ArrayTypeDesc {
+        return syntaxNodeFromArrayTypeDesc(typeDesc);
     }
-    else if td is MappingTypeDesc {
-        return syntaxNodeFromMappingTypeDesc(td);
+    else if typeDesc is MappingTypeDesc {
+        return syntaxNodeFromMappingTypeDesc(typeDesc);
     }
-    else if td is ObjectTypeDesc {
-        return syntaxNodeFromObjectTypeDesc(td);
+    else if typeDesc is ObjectTypeDesc {
+        return syntaxNodeFromObjectTypeDesc(typeDesc);
     }
-    else if td is FunctionTypeDesc {
-        return syntaxNodeFromFunctionTypeDesc(td);
+    else if typeDesc is FunctionTypeDesc {
+        return syntaxNodeFromFunctionTypeDesc(typeDesc);
     }
-    else if td is BinaryTypeDesc {
-        return syntaxNodeFromBinaryTypeDesc(td);
+    else if typeDesc is BinaryTypeDesc {
+        return syntaxNodeFromBinaryTypeDesc(typeDesc);
     }
-    else if td is ErrorTypeDesc {
-        return syntaxNodeFromErrorTypeDesc(td);
+    else if typeDesc is ErrorTypeDesc {
+        return syntaxNodeFromErrorTypeDesc(typeDesc);
     }
-    else if td is XmlSequenceTypeDesc {
-        return syntaxNodeFromXmlSequenceTypeDesc(td);
+    else if typeDesc is XmlSequenceTypeDesc {
+        return syntaxNodeFromXmlSequenceTypeDesc(typeDesc);
     }
-    else if td is TableTypeDesc {
-        return syntaxNodeFromTableTypeDesc(td);
+    else if typeDesc is TableTypeDesc {
+        return syntaxNodeFromTableTypeDesc(typeDesc);
     }
-    else if td is TypeDescRef {
-        return syntaxNodeFromTypeDescRef(td);
+    else if typeDesc is TypeDescRef {
+        return syntaxNodeFromTypeDescRef(typeDesc);
     }
     else {
-        return syntaxNodeFromUnaryTypeDesc(td);
+        return syntaxNodeFromUnaryTypeDesc(typeDesc);
     }
 }
 
-function syntaxNodeFromTupleTypeDesc(TupleTypeDesc td) returns NonTerminalSyntaxNode {
-    SubSyntaxNode[] memberNodes = joinSyntaxNodesWithSeperator((from TypeDesc member in td.members select syntaxNodeFromTypeDesc(member)), { token: "," });
-    TypeDesc? rest = td.rest;
-    return nonTerminalSyntaxNode(td, { token: "[", pos: td.startPos },
+function syntaxNodeFromTupleTypeDesc(TupleTypeDesc typeDesc) returns NonTerminalSyntaxNode {
+    SubSyntaxNode[] memberNodes = joinSyntaxNodesWithSeperator((from TypeDesc member in typeDesc.members select syntaxNodeFromTypeDesc(member)), { token: "," });
+    TypeDesc? rest = typeDesc.rest;
+    return nonTerminalSyntaxNode(typeDesc, { token: "[", pos: typeDesc.startPos },
                                      memberNodes,
-                                     rest != () && td.members.length() > 0 ? { token: "," } : (),
+                                     rest != () && typeDesc.members.length() > 0 ? { token: "," } : (),
                                      rest != () ? [syntaxNodeFromTypeDesc(rest), { token: "..." }] : (),
                                      { token: "]" });
 }
 
-function syntaxNodeFromArrayTypeDesc(ArrayTypeDesc td) returns NonTerminalSyntaxNode {
-    SubSyntaxNode[][] dimensions = from SimpleConstExpr? dimension in td.dimensions select dimension == () ? [{ token: "[" }, { token: "]" }]:
+function syntaxNodeFromArrayTypeDesc(ArrayTypeDesc typeDesc) returns NonTerminalSyntaxNode {
+    SubSyntaxNode[][] dimensions = from SimpleConstExpr? dimension in typeDesc.dimensions select dimension == () ? [{ token: "[" }, { token: "]" }]:
                                                                                                           [{ token: "[" }, syntaxNodeFromExpr(dimension), { token: "]" }];
-    return nonTerminalSyntaxNode(td, syntaxNodeFromTypeDesc(td.member),
+    return nonTerminalSyntaxNode(typeDesc, syntaxNodeFromTypeDesc(typeDesc.member),
                                      ...dimensions);
 }
 
-function syntaxNodeFromMappingTypeDesc(MappingTypeDesc td) returns NonTerminalSyntaxNode {
-    TypeDesc|INCLUSIVE_RECORD_TYPE_DESC? rest = td.rest;
-    FieldDesc[]? fieldDescs = td.fields;
+function syntaxNodeFromMappingTypeDesc(MappingTypeDesc typeDesc) returns NonTerminalSyntaxNode {
+    TypeDesc|INCLUSIVE_RECORD_TYPE_DESC? rest = typeDesc.rest;
+    FieldDesc[]? fieldDescs = typeDesc.fields;
     if fieldDescs != () {
         SubSyntaxNode[] fields = from FieldDesc f in fieldDescs select syntaxNodeFromFieldDesc(f);
-        return nonTerminalSyntaxNode(td, { token: "record", pos: td.startPos },
+        return nonTerminalSyntaxNode(typeDesc, { token: "record", pos: typeDesc.startPos },
                                          rest == INCLUSIVE_RECORD_TYPE_DESC ? { token: "{" } : { token: "{|" },
                                          // JBUG: can't use query expression directly
                                          fields,
@@ -537,16 +546,16 @@ function syntaxNodeFromMappingTypeDesc(MappingTypeDesc td) returns NonTerminalSy
                                          rest == INCLUSIVE_RECORD_TYPE_DESC ? { token: "}" } : { token: "|}" });
     }
     else {
-        return nonTerminalSyntaxNode(td, { token: "map", pos: td.startPos },
+        return nonTerminalSyntaxNode(typeDesc, { token: "map", pos: typeDesc.startPos },
                                          { token: "<" },
                                          rest is TypeDesc ? syntaxNodeFromTypeDesc(rest) : { token: "never" },
                                          { token: ">" });
     }
 }
 
-function syntaxNodeFromObjectTypeDesc(ObjectTypeDesc td) returns NonTerminalSyntaxNode {
-    SubSyntaxNode[] members = from MemberDesc m in td.members select syntaxNodeFromMemberDesc(m);
-    return nonTerminalSyntaxNode(td, { token: "object", pos: td.startPos },
+function syntaxNodeFromObjectTypeDesc(ObjectTypeDesc typeDesc) returns NonTerminalSyntaxNode {
+    SubSyntaxNode[] members = from MemberDesc m in typeDesc.members select syntaxNodeFromMemberDesc(m);
+    return nonTerminalSyntaxNode(typeDesc, { token: "object", pos: typeDesc.startPos },
                                      { token: "{" },
                                      members,
                                      { token: "}" });
@@ -577,67 +586,67 @@ function syntaxNodeFromMethodDesc(MethodMemberDesc md) returns NonTerminalSyntax
                                      { token: ";" });
 }
 
-function syntaxNodeFromFunctionTypeDesc(FunctionTypeDesc td, boolean functionSignature = false) returns SubSyntaxNode {
-    SubSyntaxNode[] params = joinSyntaxNodesWithSeperator((from FunctionTypeParam param in td.params select syntaxNodeFromFunctionTypeParam(param)), { token: "," });
-    TypeDesc? retTd = td.ret;
-    return nonTerminalSyntaxNode(td, functionSignature ? () : { token: "function" },
-                                     { token: "(", pos: td.startPos },
+function syntaxNodeFromFunctionTypeDesc(FunctionTypeDesc typeDesc, boolean functionSignature = false) returns SubSyntaxNode {
+    SubSyntaxNode[] params = joinSyntaxNodesWithSeperator((from FunctionTypeParam param in typeDesc.params select syntaxNodeFromFunctionTypeParam(param)), { token: "," });
+    TypeDesc? retTd = typeDesc.ret;
+    return nonTerminalSyntaxNode(typeDesc, functionSignature ? () : { token: "function" },
+                                     { token: "(", pos: typeDesc.startPos },
                                      params,
                                      { token: ")" },
                                      retTd != () ? [{ token: "returns" }, syntaxNodeFromTypeDesc(retTd)] : ());
 }
 
-function syntaxNodeFromBinaryTypeDesc(BinaryTypeDesc td) returns NonTerminalSyntaxNode {
-    return nonTerminalSyntaxNode(td, joinSyntaxNodesWithSeperator(from TypeDesc operand in td.tds select syntaxNodeFromTypeDesc(operand), { token: td.op }));
+function syntaxNodeFromBinaryTypeDesc(BinaryTypeDesc typeDesc) returns NonTerminalSyntaxNode {
+    return nonTerminalSyntaxNode(typeDesc, joinSyntaxNodesWithSeperator(from TypeDesc operand in typeDesc.tds select syntaxNodeFromTypeDesc(operand), { token: typeDesc.op }));
 }
 
-function syntaxNodeFromErrorTypeDesc(ErrorTypeDesc td) returns NonTerminalSyntaxNode {
-    return nonTerminalSyntaxNode(td, { token: "error", pos: td.startPos },
-                                     syntaxNodesFromTypeParameter(td.detail));
+function syntaxNodeFromErrorTypeDesc(ErrorTypeDesc typeDesc) returns NonTerminalSyntaxNode {
+    return nonTerminalSyntaxNode(typeDesc, { token: "error", pos: typeDesc.startPos },
+                                     syntaxNodesFromTypeParameter(typeDesc.detail));
 }
 
-function syntaxNodeFromXmlSequenceTypeDesc(XmlSequenceTypeDesc td) returns NonTerminalSyntaxNode {
-    return nonTerminalSyntaxNode(td, { token: "xml", pos: td.startPos },
-                                     syntaxNodesFromTypeParameter(td.constituent));
+function syntaxNodeFromXmlSequenceTypeDesc(XmlSequenceTypeDesc typeDesc) returns NonTerminalSyntaxNode {
+    return nonTerminalSyntaxNode(typeDesc, { token: "xml", pos: typeDesc.startPos },
+                                     syntaxNodesFromTypeParameter(typeDesc.constituent));
 }
 
-function syntaxNodeFromTableTypeDesc(TableTypeDesc td) returns NonTerminalSyntaxNode {
-    return nonTerminalSyntaxNode(td, { token: "table", pos: td.startPos },
-                                     syntaxNodesFromTypeParameter(td.row));
+function syntaxNodeFromTableTypeDesc(TableTypeDesc typeDesc) returns NonTerminalSyntaxNode {
+    return nonTerminalSyntaxNode(typeDesc, { token: "table", pos: typeDesc.startPos },
+                                     syntaxNodesFromTypeParameter(typeDesc.row));
 }
 
-function syntaxNodeFromTypeDescRef(TypeDescRef td) returns NonTerminalSyntaxNode {
-    string? prefix = td.prefix;
-    return nonTerminalSyntaxNode(td, prefix != () ? [{ name: prefix, pos: td.qNamePos }, { token: ":" }] : (),
-                                     { name: td.typeName, pos: prefix == () ? td.qNamePos : () });
+function syntaxNodeFromTypeDescRef(TypeDescRef typeDesc) returns NonTerminalSyntaxNode {
+    string? prefix = typeDesc.prefix;
+    return nonTerminalSyntaxNode(typeDesc, prefix != () ? [{ name: prefix, pos: typeDesc.qNamePos }, { token: ":" }] : (),
+                                     { name: typeDesc.typeName, pos: prefix == () ? typeDesc.qNamePos : () });
 }
 
-function syntaxNodesFromTypeParameter(TypeDesc td) returns SubSyntaxNode[] {
-    return [{ token: "<" }, syntaxNodeFromTypeDesc(td), { token: ">" }];
+function syntaxNodesFromTypeParameter(TypeDesc typeDesc) returns SubSyntaxNode[] {
+    return [{ token: "<" }, syntaxNodeFromTypeDesc(typeDesc), { token: ">" }];
 }
 
-function syntaxNodeFromUnaryTypeDesc(UnaryTypeDesc td) returns NonTerminalSyntaxNode {
-    SubSyntaxNode[] childNodes = [{ token: td.op, pos: td.startPos }, syntaxNodeFromTypeDesc(td.td)];
-    if td.op == "(" {
-        return nonTerminalSyntaxNode(td, childNodes, { token: ")" });
+function syntaxNodeFromUnaryTypeDesc(UnaryTypeDesc typeDesc) returns NonTerminalSyntaxNode {
+    SubSyntaxNode[] childNodes = [{ token: typeDesc.op, pos: typeDesc.startPos }, syntaxNodeFromTypeDesc(typeDesc.td)];
+    if typeDesc.op == "(" {
+        return nonTerminalSyntaxNode(typeDesc, childNodes, { token: ")" });
     }
-    else if td.op == "!" {
-        return nonTerminalSyntaxNode(td, childNodes);
+    else if typeDesc.op == "!" {
+        return nonTerminalSyntaxNode(typeDesc, childNodes);
     }
     else {
-        return nonTerminalSyntaxNode(td, syntaxNodeFromTypeDesc(td.td), { token: td.op, pos: td.opPos });
+        return nonTerminalSyntaxNode(typeDesc, syntaxNodeFromTypeDesc(typeDesc.td), { token: typeDesc.op, pos: typeDesc.opPos });
     }
 }
 
 type TerminalTypeDesc BuiltinTypeDesc|SingletonTypeDesc;
-function syntaxNodeFromTerminalTypeDesc(TerminalTypeDesc td) returns SubSyntaxNode {
+function syntaxNodeFromTerminalTypeDesc(TerminalTypeDesc typeDesc) returns SubSyntaxNode {
     string token;
-    if td is BuiltinTypeDesc {
-        token = td.builtinTypeName == "null" ? "()" : td.builtinTypeName;
-        return { token, astNode: td };
+    if typeDesc is BuiltinTypeDesc {
+        token = typeDesc.builtinTypeName == "null" ? "()" : typeDesc.builtinTypeName;
+        return { token, astNode: typeDesc };
     }
     else {
-        ExtendedLiteralExpr valueExpr = td.valueExpr;
+        ExtendedLiteralExpr valueExpr = typeDesc.valueExpr;
         if valueExpr is SimpleConstNegateExpr {
             return syntaxNodeFromFixedLiteralExpr(valueExpr.operand, valueExpr);
         }

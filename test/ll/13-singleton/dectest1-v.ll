@@ -8,7 +8,7 @@
 @.dec4 = internal unnamed_addr constant [2 x i64] [i64 4, i64 2452209997103235072], align 8
 declare ptr addrspace(1) @_bal_panic_construct(i64) cold
 declare void @_bal_panic(ptr addrspace(1)) noreturn cold
-declare i1 @_bal_type_contains(ptr, ptr addrspace(1)) readonly
+declare i1 @_bal_type_contains(ptr readonly, ptr addrspace(1) readonly)
 declare ptr addrspace(1) @_bal_list_construct_8(ptr, i64)
 declare void @_Bb02ioprintln(ptr addrspace(1))
 define void @_B04rootmain() !dbg !5 {

@@ -1,6 +1,6 @@
 # Language subset 15
 
-For programs that are in the subset, the compiler should conform to the Ballerina Language Specification [2022R1](https://ballerina.io/spec/lang/2022R1/).
+For programs that are in the subset, the compiler should conform to the Ballerina Language Specification [2024R1](https://ballerina.io/spec/lang/2024R1/).
 
 ## Summary
 
@@ -8,6 +8,8 @@ For programs that are in the subset, the compiler should conform to the Ballerin
 * At module level
    * function definitions
       * no default arguments
+      * `main` has no parameters
+      * no module `init` function
       * may be declared `public`
    * const definitions
       * not of structured types
@@ -32,8 +34,10 @@ For programs that are in the subset, the compiler should conform to the Ballerin
       * proper subtypes of `function` such as: `function(T1) returns T2`
    * `object` type
    * a reference to a type defined by a type definition
+   * a built-in subtype of `int` or `string`, such as `int:Unsigned8` or `string:Char`
 * Statements:
    * function/method call statement
+   * `check` and `checkpanic` statements
    * local variable declaration with explicit type descriptor and initializer
       * binding pattern is either an identifier or `_`
    * assignment
@@ -77,53 +81,55 @@ For programs that are in the subset, the compiler should conform to the Ballerin
 
 ## Grammar
 
-This deals explicitly with operator precedence and associativity.
+This deals explicitly with operator precedence and associativity. It uses the [notation](grammar.md) of the spec. Nonterminals not defined here are as in the spec: the tokens `int-literal` and `CompoundAssignmentOperator`, and the lexical nonterminals used by `floating-point-literal`, `identifier` and `string-literal`. A `CodePoint` is restricted to the range of valid code points that the spec states in prose: less than 0xD800, or greater than 0xDFFF and at most 0x10FFFF. Comments starting with `//` are allowed as in the spec.
 
-```
-module-part = import-decl* module-defn*
-import-decl = "import" [org-name "/"] module-name ["as" import-prefix] ";"
+```grammar
+module-part := import-decl* module-defn*
+import-decl :=
+   "import" "ballerina"NR "/" "io"NR ["as" import-prefix] ";"
+   | "import" "root"NR "." module-name ["as" import-prefix] ";"
 
-org-name = identifier
-module-name =
+module-name :=
    identifier
    | module-name "." identifier
 
-import-prefix = identifier
+import-prefix := identifier
 
-module-defn = function-defn | const-defn | type-defn
+module-defn := function-defn | const-defn | type-defn
 
-function-defn = ["public"] "function" identifier signature stmt-block
-signature = "(" [param-list] ")" [ "returns" type-desc ]
+function-defn := ["public"] "function" (function-name signature | "main"NR "(" ")" ["returns" type-desc]) stmt-block [";"]
+function-name := identifier but not "main"NR
+signature := "(" [param-list] ")" [ "returns" type-desc ]
 
-const-defn = ["public"] "const" [builtin-type-name] identifier "=" const-expr ";"
+const-defn := ["public"] "const" [builtin-type-name] identifier "=" const-expr ";"
 
-type-defn = ["public"] "type" identifier type-desc ";"
+type-defn := ["public"] "type" identifier type-desc ";"
 
-type-desc = union-type-desc
+type-desc := union-type-desc
 
-union-type-desc =
+union-type-desc :=
   intersection-type-desc
   | union-type-desc "|" intersection-type-desc
 
-intersection-type-desc =
+intersection-type-desc :=
   postfix-type-desc
   | intersection-type-desc "&" postfix-type-desc
 
-postfix-type-desc =
+postfix-type-desc :=
   primary-type-desc
   | optional-type-desc
   | array-type-desc
 
-optional-type-desc = postfix-type-desc "?"
+optional-type-desc := postfix-type-desc "?"
 
 array-type-desc := array-member-type-desc array-dimension+
 array-dimension := "[" [ array-length ] "]"
-array-member-type-desc := type-desc *but not* array-type-desc
+array-member-type-desc := type-desc but not array-type-desc
 array-length :=
   int-literal
-  | constant-reference-expr
+  | const-reference-expr
 
-primary-type-desc =
+primary-type-desc :=
   builtin-type-name
   | nil-type-desc
   | singleton-type-desc
@@ -135,47 +141,54 @@ primary-type-desc =
   | function-type-desc
   | object-type-desc
 
-builtin-type-name = "any" | "anydata" | "boolean" | "byte" | "int" | "float" | "string" | "error" | "function"
+builtin-type-name := "any" | "anydata" | "boolean" | "byte" | "int" | "decimal" | "float" | "string" | "error" | "function"
 
-nil-type-desc = nil-literal
+nil-type-desc := nil-literal
 
-singleton-type-desc = simple-const-expr
+singleton-type-desc := simple-const-expr
 
-# reference to a type definition
-type-reference = identifier | qualified-identifier
+type-reference := identifier | qualified-identifier | ("int" | "string") ":" identifier
 
-map-type-desc = "map" "<" type-desc ">"
+map-type-desc := "map" "<" type-desc ">"
 
-record-type-desc = inclusive-record-type-desc | exclusive-record-type-desc
-inclusive-record-type-desc = "record" "{" field-desc* "}"
-exclusive-record-type-desc = "record" "{|" field-desc* [rest-field-desc] "|}"
-field-desc = type-desc identifier ";"
-rest-field-desc = type-desc "..." ";"
+record-type-desc := inclusive-record-type-desc | exclusive-record-type-desc
+inclusive-record-type-desc := "record" "{" field-desc* "}"
+exclusive-record-type-desc := "record" "{|" field-desc* [rest-field-desc] "|}"
+field-desc := type-desc identifier ";"
+rest-field-desc := type-desc "..." ";"
 
-tuple-type-desc = "[" tuple-member-type-desc-list "]"
-tuple-member-type-desc-list =
+tuple-type-desc := "[" tuple-member-type-desc-list "]"
+tuple-member-type-desc-list :=
    type-desc ("," type-desc)* ["," tuple-rest-desc]
    | [ tuple-rest-desc ]
-tuple-rest-desc = type-desc "..."
+tuple-rest-desc := type-desc "..."
 
-function-type-desc = "function" signature
+function-type-desc := "function" "(" [function-type-param-list] ")" [ "returns" type-desc ]
+function-type-param-list :=
+   function-type-param ("," function-type-param)* ["," function-type-rest-param]
+   | function-type-rest-param
+function-type-param := type-desc [identifier]
+function-type-rest-param := type-desc "..." [identifier]
 
-param-list = param ["," param]* ["," rest-param]
-param = type-desc [identifier] # identifier can only be omitted when occurring in function-type-desc
-rest-param = type-desc "..." identifier
+param-list :=
+   param ("," param)* ["," rest-param]
+   | rest-param
+param := type-desc identifier
+rest-param := type-desc "..." identifier
 
-object-type-desc = "object" "{" object-member-desc* "}"
-object-member-desc = object-field-desc | method-decl
-object-field-desc = "public" type-desc identifier ";"
-method-decl = "public" "function" method-name signature ";"
-method-name = identifier | special-method-name
-special-method-name = "map" | "join" | "start"
+object-type-desc := "object" "{" object-member-desc* "}"
+object-member-desc := object-field-desc | method-decl
+object-field-desc := "public" type-desc identifier ";"
+method-decl := "public" "function" method-name signature ";"
+method-name := identifier | special-method-name
+special-method-name := "map" | "start"
 
-stmt-block = "{" statement* "}"
+stmt-block := "{" statement* "}"
 
-statement =
+statement :=
   local-var-decl-stmt
   | call-stmt
+  | checking-stmt
   | assign-stmt
   | compound-assign-stmt
   | destructuring-assign-stmt
@@ -188,103 +201,102 @@ statement =
   | panic-stmt
   | match-stmt
 
-local-var-decl-stmt = ["final"] type-desc binding-pattern "=" expression ";"
+local-var-decl-stmt := ["final"] type-desc binding-pattern "=" expression ";"
 
-binding-pattern = identifier | wildcard-binding-pattern
+binding-pattern := identifier | wildcard-binding-pattern
 
-call-stmt = call-expr ";"
+call-stmt := call-expr ";"
 
-call-expr =
+call-expr :=
    function-call-expr
    | method-call-expr
-   | checking-keyword call-expr
 
-assign-stmt = lvexpr "=" expression ";"
+checking-stmt := checking-expr ";"
 
-compound-assign-stmt = lvexpr CompoundAssignmentOperator expression ";"
+assign-stmt := lvexpr "=" expression ";"
 
-destructuring-assign-stmt = wildcard-binding-pattern "=" expression ";"
+compound-assign-stmt := lvexpr CompoundAssignmentOperator expression ";"
 
-wildcard-binding-pattern = "_"
+destructuring-assign-stmt := wildcard-binding-pattern "=" expression ";"
 
-lvexpr =
+wildcard-binding-pattern := "_"
+
+lvexpr :=
    variable-reference-lvexpr
    | field-access-lvexpr
    | member-access-lvexpr
 
-variable-reference-lvexpr = identifier
+variable-reference-lvexpr := identifier
 
-field-access-lvexpr =lvexpr "." identifier
+field-access-lvexpr := lvexpr "." identifier
 
-member-access-lvexpr = lvexpr "[" expression "]"
+member-access-lvexpr := lvexpr "[" expression "]"
 
-return-stmt = "return" [expression] ";"
+return-stmt := "return" [expression] ";"
 
-if-else-stmt = "if" expression stmt-block ["else" (if-else-stmt | stmt-block)]
+if-else-stmt := "if" expression stmt-block ["else" (if-else-stmt | stmt-block)]
 
-while-stmt = "while" expression stmt-block
+while-stmt := "while" expression stmt-block
 
-break-stmt = "break" ";"
+break-stmt := "break" ";"
 
-continue-stmt = "continue" ";"
+continue-stmt := "continue" ";"
 
-foreach-stmt = "foreach" "int" identifier "in" additive-expr "..<" additive-expr stmt-block
+foreach-stmt := "foreach" "int" identifier "in" additive-expr "..<" additive-expr stmt-block
 
-panic-stmt = "panic" expression ";"
+panic-stmt := "panic" expression ";"
 
-match-stmt = "match" expression "{" match-clause+ "}"
+match-stmt := "match" expression "{" match-clause+ "}"
 
-match-clause = match-pattern-list "=>" stmt-block
-match-pattern-list =
+match-clause := match-pattern-list "=>" stmt-block
+match-pattern-list :=
    match-pattern
    | match-pattern-list "|" match-pattern
 
-match-pattern =
+match-pattern :=
    "_"
    | simple-const-expr
 
-simple-const-expr =
+simple-const-expr :=
    literal
    | "-" int-literal
    | "-" floating-point-literal
    | const-reference-expr
 
-expression = logical-or-expr
+const-expr := logical-or-expr
 
-const-expr = logical-or-expr # must also satisfy restrictions of const-expr as in Ballerina language spec
+const-reference-expr := identifier | qualified-identifier
 
-const-reference-expr = identifier | qualified-identifier # must refer to something defined with a const-decl
+expression := logical-or-expr
 
-expression = logical-or-expr
-
-logical-or-expr =
+logical-or-expr :=
   logical-and-expr
   | logical-or-expr "||" logical-and-expr
 
-logical-and-expr =
+logical-and-expr :=
   bitwise-or-expr
   | logical-and-expr "&&" bitwise-or-expr
 
-bitwise-or-expr =
+bitwise-or-expr :=
   bitwise-xor-expr
   | bitwise-or-expr "|" bitwise-xor-expr
 
-bitwise-xor-expr =
+bitwise-xor-expr :=
   bitwise-and-expr
   | bitwise-xor-expr "^" bitwise-and-expr
 
-bitwise-and-expr =
+bitwise-and-expr :=
   equality-expr
   | bitwise-and-expr "&" equality-expr
 
-equality-expr =
+equality-expr :=
   relational-expr
   | equality-expr "==" relational-expr
   | equality-expr "!=" relational-expr
   | equality-expr "===" relational-expr
   | equality-expr "!==" relational-expr
 
-relational-expr =
+relational-expr :=
   shift-expr
   | shift-expr "<" shift-expr
   | shift-expr "<=" shift-expr
@@ -292,37 +304,38 @@ relational-expr =
   | shift-expr ">=" shift-expr
   | shift-expr ["!"] "is" type-desc
 
-shift-expr =
+shift-expr :=
   additive-expr
   | shift-expr "<<" additive-expr
   | shift-expr ">>" additive-expr
   | shift-expr ">>>" additive-expr
 
-additive-expr =
+additive-expr :=
   multiplicative-expr
   | additive-expr "+" multiplicative-expr
   | additive-expr "-" multiplicative-expr
 
-multiplicative-expr =
+multiplicative-expr :=
   unary-expr
   | multiplicative-expr "*" unary-expr
   | multiplicative-expr "/" unary-expr
   | multiplicative-expr "%" unary-expr
 
-unary-expr =
+unary-expr :=
   primary-expr
   | "-" unary-expr
+  | "!" unary-expr
   | "~" unary-expr
   | type-cast-expr
   | checking-expr
 
-type-cast-expr = "<" type-desc ">" unary-expr
+type-cast-expr := "<" type-desc ">" unary-expr
 
-checking-expr = checking-keyword unary-expr
+checking-expr := checking-keyword unary-expr
 
-checking-keyword = "check" | "checkpanic"
+checking-keyword := "check" | "checkpanic"
 
-primary-expr =
+primary-expr :=
   literal
   | error-constructor-expr
   | member-access-expr
@@ -335,69 +348,76 @@ primary-expr =
   | explicit-anonymous-function-expr
   | "(" expression ")"
 
-literal = nil-literal | boolean-literal | int-literal | floating-point-literal | string-literal
-nil-literal = "(" ")" | "null"
-boolean-literal = "true" | "false"
+literal := nil-literal | boolean-literal | int-literal | floating-point-literal | string-literal
+nil-literal := "(" ")" | "null"
+boolean-literal := "true" | "false"
 
-error-constructor-expr = "error" "(" expression ")"
+error-constructor-expr := "error" "(" expression ")"
 
-list-constructor-expr = "[" [expr-list] "]"
+list-constructor-expr := "[" [expr-list] "]"
 
-expr-list = expression ["," expression ]*
+expr-list := expression ["," expression ]*
 
-mapping-constructor-expr = "{" [field-list] "}"
+mapping-constructor-expr := "{" [field-list] "}"
 
-field-list = field ["," field ]*
+field-list := field ["," field ]*
 
-field = field-name ":" expression
+field := field-name ":" expression
 
-field-name = string-literal | identifier
+field-name := string-literal | identifier
 
-explicit-anonymous-function-expr = "function" signature stmt-block
+explicit-anonymous-function-expr := "function" signature stmt-block
 
-member-access-expr = primary-expr "[" expression "]"
+member-access-expr := primary-expr "[" expression "]"
 
-field-access-expr = primary-expr "." identifier
+field-access-expr := primary-expr "." identifier
 
-function-call-expr = function-reference arg-list
+function-call-expr := function-reference arg-list
 
-method-call-expr = primary-expr "." identifier arg-list
+method-call-expr := primary-expr "." langlib-method-name arg-list
+langlib-method-name := "length"NR | "push"NR | "toHexString"NR | "message"NR
 
-arg-list = "(" [expr-list] ")"
+arg-list := "(" [expr-list] ")"
 
-function-reference = identifier | qualified-identifier
+function-reference := identifier | qualified-identifier
 
-qualified-identifier = module-prefix ":" identifier
+qualified-identifier := module-prefix ":" identifier
 
-module-prefix = identifier
+module-prefix := identifier
 
-variable-reference-expr = identifier | qualified-identifier # can refer to parameter, local variable or constant
+variable-reference-expr := identifier | qualified-identifier
 
-// tokens
-int-literal = (as in Ballerina language spec)
-floating-point-literal = (as in Ballerina spec, except HexFloatingPointLiteral is not allowed)
-string-literal = (as in Ballerina language spec)
-identifier = [A-Za-z][A-Za-z0-9_]*
-CompoundAssignmentOperator = (as in Ballerina language spec)
-
-// comments starting with // allowed as in Ballerina language spec
+floating-point-literal := DecimalFloatingPointNumber
+identifier := AsciiLetter (AsciiLetter | Digit | "_")*
+string-literal := '"' (StringChar | StringSingleEscape | NumericEscape)* '"'
+NumericEscape := "\u{" CodePoint "}"
+CodePoint := "0"* (HexDigit [HexDigit [HexDigit]] | BmpLeadHexDigit HexDigit HexDigit HexDigit | ("D" | "d") "0" .. "7" HexDigit HexDigit | NonZeroHexDigit HexDigit HexDigit HexDigit HexDigit | "10" HexDigit HexDigit HexDigit HexDigit)
+BmpLeadHexDigit := "1" .. "9" | "A" .. "C" | "a" .. "c" | "E" | "F" | "e" | "f"
+NonZeroHexDigit := "1" .. "9" | "A" .. "F" | "a" .. "f"
 ```
 
 Language spec syntax references:
-* [string-literal](https://ballerina.io/spec/lang/2022R1/#string-literal)
-* [floating-point-literal](https://ballerina.io/spec/lang/2022R1/#floating-point-literal)
-* [int-literal](https://ballerina.io/spec/lang/2022R1/#int-literal)
-* [const-expr](https://ballerina.io/spec/lang/2022R1/#const-expr)
-* [CompoundAssignmentOperator](https://ballerina.io/spec/lang/2022R1/#CompoundAssignmentOperator)
+* [identifier](https://ballerina.io/spec/lang/2024R1/#identifier)
+* [string-literal](https://ballerina.io/spec/lang/2024R1/#string-literal)
+* [floating-point-literal](https://ballerina.io/spec/lang/2024R1/#floating-point-literal)
+* [int-literal](https://ballerina.io/spec/lang/2024R1/#int-literal)
+* [const-expr](https://ballerina.io/spec/lang/2024R1/#const-expr)
+* [CompoundAssignmentOperator](https://ballerina.io/spec/lang/2024R1/#CompoundAssignmentOperator)
 
 ## Semantic restrictions
 
-There are the following additional restrictions:
+There are the following additional restrictions. A restriction that the compiler enforces with an unimplemented error ends with its ids, as `(unimplemented: ID, ...)`.
 
- * member access `s[i]` is not supported when `s` has type `string`
- * relational operators are not supported when the static type of either of the operands includes nil
+ * a `const-expr` must also satisfy the restrictions of [const-expr](https://ballerina.io/spec/lang/2024R1/#const-expr) in the spec
+ * a `const-reference-expr` must refer to something defined with a `const-defn`
+ * a `variable-reference-expr` can refer to a parameter, local variable, constant or function, but not to a type (unimplemented: typedesc-value)
 
-Method call syntax can be used for calling the following langlib functions:
+ * member access `s[i]` is not supported when `s` has type `string` (unimplemented: string-member-access)
+ * field access `o.f` is not supported when `o` has an object type (unimplemented: object-field-access)
+ * a module `init` function is not supported (unimplemented: init-function)
+ * the return type of `main` must not include `error` (unimplemented: main-error)
+
+Method call syntax can be used for calling the following langlib functions (unimplemented: langlib-function, method-call):
 
 * `array:length`
 * `array:push`
@@ -406,19 +426,19 @@ Method call syntax can be used for calling the following langlib functions:
 * `int:toHexString`
 * `error:message`
 
-Two kinds of `import` are supported.
+The grammar allows two kinds of `import`.
 
-1. An import with an organization of `ballerina` is allowed with the following restrictions
-   * only `ballerina/io` can be imported
-   * the only function from `ballerina/io` that can be called is `println`
+1. `ballerina/io`, with the following restrictions
+   * the only function from `ballerina/io` that can be called is `println` (unimplemented: library-function)
    * `println` only accepts a single argument (which is of type `any`)
-2. An import with no organization and with a module name starting with `root`. An `import root.X;` in a file `F.bal` will read the module from the files `F.modules/X/*.bal`.
+2. A module name starting with `root`. An `import root.X;` in a file `F.bal` will read the module from the files `F.modules/X/*.bal`.
 
 ## Notes
 
 * `list-constructor-expr` and `mapping-constructor-expr` are not allowed within a `const-expr`.
-* Types in type definitions are restricted semantically, rather than syntactically: a type definition that is referenced from a function definition must define a type that is equivalent to one that can be described using the type-defn grammar in this document. It must also match the type-defn [grammar supported for semantic type-checking](type-subset.md).
-* After a variable is captured, its type can no longer be narrowed (e.g. by a type test) unless the variable is final.
+* Types in type definitions are restricted in the same way as other type descriptors: every type definition, whether or not it is referenced, must match the type-defn grammar in this document. The larger [grammar supported for semantic type-checking](type-subset.md) applies only with `--showTypes`.
+* After a variable is captured, its type can no longer be narrowed (e.g. by a type test) unless the variable is final or could have been final (it is never assigned after its declaration).
+* An unreachable `panic` statement is type-checked with the variable types in effect where it occurs; in a branch that cannot be taken, variables are not narrowed to `never`.
 
 ## Additions from subset 14
 
@@ -426,6 +446,16 @@ Two kinds of `import` are supported.
 * Add support for anonymous functions
 * Add support for `object` type descriptors with restrictions
 
-## Implemented spec changes since 2022R1
+## Implemented spec changes since 2024R1
 
+* [#150](https://github.com/ballerina-platform/ballerina-spec/issues/150#issuecomment-876052364) - operands are evaluated left to right
+* [#356](https://github.com/ballerina-platform/ballerina-spec/issues/356) - an unused local variable is a compile-time error
+* [#995](https://github.com/ballerina-platform/ballerina-spec/issues/995) - a decimal result that would be subnormal is zero, not a panic
+* [#1014](https://github.com/ballerina-platform/ballerina-spec/issues/1014#issuecomment-1299552136) - a list or mapping type whose member type is a union is not a subtype of the union of the types with each alternative as the member type: `[int|string]` is not a subtype of `[int]|[string]`, nor is `record {| int|string a; |}` a subtype of `record {| int a; |}|record {| string a; |}`; and on the falsity of `x is T`, `x` is narrowed to its type minus `T`, not to the read-only difference
 * [#1024](https://github.com/ballerina-platform/ballerina-spec/issues/1024#issuecomment-1016003543) - decimal values must not use hexadecimal literals
+* [#1025](https://github.com/ballerina-platform/ballerina-spec/issues/1025#issuecomment-1016294370) - a reference to a constant has the same broad type as a literal
+* [#1043](https://github.com/ballerina-platform/ballerina-spec/issues/1043#issuecomment-1039862681) - capturing a variable in an anonymous function is treated as an assignment to it, unless the variable is final or could have been final
+* [#1152](https://github.com/ballerina-platform/ballerina-spec/issues/1152) - a list or record type that contains only infinite shapes is a compile-time error
+* [#1168](https://github.com/ballerina-platform/ballerina-spec/issues/1168#issuecomment-1251000500) - a constant expression whose evaluation would panic is a compile-time error
+* an expression that always panics is a compile-time error: one whose static type would be a singleton type ([#902](https://github.com/ballerina-platform/ballerina-spec/issues/902)) but whose evaluation fails, extending [#1168](https://github.com/ballerina-platform/ballerina-spec/issues/1168#issuecomment-1251000500) beyond const-expr; also a constant index out of range of a tuple or fixed-length list
+* `key` is not a reserved keyword; it is recognized by context after `table`

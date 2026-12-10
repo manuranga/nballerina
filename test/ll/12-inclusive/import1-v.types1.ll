@@ -9,7 +9,7 @@ declare ptr addrspace(1) @_bal_mapping_construct(ptr, i64)
 declare ptr addrspace(1) @_bal_float_to_tagged(double)
 declare void @_bal_mapping_init_member(ptr addrspace(1), ptr addrspace(1), ptr addrspace(1))
 declare ptr addrspace(1) @_bal_int_to_tagged(i64)
-declare i1 @_bal_type_contains(ptr, ptr addrspace(1)) readonly
+declare i1 @_bal_type_contains(ptr readonly, ptr addrspace(1) readonly)
 define ptr addrspace(1) @_B0m4root6types1create(i64 %0, double %1) !dbg !5 {
   %i = alloca i64
   %f = alloca double

@@ -16,9 +16,14 @@ mkdir -p "$parent/actual"
 if test $kind == p; then
     balFile=`echo "$b" | sed -e 's/.exe/.bal/'`
     $("./$1" >/dev/null 2>"$out")
+    status=$?
+    expected=134 # SIGABRT
     grep -v ballerina/lang $out | head -n 2 | sed -e 's/.*bal:/'"$balFile"':/' | diff -u "$2" -
 else
     "./$1" >"$out"
+    status=$?
+    expected=0
     diff -u "$2" "$out"
 fi
+test $status == $expected || echo "exit status $status, expected $expected"
 

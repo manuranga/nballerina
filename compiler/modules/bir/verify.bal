@@ -81,6 +81,7 @@ class VerifyCodeContext {
     private final Position funcPos;
     final BasicBlock[] blocks;
     final int[] fwdInDegrees = [];
+    final BlockSet backwardDests = [];
     final RegFlow[][] blocksFlows = []; // RegFlow per block, per each incoming forward edge
     // predecessors of the currently visiting block. Unlike other fields, which only accumulates data, this grows and shrinks.
     final BlockSet preds = [];
@@ -95,6 +96,7 @@ class VerifyCodeContext {
             return self.invalidErr("no basic blocks in function code", funcPos);
         }
         self.fwdInDegrees.setLength(numBlocks);
+        self.backwardDests.setLength(numBlocks);
         self.blocksFlows.setLength(numBlocks);
         self.preds.setLength(numBlocks);
     }
@@ -158,6 +160,7 @@ function verifyChildGraph(VerifyCodeContext cx, Label child, Position pos, boole
         return cx.invalidErr(backward ? "backward branch to non-predecessor" : "forward branch form a cycle", pos);
     }
     if backward {
+        cx.backwardDests[child] = true;
         return;
     }
     int fid = cx.fwdInDegrees[child];
@@ -230,7 +233,7 @@ function verifyRegFlow(VerifyCodeContext cx, Label current, RegFlow viaFlow, Pos
             var { operand } => {
                 check verifyOperandInitialized(cx, operand, regs, insn.pos);
             }
-            var { operands } | var { args: operands } => {
+            var { operands } => {
                 // JBUG #35557 compilation fails without redundant cast
                 foreach Operand op in <Operand[]>operands {
                     check verifyOperandInitialized(cx, op, regs, insn.pos);
@@ -252,12 +255,21 @@ function verifyRegFlow(VerifyCodeContext cx, Label current, RegFlow viaFlow, Pos
         check verifyRegFlow(cx, term.ifFalse, { origin: current, regs }, termPos);
     }
     else if term is TypeCondBranchInsn {
+        check verifyOnlyPredecessor(cx, term.ifTrue, termPos);
+        check verifyOnlyPredecessor(cx, term.ifFalse, termPos);
         RegSet trueRegs = regs.clone();
         RegSet falseRegs = regs;
         trueRegs[term.ifTrueRegister.number] = true;
         falseRegs[term.ifFalseRegister.number] = true;
         check verifyRegFlow(cx, term.ifTrue, { origin: current, regs: trueRegs }, termPos);
         check verifyRegFlow(cx, term.ifFalse, { origin: current, regs: falseRegs }, termPos);
+    }
+}
+
+// cx.fwdInDegrees and cx.backwardDests must be populated.
+function verifyOnlyPredecessor(VerifyCodeContext cx, Label dest, Position pos) returns Error? {
+    if cx.fwdInDegrees[dest] != 1 || cx.backwardDests[dest] {
+        return cx.invalidErr(`destination ${dest} of TypeCondBranchInsn has another predecessor`, pos);
     }
 }
 
@@ -468,6 +480,9 @@ function verifyCaptureInsn(VerifyContext vc, CaptureInsn insn) returns err:Inter
         if regs.indexOf(each) == () {
             return vc.invalidErr("capturing registers outside of current function", insn.pos);
         }
+        if each is NarrowRegister && unnarrow(each) is VarRegister {
+            return vc.invalidErr("captured narrow register narrows a var register", insn.pos);
+        }
         capturedRegisters.push(each);
     }
     vc.capturedFunctions.push(insn.functionIndex);
@@ -510,7 +525,7 @@ function verifyCallIndirect(VerifyContext vc, CallIndirectInsn insn) returns err
     }
 }
 
-function verifyFunctionCallArgs(VerifyContext vc, SemType[] paramTypes, CallInsnBase insn) returns err:Internal? {
+function verifyFunctionCallArgs(VerifyContext vc, SemType[] paramTypes, CallDirectInsn|CallIndirectInsn insn) returns err:Internal? {
     Operand[] suppliedArgs = insn.operands.slice(1);
     int nSuppliedArgs = suppliedArgs.length();
     int nExpectedArgs = paramTypes.length();

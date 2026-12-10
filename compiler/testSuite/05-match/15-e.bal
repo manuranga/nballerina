@@ -11,8 +11,8 @@ function foo(int v) {
             1 => {
                 io:println("one");
             }
-            2 => { // @error
-                io:println("two");
+            2 => {
+                io:println("two"); // @error
             }
         }
     }

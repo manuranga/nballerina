@@ -41,16 +41,16 @@ public function main() {
     io:println(<float>d); // @output 190.0
 
     d = 9.999999999999999999999999999999999e100d;
-    io:println(<float>d); // @output 1e101
+    io:println(<float>d); // @output 1e+101
 
     d = 9999999999999999999999999999999999e100d;
-    io:println(<float>d); // @output 1e134
+    io:println(<float>d); // @output 1e+134
 
     d = 1e308d;
-    io:println(<float>d); // @output 1e308
+    io:println(<float>d); // @output 1e+308
     
     d = 1.79769313486231571e+308d;
-    io:println(<float>d); // @output 1.7976931348623157e308
+    io:println(<float>d); // @output 1.7976931348623157e+308
 
     d = 0d;
     io:println(<float>d); // @output 0.0

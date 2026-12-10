@@ -5,8 +5,8 @@
 @_Bi04root1 = external constant {i32}
 declare ptr addrspace(1) @_bal_panic_construct(i64) cold
 declare void @_bal_panic(ptr addrspace(1)) noreturn cold
-declare i1 @_bal_type_contains(ptr, ptr addrspace(1)) readonly
-declare {ptr addrspace(1), i64} @_bal_decimal_add(ptr addrspace(1), ptr addrspace(1)) readonly
+declare i1 @_bal_type_contains(ptr readonly, ptr addrspace(1) readonly)
+declare {ptr addrspace(1), i64} @_bal_decimal_add(ptr addrspace(1) readonly, ptr addrspace(1))
 declare ptr addrspace(1) @_bal_list_construct_8(ptr, i64)
 declare void @_Bb02ioprintln(ptr addrspace(1))
 define internal ptr addrspace(1) @_B_foo(ptr addrspace(1) %0) !dbg !5 {

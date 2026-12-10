@@ -4,9 +4,9 @@
 declare ptr addrspace(1) @_bal_panic_construct(i64) cold
 declare void @_bal_panic(ptr addrspace(1)) noreturn cold
 declare ptr addrspace(1) @_bal_list_construct_8(ptr, i64)
-declare ptr addrspace(1) @llvm.ptrmask.p1.i64(ptr addrspace(1), i64) nocallback nofree nosync nounwind readnone speculatable willreturn
-declare i64 @_bal_array_exact_int_compare(ptr addrspace(1), ptr addrspace(1)) readonly
-declare i64 @_bal_array_int_compare(ptr addrspace(1), ptr addrspace(1)) readonly
+declare ptr addrspace(1) @llvm.ptrmask.p1.i64(ptr addrspace(1), i64) nocallback nofree nosync nounwind speculatable willreturn memory(none)
+declare i64 @_bal_array_exact_int_compare(ptr addrspace(1) readonly, ptr addrspace(1) readonly)
+declare i64 @_bal_array_int_compare(ptr addrspace(1) readonly, ptr addrspace(1) readonly)
 declare void @_Bb02ioprintln(ptr addrspace(1))
 define void @_B04rootmain() !dbg !5 {
   %a = alloca ptr addrspace(1)

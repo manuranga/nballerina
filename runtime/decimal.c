@@ -4,7 +4,7 @@
 #include <math.h>
 #include "balrt.h"
 #include "third-party/decNumber/decQuad.h"
-#include "third-party/dtoa/emyg_dtoa.h"
+#include "third-party/ryu/ryu/ryu.h"
 
 typedef GC decQuad *DecimalPtr;
 
@@ -31,7 +31,14 @@ static inline void initContext(decContext *cx) {
     cx->round = DEC_ROUND_HALF_EVEN;
 }
 
+// In X3.274, unlike IEEE 754-2008, adding a zero does not pad the other operand to the zero's exponent.
 TaggedPtrPanicCode _bal_decimal_add(TaggedPtr tp1, TaggedPtr tp2) {
+    if (decQuadIsZero(taggedToDecQuad(tp1))) {
+        return (TaggedPtrPanicCode){ tp2, 0 };
+    }
+    if (decQuadIsZero(taggedToDecQuad(tp2))) {
+        return (TaggedPtrPanicCode){ tp1, 0 };
+    }
     decQuad d;
     decContext cx;
     initContext(&cx);
@@ -40,6 +47,12 @@ TaggedPtrPanicCode _bal_decimal_add(TaggedPtr tp1, TaggedPtr tp2) {
 }
 
 TaggedPtrPanicCode _bal_decimal_sub(TaggedPtr tp1, TaggedPtr tp2) {
+    if (decQuadIsZero(taggedToDecQuad(tp2))) {
+        return (TaggedPtrPanicCode){ tp1, 0 };
+    }
+    if (decQuadIsZero(taggedToDecQuad(tp1))) {
+        return (TaggedPtrPanicCode){ _bal_decimal_neg(tp2), 0 };
+    }
     decQuad d;
     decContext cx;
     initContext(&cx);
@@ -207,8 +220,8 @@ TaggedPtrPanicCode _bal_decimal_from_float(double val) {
         result.ptr = createDecimal(&d);
         return result;
     }
-    char str[EMYG_DTOA_BUFFER_LEN];
-    emyg_dtoa_non_special(val, str);
+    char str[25];
+    d2s_buffered(val, str);
     decContext cx;
     initContext(&cx);
     decQuadFromString(&d, str, &cx);

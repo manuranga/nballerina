@@ -214,7 +214,7 @@ public type AssignTmpRegister readonly & record {|
 public type CapturedRegister readonly & record {|
     *RegisterBase;
     CAPTURED_REGISTER_KIND kind = CAPTURED_REGISTER_KIND;
-    DeclRegister|CapturedRegister captured;
+    CapturableRegister captured;
     RegisterScope scope;
     string name;
 |};
@@ -261,7 +261,7 @@ public function createNarrowRegister(FunctionCode code, SemType semType, Registe
     return r;
 }
 
-public function createCapturedRegister(FunctionCode code, SemType semType, DeclRegister|CapturedRegister captured, string name, RegisterScope scope, Position? pos = ()) returns CapturedRegister {
+public function createCapturedRegister(FunctionCode code, SemType semType, CapturableRegister captured, string name, RegisterScope scope, Position? pos = ()) returns CapturedRegister {
     CapturedRegister r = { number: code.registers.length(), captured, semType, pos, scope, name };
     code.registers.push(r);
     return r;
@@ -345,8 +345,8 @@ public enum InsnName {
     INSN_PANIC
 }
 
-# All instructions are a subtype of this.
-public type InsnBase record {
+# The fields common to all instructions.
+public type InsnBase record {|
     # The name of the instruction.
     # The name says what kind of instruction it is.
     # Whether an instruction is a terminator or a PPI is determined
@@ -354,7 +354,7 @@ public type InsnBase record {
     InsnName name;
     # Position based on the AST node that generated the instruction
     Position pos;
-};
+|};
 
 public type ResultInsnBase record {|
     *InsnBase;
@@ -660,7 +660,7 @@ public type FunctionOperand FunctionConstOperand|Register;
 # A t:FunctionSignature represents the parameter types after the list has been
 # constructed for the rest parameter.
 # SUBSET We do not yet support functions with a return type of never
-public type CallInsnBase record {
+public type CallInsnBase record {|
     *ResultInsnBase;
     # The name of call instruction.
     INSN_CALL_DIRECT|INSN_CALL_INDIRECT name;
@@ -668,7 +668,7 @@ public type CallInsnBase record {
     # The first member of the list is the function to be called;
     # the remaining members are the arguments.
     [FunctionOperand, Operand...] operands;
-};
+|};
 
 # Call a function, when the function value is constant.
 # This means that the function to be called is known at compile-time.
@@ -699,7 +699,8 @@ public type CallIndirectInsn readonly & record {|
     boolean restParamIsList;
 |};
 
-public type CapturableRegister CapturedRegister|DeclRegister;
+# A NarrowRegister is captured by value, so it must not narrow a VarRegister.
+public type CapturableRegister CapturedRegister|DeclRegister|NarrowRegister;
 
 # Create a function value from an AnonFunction.
 # The operands are the values for the captured registers.
@@ -755,6 +756,10 @@ public type TypeTestInsn readonly & record {|
     boolean negated;
 |};
 
+# Branch to one of two labels depending on whether operand belongs to semType,
+# narrowing operand to ifTrueRegister or ifFalseRegister on entry to the destination.
+# The TypeCondBranchInsn is the only predecessor of ifTrue and of ifFalse.
+# This is a terminator.
 public type TypeCondBranchInsn readonly & record {|
     *InsnBase;
     INSN_TYPE_COND_BRANCH name = INSN_TYPE_COND_BRANCH;

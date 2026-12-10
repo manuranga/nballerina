@@ -24,11 +24,14 @@ type ExprEffect record {|
     bir:Operand result;
     // This is non-nil when the expression is a variable reference.
     Binding? binding = ();
+    // This is non-nil when the broad type may differ from the type of result.
+    t:SemType? broadType = ();
 |};
 
 type DeclBinding record {|
     string name;
-    bir:DeclRegister reg;
+    // A CapturedRegister for a closure's view of a variable of an enclosing function that is never assigned
+    bir:DeclRegister|bir:CapturedRegister reg;
     boolean isFinal;
     boolean used = false;
 |};
@@ -57,29 +60,34 @@ type BindingChain record {|
     BindingChain? prev;
 |};
 
-// Linked list of incoming branches to a TypeMerger
+// Linked list of incoming branches to a TypeMergeInsn
 type TypeMergerOrigin record {|
     TypeMergerOrigin? prev;
     bir:Label label;
     BindingChain? bindings;
 |};
 
-// A partially constructed potential TypeMergeInsn
-type TypeMerger record {|
-    TypeMergerOrigin? origins = ();
-    bir:BasicBlock dest;
+// A block through which control leaves a condition
+type CondExit record {|
+    // Not yet terminated
+    bir:BasicBlock block;
+    BindingChain? bindings;
+    // The only predecessor of `block`, when `block` is empty and other blocks may branch to it
+    bir:Label? pred = ();
 |};
+
+// Exits to be joined into one block, with a potential TypeMergeInsn
+type TypeMerger CondExit[];
 
 type TypeMergerPair record {|
     TypeMerger? trueMerger = ();
     TypeMerger? falseMerger = ();
+    // True when only one TypeMerger is non-nil, but the broad type is boolean
+    boolean broadBoolean = false;
 |};
 
 // At least one TypeMerger is non-nil
 type CondExprEffect TypeMergerPair;
-
-// One and only one TypeMerger is non-nil
-type PrevTypeMergers TypeMergerPair;
 
 type BooleanExprEffect record {|
     *ExprEffect;
@@ -133,8 +141,8 @@ class ExprContext {
         return err:semantic(msg, loc=self.location(pos), cause=cause, defnName=self.defn.name);
     }
 
-    function unimplementedErr(d:Message msg, Position|Range pos, error? cause = ()) returns err:Unimplemented {
-        return err:unimplemented(msg, loc=self.location(pos), cause=cause, defnName=self.defn.name);
+    function unimplementedErr(d:UnimplementedId id, d:Message msg, Position|Range pos, error? cause = ()) returns err:Unimplemented {
+        return err:unimplemented(id, msg, loc=self.location(pos), cause=cause, defnName=self.defn.name);
     }
 
     private function location(Position|Range pos) returns d:Location {
@@ -145,8 +153,8 @@ class ExprContext {
         return self.file.qNameRange(startPos);
     }
 
-    function resolveTypeDesc(s:TypeDesc td) returns t:SemType|ResolveTypeError {
-        return resolveSubsetTypeDesc(self.mod, self.defn, td);
+    function resolveTypeDesc(s:TypeDesc typeDesc) returns t:SemType|ResolveTypeError {
+        return resolveSubsetTypeDesc(self.mod, self.defn, typeDesc);
     }
 
     function createTmpRegister(bir:SemType t, Position? pos = ()) returns bir:TmpRegister {
@@ -162,12 +170,12 @@ class ExprContext {
         // we need to check if the register captured by the child is in this function
         // if not we need to capture that register as well
         if self.registerInCurrentFunction(capturedReg) {
-            if capturedReg is bir:DeclRegister {
+            if capturedReg is bir:VarRegister {
                 self.stmtContext().markAsCaptured(capturedReg);
             }
             return capturedReg;
         }
-        return self.getCaptureRegister(capturedReg.semType, capturedReg);
+        return self.stmtContext().getCaptureRegister(capturedReg.semType, capturedReg);
     }
 
     function markAsDirectRef(bir:VarRegister register) {
@@ -178,7 +186,7 @@ class ExprContext {
         self.stmtContext().markCaptureInsn();
     }
 
-    function isCaptured(bir:DeclRegister register) returns boolean {
+    function isCaptured(bir:VarRegister register) returns boolean {
         return self.stmtContext().isCaptured(register);
     }
 
@@ -190,8 +198,8 @@ class ExprContext {
         return bir:createNarrowRegister(self.code, t, underlying, pos);
     }
 
-    function getCaptureRegister(bir:SemType t, bir:CapturableRegister underlying, Position? pos = ()) returns bir:CapturedRegister {
-        return self.stmtContext().getCaptureRegister(t, underlying, pos);
+    function getBindingCaptureRegister(Binding binding, Position? pos = ()) returns bir:CapturedRegister {
+        return self.stmtContext().getBindingCaptureRegister(binding, pos);
     }
 
     function createBasicBlock(string? name = ()) returns bir:BasicBlock {
@@ -213,7 +221,7 @@ class ExprContext {
         return <StmtContext>self.sc;
     }
 
-    function lookupLocalVarRef(string varName, Position pos) returns t:SingleValue|BindingLookupResult|bir:FunctionRef|CodeGenError {
+    function lookupLocalVarRef(string varName, Position pos) returns t:SingleValue|BindingLookupResult|bir:FunctionRef|s:TypeDefn|CodeGenError {
         return check lookupLocalVarRef(self, self.mod, varName, self.bindings, pos);
     }
 
@@ -229,9 +237,9 @@ class ExprContext {
 }
 
 function codeGenExprForBoolean(ExprContext cx, bir:BasicBlock bb, s:Expr expr) returns CodeGenError|BooleanExprEffect {
-    var { result, block } = check codeGenExpr(cx, bb, t:BOOLEAN, expr);
+    var { result, block, broadType } = check codeGenExpr(cx, bb, t:BOOLEAN, expr);
     if result is bir:BooleanConstOperand || (result is bir:Register && t:isSubtypeSimple(result.semType, t:BOOLEAN)) {
-        return { result, block };
+        return { result, block, broadType };
     }
     return cx.semanticErr("expected boolean operand", s:range(expr));
 }
@@ -272,19 +280,25 @@ function codeGenExpr(ExprContext cx, bir:BasicBlock bb, t:SemType? expected, s:E
             return codeGenExpr(cx, bb, expected, groupedExpr);
         }
         var { opPos: pos, arithmeticOp: op, left, right } => {
-            var { lhs, rhs, nextBlock, ifNilBlock } = check codeGenBinaryNilLift(cx, expected, left, right, bb, pos);
-            return codeGenNilLiftResult(cx, check codeGenArithmeticBinaryExpr(cx, nextBlock, op, pos, lhs, rhs), ifNilBlock, pos);
+            var { lhs, rhs, nextBlock, ifNilBlocks, broadTypes } = check codeGenBinaryNilLift(cx, expected, left, right, bb, pos);
+            ExprEffect effect = codeGenNilLiftResult(cx, check codeGenArithmeticBinaryExpr(cx, nextBlock, op, pos, lhs, rhs), ifNilBlocks, pos);
+            effect.broadType = singletonTypedBroadType(effect.result.semType, broadTypes);
+            return effect;
         }
         // Negation
         { opPos: var pos, op: "-",  operand: var o } => {
-            var { operand, nextBlock, ifNilBlock } = check codeGenUnaryNilLift(cx, expected, o, bb, pos);
-            return codeGenNilLiftResult(cx, check codeGenNegateExpr(cx, nextBlock, pos, operand), ifNilBlock, pos);
+            var { operand, nextBlock, ifNilBlocks, broadTypes } = check codeGenUnaryNilLift(cx, expected, o, bb, pos);
+            ExprEffect effect = codeGenNilLiftResult(cx, check codeGenNegateExpr(cx, nextBlock, pos, operand), ifNilBlocks, pos);
+            effect.broadType = singletonTypedBroadType(effect.result.semType, broadTypes);
+            return effect;
         }
         // Bitwise complement
         { opPos: var pos, op: "~",  operand: var o } => {
-            var { operand, nextBlock, ifNilBlock } = check codeGenUnaryNilLift(cx, expected, o, bb, pos);
+            var { operand, nextBlock, ifNilBlocks, broadTypes } = check codeGenUnaryNilLift(cx, expected, o, bb, pos);
             bir:IntOperand intOperand = check validIntOperand(cx, operand, o);
-            return codeGenNilLiftResult(cx, check codeGenComplementExpr(cx, nextBlock, pos, intOperand), ifNilBlock, pos);
+            ExprEffect effect = codeGenNilLiftResult(cx, check codeGenComplementExpr(cx, nextBlock, pos, intOperand), ifNilBlocks, pos);
+            effect.broadType = singletonTypedBroadType(effect.result.semType, broadTypes);
+            return effect;
         }
         { opPos: var pos, op: "!",  operand: var o } => {
             return codeGenLogicalNotExpr(cx, bb, pos, o);
@@ -297,16 +311,21 @@ function codeGenExpr(ExprContext cx, bir:BasicBlock bb, t:SemType? expected, s:E
             return booleanEffectFromCondEffect(cx, check codeGenLogicalBinaryExpr(cx, bb, op, pos, left, right), pos);
         }
         var { opPos: pos, bitwiseOp: op, left, right } => {
-            var { lhs, rhs, nextBlock, ifNilBlock } = check codeGenBinaryNilLift(cx, expected, left, right, bb, pos);
+            var { lhs, rhs, nextBlock, ifNilBlocks, broadTypes } = check codeGenBinaryNilLift(cx, expected, left, right, bb, pos);
             bir:IntOperand l = check validIntOperand(cx, lhs, left);
             bir:IntOperand r = check validIntOperand(cx, rhs, right);
-            return codeGenNilLiftResult(cx, check codeGenBitwiseBinaryExpr(cx, nextBlock, op, pos, l, r), ifNilBlock, pos);
+            ExprEffect effect = codeGenNilLiftResult(cx, check codeGenBitwiseBinaryExpr(cx, nextBlock, op, pos, l, r), ifNilBlocks, pos);
+            t:SemType broadType = bitwiseResultType(cx.mod.tc, op, t:diff(broadTypes[0], t:NIL), t:diff(broadTypes[1], t:NIL));
+            effect.broadType = singletonTypedBroadType(effect.result.semType, broadTypes, t:union(broadType, t:intersect(effect.result.semType, t:NIL)));
+            return effect;
         }
         // Equality appearing in a non-conditional stmt, eg: `x = y == 1;` no narrowing is possible
         var { opPos: pos, equalityOp: op, left, right } => {
-            var { result: l, block: block1 } = check codeGenExpr(cx, bb, (), left);
-            var { result: r, block: nextBlock } = check codeGenExpr(cx, block1, (), right);
-            return codeGenEqualityExpr(cx, nextBlock, op, pos, l, r);
+            ExprEffect l = check codeGenExpr(cx, bb, (), left);
+            ExprEffect r = check codeGenExpr(cx, l.block, (), right);
+            BooleanExprEffect effect = check codeGenEqualityExpr(cx, r.block, op, pos, l.result, r.result);
+            effect.broadType = singletonTypedBroadType(effect.result.semType, [effectBroadType(l), effectBroadType(r)]);
+            return effect;
         }
         var { opPos: pos, relationalOp: op, left, right } => {
             return codeGenRelationalExpr(cx, bb, op, pos, left, right);
@@ -317,7 +336,7 @@ function codeGenExpr(ExprContext cx, bir:BasicBlock bb, t:SemType? expected, s:E
         }
         // Type test
         var { td, left, negated, kwPos:pos } => {
-            return codeGenTypeTest(cx, bb, expected, td, left, negated, pos);
+            return codeGenTypeTest(cx, bb, td, left, negated, pos);
         }
         // Variable reference
         // JBUG #33309 does not work as match pattern
@@ -369,17 +388,15 @@ function codeGenExpr(ExprContext cx, bir:BasicBlock bb, t:SemType? expected, s:E
         }
         // Literal
         var { value } => {
-            return { result: { value, semType: t:singleton(cx.mod.tc, value) }, block: bb };
+            return literalEffect(cx, bb, value);
         }
         // Int literal
         var { digits, base, startPos: pos } => {
-            bir:SingleValueConstOperand result = singletonOperand(cx, check intLiteralValue(cx, expected, base, digits, pos));
-            return { result, block: bb };
+            return literalEffect(cx, bb, check intLiteralValue(cx, expected, base, digits, pos));
         }
         // FP literal
         var { untypedLiteral, typeSuffix, startPos: pos } => {
-            bir:SingleValueConstOperand result = singletonOperand(cx, check fpLiteralValue(cx, expected, untypedLiteral, typeSuffix, pos));
-            return { result, block: bb };
+            return literalEffect(cx, bb, check fpLiteralValue(cx, expected, untypedLiteral, typeSuffix, pos));
         }
     }
     panic err:impossible("unrecognized expression type in code gen: " +  s:exprToString(expr));
@@ -389,47 +406,56 @@ function booleanEffectFromCondEffect(ExprContext cx, CondExprEffect effect, Posi
     var { trueMerger, falseMerger } = effect;
     if trueMerger == () || falseMerger == () {
         var [constCond, merger] = typeMergerPairSingleton(effect);
-        return constBooleanExprEffect(cx, merger.dest, constCond, VALUE_CONST | VALUE_SINGLE_SHAPE);
+        BooleanExprEffect result = constBooleanExprEffect(cx, codeGenTypeMergeFromMerger(cx, merger, pos).block, constCond, VALUE_CONST | VALUE_SINGLE_SHAPE);
+        result.broadType = effect.broadBoolean ? t:BOOLEAN : ();
+        return result;
     }
     else {
         bir:AssignTmpRegister result = cx.createAssignTmpRegister(t:BOOLEAN, pos);
         bir:BasicBlock contBlock = cx.createBasicBlock();
-        addAssignAndBranch(cx, true, trueMerger.dest, result, contBlock.label, pos);
-        addAssignAndBranch(cx, false, falseMerger.dest, result, contBlock.label, pos);
+        addAssignAndBranch(cx, true, trueMerger, result, contBlock.label, pos);
+        addAssignAndBranch(cx, false, falseMerger, result, contBlock.label, pos);
         return { block: contBlock, result };
     }
 }
 
-function addAssignAndBranch(ExprContext cx, boolean value, bir:BasicBlock block, bir:AssignTmpRegister result, bir:Label contBlock, Position pos) {
+function addAssignAndBranch(ExprContext cx, boolean value, TypeMerger merger, bir:AssignTmpRegister result, bir:Label contBlock, Position pos) {
     bir:AssignInsn assignInsn = { operand: singletonOperand(cx, value), pos, result };
     bir:BranchInsn brInsn = { dest: contBlock, pos };
-    block.insns.push(assignInsn, brInsn);
+    foreach var exit in merger {
+        exit.block.insns.push(assignInsn, brInsn);
+    }
 }
 
-function codeGenExprForCond(ExprContext cx, bir:BasicBlock bb, s:Expr expr, PrevTypeMergers? prevs = ()) returns CodeGenError|CondExprEffect {
+function codeGenExprForCond(ExprContext cx, bir:BasicBlock bb, s:Expr expr) returns CodeGenError|CondExprEffect {
     bir:BooleanOperand operand;
     bir:BasicBlock block;
+    t:SemType? broadType;
 
     match expr {
         var { expr: groupedExpr } => {
-            return codeGenExprForCond(cx, bb, groupedExpr, prevs);
+            return codeGenExprForCond(cx, bb, groupedExpr);
         }
         var { td, left, negated, kwPos: pos } => {
             t:SemType semType = check cx.resolveTypeDesc(td);
-            var { result , block: nextBlock, binding } = check codeGenExpr(cx, bb, (), left);
+            ExprEffect operandEffect = check codeGenExpr(cx, bb, (), left);
+            Binding? binding = operandEffect.binding;
             if binding != () {
-                return codeGenTypeTestForCond(cx, nextBlock, semType, binding, negated, pos, prevs);
+                return codeGenTypeTestForCond(cx, operandEffect.block, semType, binding, negated, pos);
             }
             else {
-                { result: operand, block } = check finishCodeGenTypeTest(cx, semType, result, nextBlock, negated, pos);
+                { result: operand, block, broadType } = check finishCodeGenTypeTest(cx, semType, operandEffect, negated, pos);
             }
         }
         var { opPos: pos, logicalOp: op, left, right } => {
-            return codeGenLogicalBinaryExpr(cx, bb, op, pos, left, right, prevs);
+            return codeGenLogicalBinaryExpr(cx, bb, op, pos, left, right);
         }
         var { opPos: pos, equalityOp: op, left, right } => {
-            var { result: l, block: block1, binding: lBinding } = check codeGenExpr(cx, bb, (), left);
-            var { result: r, block: nextBlock, binding: rBinding } = check codeGenExpr(cx, block1, (), right);
+            ExprEffect lEffect = check codeGenExpr(cx, bb, (), left);
+            ExprEffect rEffect = check codeGenExpr(cx, lEffect.block, (), right);
+            var { result: l, binding: lBinding } = lEffect;
+            var { result: r, block: nextBlock, binding: rBinding } = rEffect;
+            t:SemType[] broadTypes = [effectBroadType(lEffect), effectBroadType(rEffect)];
             boolean exact = op.length() == 3;
             [Binding, t:SingleValue]? narrowingCompare = ();
             if !exact {
@@ -445,29 +471,33 @@ function codeGenExprForCond(ExprContext cx, bir:BasicBlock bb, s:Expr expr, Prev
             boolean negated = op.startsWith("!");
             if narrowingCompare == () {
                 { result: operand, block } = check codeGenEqualityExpr(cx, nextBlock, op, pos, l, r);
+                broadType = singletonTypedBroadType(operand.semType, broadTypes);
             }
             else {
                 t:Context tc = cx.mod.tc;
                 var [binding, value] = narrowingCompare;
                 t:SemType ty = t:singleton(tc, value);
-                CondExprEffect result = check codeGenTypeTestForCond(cx, nextBlock, ty, binding, negated, pos, prevs);
+                CondExprEffect result = check codeGenTypeTestForCond(cx, nextBlock, ty, binding, negated, pos);
                 TypeMerger? taken = negated ? result.falseMerger : result.trueMerger;
                 if taken == () {
                     return cx.semanticErr(`intersection of operands of operator ${op} is empty`, pos);
                 }
+                result.broadBoolean = singletonTypedBroadType(t:BOOLEAN, broadTypes) != ();
                 return result;
             }
         }
         { opPos: var pos, op: "!",  operand: var o } => {
-            return codeGenLogicalNotExprForCond(cx, bb, pos, o, prevs);
+            return codeGenLogicalNotExprForCond(cx, bb, pos, o);
         }
         _ => {
-            { result: operand, block } = check codeGenExprForBoolean(cx, bb, expr);
+            { result: operand, block, broadType } = check codeGenExprForBoolean(cx, bb, expr);
         }
     }
     var [value, flags] = booleanOperandValue(operand);
     if (flags & VALUE_SINGLE_SHAPE) != 0 {
-        return codeGenConstCond(cx, block, value, prevs, expr.startPos);
+        CondExprEffect effect = codeGenConstCond(cx, block, value);
+        effect.broadBoolean = broadType != () && t:singleShape(broadType) == ();
+        return effect;
     }
     bir:Register result;
     if flags != 0 {
@@ -496,15 +526,18 @@ function codeGenExprForCond(ExprContext cx, bir:BasicBlock bb, s:Expr expr, Prev
     else {
         result = <bir:Register>operand;
     }
-    TypeMerger trueMerger = createMerger(cx, block.label, prevs?.trueMerger);
-    TypeMerger falseMerger = createMerger(cx, block.label, prevs?.falseMerger);
-    bir:CondBranchInsn condBranch = { operand: result, ifTrue: trueMerger.dest.label, ifFalse: falseMerger.dest.label, pos: expr.startPos };
+    bir:BasicBlock ifTrue = cx.createBasicBlock();
+    bir:BasicBlock ifFalse = cx.createBasicBlock();
+    bir:CondBranchInsn condBranch = { operand: result, ifTrue: ifTrue.label, ifFalse: ifFalse.label, pos: expr.startPos };
     block.insns.push(condBranch);
-    return { trueMerger, falseMerger };
+    return {
+        trueMerger: [{ block: ifTrue, bindings: cx.bindings, pred: block.label }],
+        falseMerger: [{ block: ifFalse, bindings: cx.bindings, pred: block.label }]
+    };
 }
 
-function codeGenNilLiftResult(ExprContext cx, ExprEffect nonNilEffect, bir:BasicBlock? ifNilBlock, Position pos) returns ExprEffect {
-    if ifNilBlock == () {
+function codeGenNilLiftResult(ExprContext cx, ExprEffect nonNilEffect, bir:BasicBlock[] ifNilBlocks, Position pos) returns ExprEffect {
+    if ifNilBlocks.length() == 0 {
         return nonNilEffect;
     }
     else {
@@ -514,9 +547,10 @@ function codeGenNilLiftResult(ExprContext cx, ExprEffect nonNilEffect, bir:Basic
 
         bir:AssignTmpRegister result = cx.createAssignTmpRegister(t:union(operandSemType(cx.mod.tc, nonNilResult), t:NIL), pos);
         bir:AssignInsn nilAssign = { result, operand: bir:NIL_OPERAND, pos };
-        ifNilBlock.insns.push(nilAssign);
         bir:BranchInsn branchInsn = { dest: block.label, pos };
-        ifNilBlock.insns.push(branchInsn);
+        foreach var ifNilBlock in ifNilBlocks {
+            ifNilBlock.insns.push(nilAssign, branchInsn);
+        }
 
         bir:AssignInsn valAssign = { result, operand: nonNilResult, pos };
         nonNilBlock.insns.push(valAssign);
@@ -528,66 +562,75 @@ function codeGenNilLiftResult(ExprContext cx, ExprEffect nonNilEffect, bir:Basic
 type NilLiftResult record {|
     bir:Operand[] operands;
     bir:BasicBlock nextBlock;
-    bir:BasicBlock? ifNilBlock;
+    bir:BasicBlock[] ifNilBlocks;
+    t:SemType[] broadTypes;
 |};
 
 type BinaryNilLiftResult record {|
     bir:Operand lhs;
     bir:Operand rhs;
     bir:BasicBlock nextBlock;
-    bir:BasicBlock? ifNilBlock = ();
+    bir:BasicBlock[] ifNilBlocks;
+    t:SemType[] broadTypes;
 |};
 
 type UnaryNilLiftResult record {|
     bir:Operand operand;
     bir:BasicBlock nextBlock;
-    bir:BasicBlock? ifNilBlock = ();
+    bir:BasicBlock[] ifNilBlocks;
+    t:SemType[] broadTypes;
 |};
 
 function codeGenBinaryNilLift(ExprContext cx, t:SemType? expected, s:Expr left, s:Expr right, bir:BasicBlock bb, Position pos) returns BinaryNilLiftResult|CodeGenError {
-    var { operands, nextBlock, ifNilBlock } = check codeGenNilLift(cx, expected, [left, right], bb, pos);
-    return { lhs: operands[0], rhs: operands[1], nextBlock, ifNilBlock };
+    var { operands, nextBlock, ifNilBlocks, broadTypes } = check codeGenNilLift(cx, expected, [left, right], bb, pos);
+    return { lhs: operands[0], rhs: operands[1], nextBlock, ifNilBlocks, broadTypes };
 }
 
 function codeGenUnaryNilLift(ExprContext cx, t:SemType? expected, s:Expr operand, bir:BasicBlock bb, Position pos) returns UnaryNilLiftResult|CodeGenError {
-    var { operands, nextBlock, ifNilBlock } = check codeGenNilLift(cx, expected, [operand], bb, pos);
-    return { operand: operands[0], nextBlock, ifNilBlock };
+    var { operands, nextBlock, ifNilBlocks, broadTypes } = check codeGenNilLift(cx, expected, [operand], bb, pos);
+    return { operand: operands[0], nextBlock, ifNilBlocks, broadTypes };
 }
 
 function codeGenNilLift(ExprContext cx, t:SemType? expected, s:Expr[] operands, bir:BasicBlock bb, Position pos) returns NilLiftResult|CodeGenError {
-    bir:BasicBlock? ifNilBlock = ();
+    bir:BasicBlock[] ifNilBlocks = [];
     bir:BasicBlock currentBlock = bb;
     bir:Operand[] newOperands = [];
+    t:SemType[] broadTypes = [];
     foreach s:Expr operandExpr in operands {
-        var { result: operand, block } = check codeGenExpr(cx, currentBlock, expected, operandExpr);
-        currentBlock = block;
-        newOperands.push(operand);
+        ExprEffect effect = check codeGenExpr(cx, currentBlock, expected, operandExpr);
+        currentBlock = effect.block;
+        newOperands.push(effect.result);
+        broadTypes.push(effectBroadType(effect));
     }
-    bir:BasicBlock nextBlock = currentBlock;
     foreach int i in 0 ..< newOperands.length() {
         bir:Operand operand = newOperands[i];
         if operand is bir:Register && t:containsNil(operand.semType) {
-            nextBlock = cx.createBasicBlock();
-            t:SemType baseType = t:diff(operand.semType, t:NIL);
-            bir:NarrowRegister ifTrueRegister = cx.createNarrowRegister(t:NIL, operand);
-            bir:NarrowRegister ifFalseRegister = cx.createNarrowRegister(baseType, operand);
-            newOperands[i] = ifFalseRegister;
-            bir:BasicBlock ifTrueBlock = maybeCreateBasicBlock(cx, ifNilBlock);
-            ifNilBlock = ifTrueBlock;
-            bir:TypeCondBranchInsn branchInsn = {
-                operand,
-                semType: t:NIL,
-                ifTrue: ifTrueBlock.label,
-                ifFalse: nextBlock.label,
-                ifTrueRegister,
-                ifFalseRegister,
-                pos
-            };
-            currentBlock.insns.push(branchInsn);
+            var [nonNil, nextBlock, ifNilBlock] = codeGenNilBranch(cx, currentBlock, operand, pos);
+            newOperands[i] = nonNil;
             currentBlock = nextBlock;
+            ifNilBlocks.push(ifNilBlock);
         }
     }
-    return { operands: newOperands, nextBlock, ifNilBlock };
+    return { operands: newOperands, nextBlock: currentBlock, ifNilBlocks, broadTypes };
+}
+
+// Returns the operand narrowed to non-nil, the block where it is not nil, and the block where it is nil
+function codeGenNilBranch(ExprContext cx, bir:BasicBlock block, bir:Register operand, Position pos) returns [bir:NarrowRegister, bir:BasicBlock, bir:BasicBlock] {
+    bir:BasicBlock nextBlock = cx.createBasicBlock();
+    bir:NarrowRegister ifTrueRegister = cx.createNarrowRegister(t:NIL, operand);
+    bir:NarrowRegister ifFalseRegister = cx.createNarrowRegister(t:diff(operand.semType, t:NIL), operand);
+    bir:BasicBlock ifNilBlock = cx.createBasicBlock();
+    bir:TypeCondBranchInsn branchInsn = {
+        operand,
+        semType: t:NIL,
+        ifTrue: ifNilBlock.label,
+        ifFalse: nextBlock.label,
+        ifTrueRegister,
+        ifFalseRegister,
+        pos
+    };
+    block.insns.push(branchInsn);
+    return [ifFalseRegister, nextBlock, ifNilBlock];
 }
 
 type MappingAccessType "."|"["|"fill";
@@ -623,10 +666,18 @@ function codeGenFieldAccessExpr(ExprContext cx, bir:BasicBlock nextBlock, Positi
     if l is bir:Register && t:isSubtypeSimple(l.semType, t:MAPPING)  {
         return codeGenMappingGet(cx, nextBlock, l, ".", singletonStringOperand(cx.mod.tc, fieldName), pos);
     }
+    if l is bir:Register && t:isSubtypeSimple(l.semType, t:OBJECT) {
+        // SUBSET no object values
+        return cx.unimplementedErr("object-field-access", "field access on object is not implemented", pos);
+    }
     return cx.semanticErr("can only apply field access to mapping", pos=pos);
 }
 
 function codeGenMemberAccessExpr(ExprContext cx, bir:BasicBlock block1, Position pos, bir:Operand l, s:Expr index, boolean fill=false) returns CodeGenError|ExprEffect {
+    if !fill && t:isSubtypeSimple(operandSemType(cx.mod.tc, l), t:NIL) {
+        var { block } = check codeGenExprForString(cx, block1, index);
+        return { result: bir:NIL_OPERAND, block };
+    }
     if l is bir:Register {
         if t:isSubtypeSimple(l.semType, t:LIST) {
             var { result: r, block: nextBlock } = check codeGenExprForInt(cx, block1, index);
@@ -644,8 +695,13 @@ function codeGenMemberAccessExpr(ExprContext cx, bir:BasicBlock block1, Position
             var { result: r, block: nextBlock } = check codeGenExprForString(cx, block1, index);
             return codeGenMappingGet(cx, nextBlock, l, fill ? "fill" : "[", r, pos);
         }
+        else if !fill && t:isSubtypeSimple(l.semType, t:MAPPING | t:NIL) {
+            var { result: r, block: block2 } = check codeGenExprForString(cx, block1, index);
+            var [mapping, nextBlock, ifNilBlock] = codeGenNilBranch(cx, block2, l, pos);
+            return codeGenNilLiftResult(cx, check codeGenMappingGet(cx, nextBlock, mapping, "[", r, pos), [ifNilBlock], pos);
+        }
         else if t:isSubtypeSimple(l.semType, t:STRING) {
-            return cx.unimplementedErr("not implemented: member access on string", pos=pos);
+            return cx.unimplementedErr("string-member-access", "not implemented: member access on string", pos=pos);
         }
     }
     return cx.semanticErr("can only apply member access to list or mapping", pos=pos);     
@@ -718,8 +774,9 @@ function codeGenNegateExpr(ExprContext cx, bir:BasicBlock nextBlock, Position po
     return { result, block: nextBlock };
 }
 
-function codeGenArithmeticBinaryExpr(ExprContext cx, bir:BasicBlock bb, bir:ArithmeticBinaryOp op, Position pos, bir:Operand lhs, bir:Operand rhs) returns CodeGenError|ExprEffect {
-    ArithmeticOperandPair? pair = arithmeticOperandPair(lhs, rhs);
+function codeGenArithmeticBinaryExpr(ExprContext cx, bir:BasicBlock startBlock, bir:ArithmeticBinaryOp op, Position pos, bir:Operand lhs, bir:Operand rhs) returns CodeGenError|ExprEffect {
+    var [convertedLhs, convertedRhs, bb] = check codeGenMixedNumericConvert(cx, startBlock, op, pos, lhs, rhs);
+    ArithmeticOperandPair? pair = arithmeticOperandPair(convertedLhs, convertedRhs);
     bir:TmpRegister result;
     if pair is IntOperandPair {
         readonly & bir:IntOperand[2] operands = pair[1];
@@ -805,6 +862,31 @@ function codeGenArithmeticBinaryExpr(ExprContext cx, bir:BasicBlock bb, bir:Arit
     return { result, block: bb };
 }
 
+// Converts an int operand to the type of a float or decimal operand: either operand for `*`, only the right one for `/` and `%`.
+function codeGenMixedNumericConvert(ExprContext cx, bir:BasicBlock bb, bir:ArithmeticBinaryOp op, Position pos, bir:Operand lhs, bir:Operand rhs) returns CodeGenError|[bir:Operand, bir:Operand, bir:BasicBlock] {
+    t:BasicTypeBitSet? lhsType = fractionalType(lhs);
+    if lhsType != () && op is "*"|"/"|"%" && t:isSubtypeSimple(rhs.semType, t:INT) {
+        var { result, block } = check codeGenNumericConvert(cx, bb, rhs, lhsType, pos);
+        return [lhs, result, block];
+    }
+    t:BasicTypeBitSet? rhsType = fractionalType(rhs);
+    if rhsType != () && op == "*" && t:isSubtypeSimple(lhs.semType, t:INT) {
+        var { result, block } = check codeGenNumericConvert(cx, bb, lhs, rhsType, pos);
+        return [result, rhs, block];
+    }
+    return [lhs, rhs, bb];
+}
+
+function fractionalType(bir:Operand operand) returns t:BasicTypeBitSet? {
+    if t:isSubtypeSimple(operand.semType, t:FLOAT) {
+        return t:FLOAT;
+    }
+    if t:isSubtypeSimple(operand.semType, t:DECIMAL) {
+        return t:DECIMAL;
+    }
+    return ();
+}
+
 function intArithmeticOpNeverPanics(bir:ArithmeticBinaryOp op, bir:Operand[] operands) returns boolean {
     t:IntSubtypeConstraints?[] operandConstraints = from bir:Operand operand in operands select t:intSubtypeConstraints(operand.semType);
     t:IntSubtypeConstraints[] constraints = [];
@@ -838,10 +920,12 @@ function intArithmeticOpNeverPanics(bir:ArithmeticBinaryOp op, bir:Operand[] ope
 }
 
 function codeGenLogicalNotExpr(ExprContext cx, bir:BasicBlock bb, Position pos, s:Expr expr) returns CodeGenError|ExprEffect {
-    var { result: operand, block: nextBlock } = check codeGenExprForBoolean(cx, bb, expr);
+    var { result: operand, block: nextBlock, broadType } = check codeGenExprForBoolean(cx, bb, expr);
     var [value, flags] = booleanOperandValue(operand);
     if flags != 0 {
-        return constExprEffect(cx, nextBlock, !value, flags);
+        ExprEffect effect = constExprEffect(cx, nextBlock, !value, flags);
+        effect.broadType = singletonTypedBroadType(effect.result.semType, [broadType ?: operand.semType]);
+        return effect;
     }
     bir:TmpRegister result = cx.createTmpRegister(t:BOOLEAN, pos);
     bir:BooleanNotInsn insn = { operand: <bir:Register>operand, result, pos };
@@ -849,51 +933,45 @@ function codeGenLogicalNotExpr(ExprContext cx, bir:BasicBlock bb, Position pos, 
     return { result, block: nextBlock };
 }
 
-function codeGenLogicalNotExprForCond(ExprContext cx, bir:BasicBlock bb, Position pos, s:Expr expr, PrevTypeMergers? prevs) returns CodeGenError|CondExprEffect {
-    PrevTypeMergers? flipped = prevs == () ? () : { trueMerger: prevs.falseMerger, falseMerger: prevs.trueMerger };
-    var { trueMerger, falseMerger } = check codeGenExprForCond(cx, bb, expr, flipped);
-    return { trueMerger: falseMerger, falseMerger: trueMerger };
+function codeGenLogicalNotExprForCond(ExprContext cx, bir:BasicBlock bb, Position pos, s:Expr expr) returns CodeGenError|CondExprEffect {
+    var { trueMerger, falseMerger, broadBoolean } = check codeGenExprForCond(cx, bb, expr);
+    return { trueMerger: falseMerger, falseMerger: trueMerger, broadBoolean };
 }
 
-function codeGenLogicalBinaryExpr(ExprContext cx, bir:BasicBlock bb, s:BinaryLogicalOp op, Position pos, s:Expr left, s:Expr right, PrevTypeMergers? prevs = ()) returns CodeGenError|CondExprEffect {
+function codeGenLogicalBinaryExpr(ExprContext cx, bir:BasicBlock bb, s:BinaryLogicalOp op, Position pos, s:Expr left, s:Expr right) returns CodeGenError|CondExprEffect {
     boolean isOr = op == "||";
-    var lhsEffect = check codeGenExprForCond(cx, bb, left, prevs);
+    var lhsEffect = check codeGenExprForCond(cx, bb, left);
     var { trueMerger: lhsTrueMerger, falseMerger: lhsFalseMerger } = lhsEffect;
-    if lhsTrueMerger == () || lhsFalseMerger == () {
-        var [constCond, merger] = typeMergerPairSingleton(lhsEffect);
-        if constCond == isOr {
-            // Only to check errors on rhs, result is discarded.
-            bir:BasicBlock dummyBlock = cx.createDummyBasicBlock(merger.dest);
-            _ = check codeGenExprForBoolean(cx, dummyBlock, right);
-            cx.discardBasicBlocksFromDummy(dummyBlock);
-            return lhsEffect;
-        }
-        else {
-            return check codeGenExprForCond(cx, merger.dest, right, prevs);
-        }
+    TypeMerger? rhsMerger = isOr ? lhsFalseMerger : lhsTrueMerger;
+    if rhsMerger == () {
+        // Only to check errors on rhs, result is discarded.
+        bir:BasicBlock dummyBlock = cx.createDummyBasicBlock(bb);
+        _ = check codeGenExprForBoolean(cx, dummyBlock, right);
+        cx.discardBasicBlocksFromDummy(dummyBlock);
+        return lhsEffect;
     }
-    else {
-        // When compiling a chain of && or chain of ||, keep growing falseMerger or trueMerger respectively
-        [TypeMerger?, TypeMerger?, TypeMerger] [trueMerger, falseMerger, rhsMerger] = isOr ? [lhsTrueMerger, (), lhsFalseMerger] : [(), lhsFalseMerger, lhsTrueMerger];
-        // When switching from a chain of && to chain of || or vice versa we may need a type merge insn
-        var { block: rhsBlock, bindings: rhsBindings } = codeGenTypeMergeFromMerger(cx, rhsMerger, pos);
-        return codeGenExprForCond(cx.exprContext(rhsBindings), rhsBlock, right, { trueMerger, falseMerger });
+    var { block: rhsBlock, bindings: rhsBindings } = codeGenTypeMergeFromMerger(cx, rhsMerger, pos);
+    var { trueMerger, falseMerger, broadBoolean } = check codeGenExprForCond(cx.exprContext(rhsBindings), rhsBlock, right);
+    // The usual singleton typing rules need a singleton lhs
+    broadBoolean = broadBoolean || lhsEffect.broadBoolean || (isOr ? lhsTrueMerger : lhsFalseMerger) != ();
+    if isOr {
+        return { trueMerger: joinMergers(lhsTrueMerger, trueMerger), falseMerger, broadBoolean };
     }
+    return { trueMerger, falseMerger: joinMergers(lhsFalseMerger, falseMerger), broadBoolean };
+}
+
+function joinMergers(TypeMerger? m1, TypeMerger? m2) returns TypeMerger? {
+    if m1 == () || m2 == () {
+        return m1 ?: m2;
+    }
+    return [...m1, ...m2];
 }
 
 function codeGenBitwiseBinaryExpr(ExprContext cx, bir:BasicBlock bb, s:BinaryBitwiseOp op, Position pos, bir:IntOperand lhs, bir:IntOperand rhs) returns CodeGenError|ExprEffect {
     var [leftValue, leftFlags] = intOperandValue(lhs);
     var [rightValue, rightFlags] = intOperandValue(rhs);
     ValueFlags resultFlags = leftFlags & rightFlags;
-    t:SemType leftWidenedType = t:widenUnsigned(lhs.semType);
-    t:SemType rightWidenedType = t:widenUnsigned(rhs.semType);
-    t:SemType resultType;
-    if op is s:BitwiseShiftOp {
-        resultType = op is ">>"|">>>" && t:isSubtype(cx.mod.tc, leftWidenedType, t:intWidthUnsigned(32)) ? leftWidenedType : t:INT;
-    }
-    else {
-        resultType = op == "&" ? t:intersect(leftWidenedType, rightWidenedType) : t:union(leftWidenedType, rightWidenedType);
-    }
+    t:SemType resultType = bitwiseResultType(cx.mod.tc, op, lhs.semType, rhs.semType);
     if resultFlags != 0 {
         int value = bitwiseEval(op, leftValue, rightValue);
         if (resultFlags & VALUE_SINGLE_SHAPE) != 0 {
@@ -905,6 +983,17 @@ function codeGenBitwiseBinaryExpr(ExprContext cx, bir:BasicBlock bb, s:BinaryBit
     bir:IntBitwiseBinaryInsn insn = { op, pos, operands: [lhs, rhs], result };
     bb.insns.push(insn);
     return { result, block: bb };
+}
+
+function bitwiseResultType(t:Context tc, s:BinaryBitwiseOp op, t:SemType lhs, t:SemType rhs) returns t:SemType {
+    t:SemType leftWidenedType = t:widenUnsigned(lhs);
+    t:SemType rightWidenedType = t:widenUnsigned(rhs);
+    if op is s:BitwiseShiftOp {
+        return op is ">>"|">>>" && t:isSubtype(tc, leftWidenedType, t:intWidthUnsigned(32)) ? leftWidenedType : t:INT;
+    }
+    else {
+        return op == "&" ? t:intersect(leftWidenedType, rightWidenedType) : t:union(leftWidenedType, rightWidenedType);
+    }
 }
 
 function codeGenListConstructor(ExprContext cx, bir:BasicBlock bb, t:SemType? expected, s:ListConstructorExpr expr) returns CodeGenError|ExprEffect {
@@ -927,11 +1016,10 @@ function codeGenListConstructor(ExprContext cx, bir:BasicBlock bb, t:SemType? ex
     else {
         t:SemType[] memberSemTypes = [];
         foreach s:Expr member in expr.members {
-            bir:Operand operand;
-            { result: operand, block: nextBlock } = check codeGenExpr(cx, nextBlock, (), member);
-            operands.push(operand);
-            t:SemType broadType = t:singleShape(operand.semType) == () ? operand.semType : t:widenToBasicTypes(operand.semType);
-            memberSemTypes.push(broadType);
+            ExprEffect effect = check codeGenExpr(cx, nextBlock, (), member);
+            nextBlock = effect.block;
+            operands.push(effect.result);
+            memberSemTypes.push(effectBroadType(effect));
         }
         resultType = t:defineListTypeWrapped(new(), cx.mod.tc.env, memberSemTypes, memberSemTypes.length());
         atomicType = <t:ListAtomicType>t:listAtomicType(cx.mod.tc, resultType);
@@ -1061,12 +1149,11 @@ function codeGenMappingConstructor(ExprContext cx, bir:BasicBlock bb, t:SemType?
                     return cx.semanticErr(`duplicate field ${name}`, pos=f.startPos);
                 }
                 fieldPos[name] = f.startPos;
-                bir:Operand operand;
-                { result: operand, block: nextBlock } = check codeGenExpr(cx, nextBlock, (), f.value);
-                operands.push(operand);
+                ExprEffect effect = check codeGenExpr(cx, nextBlock, (), f.value);
+                nextBlock = effect.block;
+                operands.push(effect.result);
                 fieldNames.push(name);
-                t:SemType broadType = t:singleShape(operand.semType) == () ? operand.semType : t:widenToBasicTypes(operand.semType);
-                fields.push({ name, ty: broadType });
+                fields.push({ name, ty: effectBroadType(effect) });
         }
         resultType = t:defineMappingTypeWrapped(new(), cx.mod.tc.env, fields, t:NEVER);
     }
@@ -1150,8 +1237,8 @@ function codeGenErrorConstructor(ExprContext cx, bir:BasicBlock bb, t:SemType? e
 }
 
 function codeGenRelationalExpr(ExprContext cx, bir:BasicBlock bb, s:BinaryRelationalOp op, Position pos, s:Expr left, s:Expr right) returns CodeGenError|ExprEffect {
-    var { result: l, block: block1 } = check codeGenExpr(cx, bb, (), left);
-    var { result: r, block: nextBlock } = check codeGenExpr(cx, block1, (), right);
+    var { result: l, block: block1, broadType: lBroadType } = check codeGenExpr(cx, bb, (), left);
+    var { result: r, block: nextBlock, broadType: rBroadType } = check codeGenExpr(cx, block1, (), right);
     t:Context tc = cx.mod.tc;
 
     t:SemType lType = operandSemType(tc, l);
@@ -1164,7 +1251,9 @@ function codeGenRelationalExpr(ExprContext cx, bir:BasicBlock bb, s:BinaryRelati
     ValueFlags resultFlags = leftFlags & rightFlags;
     if resultFlags != 0 {
         // XXX we only need the shape
-        return constExprEffect(cx, nextBlock, check relationalEval(cx, pos, op, leftValue, rightValue), resultFlags);
+        ExprEffect effect = constExprEffect(cx, nextBlock, check relationalEval(cx, pos, op, leftValue, rightValue), resultFlags);
+        effect.broadType = singletonTypedBroadType(effect.result.semType, [lBroadType ?: lType, rBroadType ?: rType]);
+        return effect;
     }
     bir:TmpRegister result = cx.createTmpRegister(t:BOOLEAN, pos);
     bir:CompareInsn insn = { op, pos, operands: [l, r], result };
@@ -1211,14 +1300,20 @@ function codeGenEqualityExpr(ExprContext cx, bir:BasicBlock nextBlock, s:BinaryE
 function codeGenVarRefExpr(ExprContext cx, s:VarRefExpr ref, t:SemType? expected, bir:BasicBlock bb) returns CodeGenError|ExprEffect {
     bir:Operand result;
     Binding? binding;
+    // A reference to a constant has the broad type of a literal
+    t:SemType? broadType = ();
     string? prefix = ref.prefix;
     if prefix != () {
         var v = check lookupImportedVarRef(cx, prefix, ref.name, ref.qNamePos);
         if v is bir:FunctionRef {
             result = functionValOperand(cx.mod.tc, v);
         }
+        else if v is s:ResolvedConst {
+            result = singletonOperand(cx, v[1]);
+            broadType = t:constBasicType(v[1]);
+        }
         else {
-            result = singletonOperand(cx, v);
+            return typedescValueErr(cx, ref);
         }
         binding = ();
     }
@@ -1226,27 +1321,33 @@ function codeGenVarRefExpr(ExprContext cx, s:VarRefExpr ref, t:SemType? expected
         var v = check cx.lookupLocalVarRef(ref.name, ref.startPos);
         if v is t:SingleValue {
             result = singletonOperand(cx, v);
+            broadType = t:constBasicType(v);
             binding = ();
         }
         else if v is bir:FunctionRef {
             result = functionValOperand(cx.mod.tc, v);
             binding = ();
         }
+        else if v is s:TypeDefn {
+            return typedescValueErr(cx, ref);
+        }
         else {
             var { binding: b, inOuterFunction } = v;
             bir:Register bindingReg = b.reg;
             if inOuterFunction {
-                if bindingReg !is bir:CapturableRegister {
-                    panic err:impossible("unexpected underlying register to capture");
+                bir:CapturedRegister reg = cx.getBindingCaptureRegister(b, ref.qNamePos);
+                if reg.captured is bir:VarRegister {
+                    result = createLocalCopy(cx, bb, reg, ref.qNamePos);
+                    binding = ();
                 }
-                t:SemType semType = bindingReg.semType;
-                bir:CapturedRegister reg = cx.getCaptureRegister(semType, bindingReg, ref.qNamePos);
-                binding = ();
-                result = createLocalCopy(cx, bb, reg, ref.qNamePos);
+                else {
+                    result = constifyRegister(reg);
+                    binding = result === reg ? { name: b.name, reg, isFinal: true } : ();
+                }
             }
             else {
-                bir:DeclRegister underlyingReg = unnarrowBinding(b).reg;
-                if cx.isCaptured(underlyingReg) {
+                bir:Register underlyingReg = unnarrowBinding(b).reg;
+                if underlyingReg is bir:VarRegister && cx.isCaptured(underlyingReg) {
                     result = createLocalCopy(cx, bb, underlyingReg, ref.qNamePos);
                 }
                 else {
@@ -1259,7 +1360,12 @@ function codeGenVarRefExpr(ExprContext cx, s:VarRefExpr ref, t:SemType? expected
             }
         }
     }
-    return { result, block: bb, binding };
+    return { result, block: bb, binding, broadType };
+}
+
+function typedescValueErr(ExprContext cx, s:VarRefExpr ref) returns CodeGenError {
+    check cx.notInConst(ref);
+    return cx.unimplementedErr("typedesc-value", "values of type descriptor type not yet implemented", cx.qNameRange(ref.qNamePos));
 }
 
 function createLocalCopy(ExprContext cx, bir:BasicBlock block, bir:CapturableRegister register, bir:Position pos) returns bir:Operand {
@@ -1272,18 +1378,24 @@ function createLocalCopy(ExprContext cx, bir:BasicBlock block, bir:CapturableReg
 function codeGenTypeCast(ExprContext cx, bir:BasicBlock bb, t:SemType? expected, s:TypeCastExpr tcExpr) returns CodeGenError|ExprEffect {
     t:SemType toType = check cx.resolveTypeDesc(tcExpr.td);
     t:SemType operandExpectedType = expected == () ? toType : t:intersect(toType, expected);
-    var { result: operand, block: nextBlock } = check codeGenExpr(cx, bb, operandExpectedType, tcExpr.operand);
+    var { result: operand, block: nextBlock, broadType } = check codeGenExpr(cx, bb, operandExpectedType, tcExpr.operand);
     t:SemType fromType = operandSemType(cx.mod.tc, operand);
+    t:SemType fromBroadType = broadType ?: fromType;
+    if !t:isEmpty(cx.mod.tc, t:intersect(fromType, t:ERROR)) && t:isEmpty(cx.mod.tc, t:intersect(toType, t:ERROR)) {
+        return cx.semanticErr("type cast cannot cast away an error", tcExpr.opPos);
+    }
     t:BasicTypeBitSet? toNumType = t:singleNumericType(toType);
     if toNumType != () && !t:isSubtypeSimple(t:intersect(fromType, t:NUMBER), toNumType) {
         toType = t:diff(toType, t:diff(t:NUMBER, toNumType));
         // do numeric conversion now
         { result: operand, block: nextBlock } = check codeGenNumericConvert(cx, nextBlock, operand, toNumType, tcExpr.opPos);
         fromType = operandSemType(cx.mod.tc, operand);
+        fromBroadType = t:union(t:diff(fromBroadType, t:NUMBER), toNumType);
     }
+    broadType = t:intersect(fromBroadType, toType);
     if t:isSubtype(cx.mod.tc, fromType, toType) {
         // it's redundant, so we can remove it
-        return { result: operand, block: nextBlock };
+        return { result: operand, block: nextBlock, broadType };
     }
     t:SemType resultType = t:intersect(fromType, toType);
     if t:isEmpty(cx.mod.tc, resultType) {
@@ -1293,7 +1405,7 @@ function codeGenTypeCast(ExprContext cx, bir:BasicBlock bb, t:SemType? expected,
     bir:Register reg = <bir:Register>operand;
     bir:TypeCastInsn insn = { operand: reg, semType: toType, pos: tcExpr.opPos, result };
     nextBlock.insns.push(insn);
-    return { result, block: nextBlock };
+    return { result, block: nextBlock, broadType };
 }
 
 function codeGenNumericConvert(ExprContext cx, bir:BasicBlock nextBlock, bir:Operand operand, t:BasicTypeBitSet toNumType, Position pos) returns CodeGenError|ExprEffect {
@@ -1343,13 +1455,13 @@ function codeGenNumericConvert(ExprContext cx, bir:BasicBlock nextBlock, bir:Ope
     return { result: operand, block: nextBlock };
 }
 
-function codeGenTypeTestForCond(ExprContext cx, bir:BasicBlock nextBlock, t:SemType semType, Binding opBinding, boolean negated, Position pos, PrevTypeMergers? prevs) returns CodeGenError|CondExprEffect {
+function codeGenTypeTestForCond(ExprContext cx, bir:BasicBlock nextBlock, t:SemType semType, Binding opBinding, boolean negated, Position pos) returns CodeGenError|CondExprEffect {
     bir:Register reg = opBinding.reg;
     t:Context tc = cx.mod.tc;
     t:SemType curSemType = reg.semType;
     t:SemType diff = t:diff(curSemType, semType);
     if t:isEmpty(tc, diff) {
-        return codeGenConstCond(cx, nextBlock, !negated, prevs, pos);
+        return codeGenConstCond(cx, nextBlock, !negated);
     }
     t:SemType intersect;
     if t:isSubtype(tc, semType, curSemType) {
@@ -1359,7 +1471,7 @@ function codeGenTypeTestForCond(ExprContext cx, bir:BasicBlock nextBlock, t:SemT
         intersect = t:intersect(curSemType, semType);
     }
     if t:isEmpty(tc, intersect) {
-        return codeGenConstCond(cx, nextBlock, negated, prevs, pos);
+        return codeGenConstCond(cx, nextBlock, negated);
     }
     if negated {
         [intersect, diff] = [diff, intersect];
@@ -1367,53 +1479,35 @@ function codeGenTypeTestForCond(ExprContext cx, bir:BasicBlock nextBlock, t:SemT
 
     bir:NarrowRegister ifTrueRegister = cx.createNarrowRegister(intersect, reg);
     bir:NarrowRegister ifFalseRegister = cx.createNarrowRegister(diff, reg);
-    TypeMerger trueMerger = createNarrowMerger(cx, opBinding, ifTrueRegister, pos, nextBlock.label, prevs?.trueMerger);
-    TypeMerger falseMerger = createNarrowMerger(cx, opBinding, ifFalseRegister, pos, nextBlock.label, prevs?.falseMerger);
-    bir:TypeCondBranchInsn insn = { operand: reg, semType: intersect, ifTrue: trueMerger.dest.label, ifFalse: falseMerger.dest.label, ifTrueRegister, ifFalseRegister, pos };
+    bir:BasicBlock ifTrue = cx.createBasicBlock();
+    bir:BasicBlock ifFalse = cx.createBasicBlock();
+    bir:TypeCondBranchInsn insn = { operand: reg, semType: intersect, ifTrue: ifTrue.label, ifFalse: ifFalse.label, ifTrueRegister, ifFalseRegister, pos };
     nextBlock.insns.push(insn);
-    return { trueMerger, falseMerger };
+    // No `pred`: a TypeCondBranchInsn must be the only predecessor of its destinations, where its narrowed registers are defined
+    return {
+        trueMerger: [{ block: ifTrue, bindings: narrow(cx.bindings, opBinding, ifTrueRegister, pos) }],
+        falseMerger: [{ block: ifFalse, bindings: narrow(cx.bindings, opBinding, ifFalseRegister, pos) }]
+    };
 }
 
-function createNarrowMerger(ExprContext cx, Binding binding, bir:NarrowRegister reg, Position pos, bir:Label originLabel, TypeMerger? merger) returns TypeMerger {
-    return createMergerWithBindings(cx, narrow(cx.bindings, binding, reg, pos), originLabel, merger);
+function codeGenConstCond(ExprContext cx, bir:BasicBlock block, boolean constCond) returns CondExprEffect {
+    TypeMerger merger = [{ block, bindings: cx.bindings }];
+    return constCond ? { trueMerger: merger } : { falseMerger: merger };
 }
 
-function codeGenConstCond(ExprContext cx, bir:BasicBlock block, boolean constCond, PrevTypeMergers? prevs, Position pos) returns CondExprEffect {
-    if prevs == () {
-        return constCond ? { trueMerger: { dest: block } } : { falseMerger: { dest: block } };
-    }
-    var [takenSide, merger] = typeMergerPairSingleton(prevs);
-    if takenSide == constCond {
-        // `b && false` or `b || true`. Only need one merger, i.e. the previously created merger. Divert current branch into it.
-        bir:BranchInsn branch = { dest: merger.dest.label, pos };
-        block.insns.push(branch);
-        return constCond ? { trueMerger: merger } : { falseMerger: merger };
-    }
-    else {
-        // `b && true` or `b || false`. Need two mergers. Only one previously created mergers are available. Other might have been used to evaluate const true/false. Create a new merger.
-        TypeMerger newMerger = createMerger(cx, block.label, ());
-        bir:BranchInsn branch = { dest: newMerger.dest.label, pos };
-        block.insns.push(branch);
-        return constCond ? { trueMerger: newMerger, falseMerger: merger } : { trueMerger: merger, falseMerger: newMerger };
-    }
+function codeGenTypeTest(ExprContext cx, bir:BasicBlock bb, s:TypeDesc typeDesc, s:Expr left, boolean negated, Position pos) returns CodeGenError|ExprEffect {
+    t:SemType semType = check cx.resolveTypeDesc(typeDesc);
+    return finishCodeGenTypeTest(cx, semType, check codeGenExpr(cx, bb, (), left), negated, pos);
 }
 
-function createMerger(ExprContext cx, bir:Label originLabel, TypeMerger? merger) returns TypeMerger {
-    return createMergerWithBindings(cx, cx.bindings, originLabel, merger);
-}
-
-function codeGenTypeTest(ExprContext cx, bir:BasicBlock bb, t:SemType? expected, s:TypeDesc td, s:Expr left, boolean negated, Position pos) returns CodeGenError|ExprEffect {
-    t:SemType semType = check cx.resolveTypeDesc(td);
-    var { result, block: nextBlock } = check codeGenExpr(cx, bb, expected, left);
-    return finishCodeGenTypeTest(cx, semType, result, nextBlock, negated, pos);
-}
-
-function finishCodeGenTypeTest(ExprContext cx, t:SemType semType, bir:Operand operand, bir:BasicBlock nextBlock, boolean negated, Position pos) returns CodeGenError|BooleanExprEffect {
+function finishCodeGenTypeTest(ExprContext cx, t:SemType semType, ExprEffect operandEffect, boolean negated, Position pos) returns CodeGenError|BooleanExprEffect {
+    var { result: operand, block: nextBlock, broadType: operandBroadType } = operandEffect;
     t:Context tc = cx.mod.tc;
+    t:SemType? broadType = operandBroadType == () ? () : typeTestType(tc, operandBroadType, semType, negated);
     t:SemType curSemType = operandSemType(tc, operand);
     t:SemType diff = t:diff(curSemType, semType);
     if t:isEmpty(tc, diff) {
-        return { result: singletonBooleanOperand(tc, !negated), block: nextBlock };
+        return { result: singletonBooleanOperand(tc, !negated), block: nextBlock, broadType };
     }
     t:SemType intersect;
     if t:isSubtype(tc, semType, curSemType) {
@@ -1423,7 +1517,7 @@ function finishCodeGenTypeTest(ExprContext cx, t:SemType semType, bir:Operand op
         intersect = t:intersect(curSemType, semType);
     }
     if t:isEmpty(tc, intersect) {
-        return { result: singletonBooleanOperand(tc, negated), block: nextBlock };
+        return { result: singletonBooleanOperand(tc, negated), block: nextBlock, broadType };
     }
     if operand is bir:FunctionConstOperand {
         bir:BooleanConstOperand result = singletonBooleanOperand(tc, t:isSubtype(tc, curSemType, semType) != negated);
@@ -1438,13 +1532,23 @@ function finishCodeGenTypeTest(ExprContext cx, t:SemType semType, bir:Operand op
     return { result, block: nextBlock };
 }
 
+function typeTestType(t:Context tc, t:SemType operandType, t:SemType semType, boolean negated) returns t:SemType {
+    if t:isSubtype(tc, operandType, semType) {
+        return t:singleton(tc, !negated);
+    }
+    else if t:isEmpty(tc, t:intersect(operandType, semType)) {
+        return t:singleton(tc, negated);
+    }
+    return t:BOOLEAN;
+}
+
 function codeGenCheckingExpr(ExprContext cx, bir:BasicBlock bb, t:SemType? expected, s:CheckingKeyword checkingKeyword, s:Expr expr, Position pos) returns CodeGenError|ExprEffect {
     // Checking expr falls into one of : 1) never err 2) conditionally err
-    var { result: o, block: nextBlock, binding } = check codeGenExpr(cx, bb, expected, expr);
+    var { result: o, block: nextBlock, binding, broadType } = check codeGenExpr(cx, bb, expected, expr);
     t:SemType semType = operandSemType(cx.mod.tc, o);
     t:SemType errorType =  t:intersect(semType, t:ERROR);
     if errorType == t:NEVER {
-        return { result: o, block: nextBlock };
+        return { result: o, block: nextBlock, broadType };
     }
     else {
         bir:Register operand = <bir:Register>o;
@@ -1453,7 +1557,9 @@ function codeGenCheckingExpr(ExprContext cx, bir:BasicBlock bb, t:SemType? expec
             // This has to be an error, otherwise type of expression would be `never``
             return cx.semanticErr(`operand of ${checkingKeyword} expression is always an error`, pos);
         }
-        return codeGenCheckingCond(cx, nextBlock, operand, binding, errorType, checkingKeyword, resultType, pos);
+        ExprEffect effect = check codeGenCheckingCond(cx, nextBlock, operand, binding, errorType, checkingKeyword, resultType, pos);
+        effect.broadType = broadType == () ? () : t:diff(broadType, t:ERROR);
+        return effect;
     }
 }
 
@@ -1558,10 +1664,8 @@ function genLocalFunction(ExprContext cx, string funcName, Position pos) returns
     }
     else if ref is BindingLookupResult {
         var { binding, inOuterFunction } = ref;
-        bir:Register bindingReg = binding.reg;
-        t:SemType semType = bindingReg.semType;
-        bir:Register operand = inOuterFunction ? cx.getCaptureRegister(semType, <bir:CapturableRegister>bindingReg):
-                                                 bindingReg;
+        bir:Register operand = inOuterFunction ? cx.getBindingCaptureRegister(binding) : binding.reg;
+        t:SemType semType = operand.semType;
         t:FunctionAtomicType? atom = t:functionAtomicType(cx.mod.tc, semType);
         if atom != () {
             t:FunctionSignature signature = t:functionSignature(cx.mod.tc, atom);
@@ -1633,8 +1737,37 @@ function sufficientArguments(ExprContext cx, t:FunctionSignature signature, s:Me
 }
 
 function codeGenTypeMergeFromMerger(ExprContext cx, TypeMerger merger, Position pos) returns record {| bir:BasicBlock block; BindingChain? bindings; |} {
-    BindingChain? trueBindings = codeGenTypeMerge(cx, merger.dest, cx.bindings, merger.origins, pos);
-    return { block: merger.dest, bindings: trueBindings };
+    if merger.length() == 1 {
+        return { block: merger[0].block, bindings: merger[0].bindings };
+    }
+    var [block, origins] = codeGenJoin(cx, merger, pos);
+    return { block, bindings: codeGenTypeMerge(cx, block, cx.bindings, origins, pos) };
+}
+
+// Returns an empty block, which all exits reach and other blocks may branch to.
+function codeGenJoin(ExprContext cx, TypeMerger merger, Position pos) returns [bir:BasicBlock, TypeMergerOrigin] {
+    CondExit? joinable = ();
+    foreach var exit in merger {
+        if exit.pred != () {
+            joinable = exit;
+            break;
+        }
+    }
+    bir:BasicBlock block = joinable?.block ?: cx.createBasicBlock();
+    TypeMergerOrigin? origins = ();
+    foreach var exit in merger {
+        bir:Label label;
+        if exit === joinable {
+            label = <bir:Label>exit.pred;
+        }
+        else {
+            bir:BranchInsn branch = { dest: block.label, pos };
+            exit.block.insns.push(branch);
+            label = exit.block.label;
+        }
+        origins = { label, bindings: exit.bindings, prev: origins };
+    }
+    return [block, <TypeMergerOrigin>origins];
 }
 
 // Multiple bindings form multiple TypeMergeOrigins grouped by the underling reg.
@@ -1720,7 +1853,7 @@ function genImportedFunction(ExprContext cx, string prefix, string identifier, P
     else {
         Import mod = check lookupPrefix(cx.mod, cx.defn, prefix, pos);
         if mod.partial {
-            return cx.unimplementedErr(`unsupported library function ${prefix + ":" + identifier}`, cx.qNameRange(pos));
+            return cx.unimplementedErr("library-function", `unsupported library function ${prefix + ":" + identifier}`, cx.qNameRange(pos));
         }
         return cx.semanticErr("reference to non-function where function required", cx.qNameRange(pos));
     }
@@ -1731,7 +1864,7 @@ function getLangLibFunctionRef(ExprContext cx, bir:Operand target, string method
     if moduleName != () {
         t:FunctionSignature? erasedSignature = getLangLibFunction(moduleName, methodName);
         if erasedSignature == () {
-            return cx.unimplementedErr(`unrecognized lang library function ${moduleName + ":" + methodName}`, nameRange);
+            return cx.unimplementedErr("langlib-function", `unrecognized lang library function ${moduleName + ":" + methodName}`, nameRange);
         }
         else {
             bir:ExternalSymbol symbol = {
@@ -1745,7 +1878,7 @@ function getLangLibFunctionRef(ExprContext cx, bir:Operand target, string method
             return { symbol, signature, erasedSignature }; 
         }
     }
-    return cx.unimplementedErr(`cannot resolve ${methodName} to lang lib function`, nameRange);
+    return cx.unimplementedErr("method-call", `cannot resolve ${methodName} to lang lib function`, nameRange);
 }
 
 type Counter record {|
@@ -1972,6 +2105,24 @@ function constSemType(ExprContext cx, t:SingleValue value, ValueFlags flags) ret
     return (flags & VALUE_SINGLE_SHAPE) != 0 ? t:singleton(cx.mod.tc, value) : t:constBasicType(value);
 }
 
+function literalEffect(ExprContext cx, bir:BasicBlock block, t:SingleValue value) returns ExprEffect {
+    return { result: singletonOperand(cx, value), block, broadType: t:constBasicType(value) };
+}
+
+function effectBroadType(ExprEffect effect) returns t:SemType {
+    return effect.broadType ?: effect.result.semType;
+}
+
+// Applies the usual singleton typing rules to the broad types of the operands
+function singletonTypedBroadType(t:SemType semType, t:SemType[] operandBroadTypes, t:SemType broadType = t:widenToBasicTypes(semType)) returns t:SemType? {
+    foreach t:SemType ty in operandBroadTypes {
+        if t:singleShape(ty) == () {
+            return broadType;
+        }
+    }
+    return ();
+}
+
 const VALUE_CONST = 1;
 const VALUE_SINGLE_SHAPE = 2;
 type ValueFlags int;
@@ -2128,11 +2279,6 @@ function typeMergerPairSingleton(TypeMergerPair pair) returns [boolean, TypeMerg
     return [constCond, merger];
 }
 
-function createMergerWithBindings(ExprContext cx, BindingChain? bindings, bir:Label originLabel, TypeMerger? merger) returns TypeMerger {
-    TypeMergerOrigin origins = { bindings, label: originLabel, prev: merger?.origins };
-    return { dest: maybeCreateBasicBlock(cx, merger?.dest), origins };
-}
-
 // Narrow `binding` with `reg` and add it to `bindings` chain.
 function narrow(BindingChain? bindings, Binding binding, bir:NarrowRegister reg, Position pos) returns BindingChain {
     return { head: { name: binding.name, reg, unnarrowed: unnarrowBinding(binding) }, prev: bindings };
@@ -2142,11 +2288,11 @@ function unnarrowBinding(Binding binding) returns DeclBinding {
     return binding is DeclBinding ? binding : binding.unnarrowed;
 }
 
-function lookupImportedVarRef(ExprContext cx, string prefix, string identifier, Position pos) returns t:SingleValue|bir:FunctionRef|err:Semantic {
+function lookupImportedVarRef(ExprContext cx, string prefix, string identifier, Position pos) returns s:ResolvedConst|t:SemType|bir:FunctionRef|err:Semantic {
     Import mod = check lookupPrefix(cx.mod, cx.defn, prefix, pos);
     ExportedDefn? defn = mod.defns[identifier];
-    if defn is s:ResolvedConst {
-        return defn[1];
+    if defn is s:ResolvedConst|t:SemType {
+        return defn;
     }
     else if defn is t:FunctionSignature {
         return {

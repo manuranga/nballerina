@@ -34,6 +34,10 @@ function testParser(Kind k, ProductionRule rule, string[] subject, string[] expe
         if actualNode !is error {
             test:assertFail("expected a syntax error but got " + "\n".'join(...syntaxNodeToString(actualNode)));
         }
+        // Empty input has nothing for a diagnostic to point at
+        if subject.length() > 0 {
+            _ = d:format(actualNode.detail());
+        }
         return;
     }
     if actualNode is err:Syntax {
@@ -94,6 +98,9 @@ function testTokenizer(string k, string[] lines) returns error? {
         else {
             if k.includes("E") {
                 test:assertTrue(t is err:Syntax, "expected a syntax error on: " + "\n".'join(...lines));
+                if t is err:Syntax {
+                    _ = d:format(t.detail());
+                }
             }
             break;
         } 
@@ -149,6 +156,9 @@ function invalidTokenSourceFragments() returns map<TokenizerTestCase>|error {
     SingleStringTokenizerTestCase[] sources = [
         ["E", string`"`],
         ["E", "'"],
+        ["E", "'_"],
+        ["E", "#"],
+        ["E", "@"],
         ["E", "`"],
         ["E", string`"\"`],
         ["E", string`"\a"`],

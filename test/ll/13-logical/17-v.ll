@@ -2,8 +2,8 @@
 declare ptr addrspace(1) @_bal_panic_construct(i64) cold
 declare void @_bal_panic(ptr addrspace(1)) noreturn cold
 declare ptr addrspace(1) @_bal_float_to_tagged(double)
-declare i64 @_bal_tagged_to_int(ptr addrspace(1)) readonly
-declare double @_bal_tagged_to_float(ptr addrspace(1)) readonly
+declare i64 @_bal_tagged_to_int(ptr addrspace(1) readonly)
+declare double @_bal_tagged_to_float(ptr addrspace(1) readonly)
 define void @_B04rootmain() !dbg !5 {
   %x = alloca ptr addrspace(1)
   %y = alloca ptr addrspace(1)
@@ -20,7 +20,7 @@ define void @_B04rootmain() !dbg !5 {
   %1 = alloca i8
   %2 = load ptr, ptr @_bal_stack_guard
   %3 = icmp ult ptr %1, %2
-  br i1 %3, label %47, label %4
+  br i1 %3, label %50, label %4
 4:
   %5 = and i64 72057594037927935, 1
   %6 = or i64 2449958197289549824, %5
@@ -47,43 +47,49 @@ define void @_B04rootmain() !dbg !5 {
   %22 = ptrtoint ptr %21 to i64
   %23 = and i64 %22, 2233785415175766016
   %24 = icmp eq i64 %23, 216172782113783808
-  br i1 %24, label %33, label %25
+  br i1 %24, label %27, label %35
 25:
   %26 = load ptr addrspace(1), ptr %x
   store ptr addrspace(1) %26, ptr %x.2
-  %27 = load ptr addrspace(1), ptr %y
-  %28 = addrspacecast ptr addrspace(1) %27 to ptr
-  %29 = ptrtoint ptr %28 to i64
-  %30 = trunc i64 %29 to i1
-  store i1 %30, ptr %y.2
-  %31 = load ptr addrspace(1), ptr %z
-  %32 = call double @_bal_tagged_to_float(ptr addrspace(1) %31), !dbg !13
-  store double %32, ptr %z.2
-  ret void
-33:
-  %34 = load ptr addrspace(1), ptr %y
-  %35 = call double @_bal_tagged_to_float(ptr addrspace(1) %34), !dbg !11
-  store double %35, ptr %y.1
-  %36 = load ptr addrspace(1), ptr %z
+  br label %49
+27:
+  %28 = load ptr addrspace(1), ptr %y
+  %29 = call double @_bal_tagged_to_float(ptr addrspace(1) %28), !dbg !11
+  store double %29, ptr %y.1
+  %30 = load ptr addrspace(1), ptr %z
+  %31 = addrspacecast ptr addrspace(1) %30 to ptr
+  %32 = ptrtoint ptr %31 to i64
+  %33 = and i64 %32, 2233785415175766016
+  %34 = icmp eq i64 %33, 144115188075855872
+  br i1 %34, label %40, label %46
+35:
+  %36 = load ptr addrspace(1), ptr %y
   %37 = addrspacecast ptr addrspace(1) %36 to ptr
   %38 = ptrtoint ptr %37 to i64
-  %39 = and i64 %38, 2233785415175766016
-  %40 = icmp eq i64 %39, 144115188075855872
-  br i1 %40, label %41, label %25
-41:
-  %42 = load ptr addrspace(1), ptr %z
-  %43 = call i64 @_bal_tagged_to_int(ptr addrspace(1) %42), !dbg !12
-  store i64 %43, ptr %z.1
-  %44 = load i64, ptr %x.1
-  store i64 %44, ptr %_
-  %45 = load double, ptr %y.1
-  store double %45, ptr %_.1
-  %46 = load i64, ptr %z.1
-  store i64 %46, ptr %_.2
-  br label %25
-47:
-  %48 = call ptr addrspace(1) @_bal_panic_construct(i64 260), !dbg !7
-  call void @_bal_panic(ptr addrspace(1) %48), !dbg !8
+  %39 = trunc i64 %38 to i1
+  store i1 %39, ptr %y.2
+  br label %49
+40:
+  %41 = load ptr addrspace(1), ptr %z
+  %42 = call i64 @_bal_tagged_to_int(ptr addrspace(1) %41), !dbg !13
+  store i64 %42, ptr %z.1
+  %43 = load i64, ptr %x.1
+  store i64 %43, ptr %_
+  %44 = load double, ptr %y.1
+  store double %44, ptr %_.1
+  %45 = load i64, ptr %z.1
+  store i64 %45, ptr %_.2
+  br label %49
+46:
+  %47 = load ptr addrspace(1), ptr %z
+  %48 = call double @_bal_tagged_to_float(ptr addrspace(1) %47), !dbg !12
+  store double %48, ptr %z.2
+  br label %49
+49:
+  ret void
+50:
+  %51 = call ptr addrspace(1) @_bal_panic_construct(i64 260), !dbg !7
+  call void @_bal_panic(ptr addrspace(1) %51), !dbg !8
   unreachable
 }
 !llvm.module.flags = !{!0}
@@ -98,7 +104,7 @@ define void @_B04rootmain() !dbg !5 {
 !7 = !DILocation(line: 0, column: 0, scope: !5)
 !8 = !DILocation(line: 1, column: 16, scope: !5)
 !9 = !DILocation(line: 4, column: 16, scope: !5)
-!10 = !DILocation(line: 5, column: 9, scope: !5)
-!11 = !DILocation(line: 5, column: 21, scope: !5)
+!10 = !DILocation(line: 9, column: 5, scope: !5)
+!11 = !DILocation(line: 9, column: 5, scope: !5)
 !12 = !DILocation(line: 5, column: 35, scope: !5)
-!13 = !DILocation(line: 5, column: 7, scope: !5)
+!13 = !DILocation(line: 9, column: 5, scope: !5)

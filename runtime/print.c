@@ -2,7 +2,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
-#include "third-party/dtoa/emyg_dtoa.h"
+#include <string.h>
+#include "third-party/ryu/ryu/ryu.h"
 #include "third-party/decNumber/decQuad.h"
 
 #define STYLE_DIRECT 0
@@ -14,6 +15,7 @@ struct PrintStack {
 };
 
 static int stackContains(struct PrintStack *stackPtr, TaggedPtr p);
+static void printFloat(FILE *fp, double d);
 
 static void printStringLiteralChar(FILE *fp, int c) {
     int escape;
@@ -72,9 +74,7 @@ static void printTaggedInner(FILE *fp, TaggedPtr p, int style, struct PrintStack
                 fprintf(fp, signbit(d) ? "-0.0" : "0.0");
                 break;
             }
-            char buf[EMYG_DTOA_BUFFER_LEN];
-            emyg_dtoa_non_special(d, buf);
-            fprintf(fp, "%s", buf);
+            printFloat(fp, d);
             break;
         case TAG_ERROR:
             {
@@ -191,3 +191,35 @@ void BAL_LIB_IO_NAME(println)(TaggedPtr p) {
     putchar('\n');
 }
 
+// Prints the shortest digits closest to d, which is finite and non-zero, with an exponent outside 1e-6 <= |d| < 1e21
+static void printFloat(FILE *fp, double d) {
+    static const char zeros[] = "000000000000000000000";
+    char sci[25];
+    d2s_buffered(fabs(d), sci);
+    char *e = strchr(sci, 'E');
+    *e = '\0';
+    int point = atoi(e + 1) + 1;
+    char digits[18];
+    int len = 0;
+    for (char *p = sci; *p != '\0'; p++) {
+        if (*p != '.') {
+            digits[len++] = *p;
+        }
+    }
+    digits[len] = '\0';
+    if (d < 0) {
+        fputc('-', fp);
+    }
+    if (len <= point && point <= 21) {
+        fprintf(fp, "%s%.*s.0", digits, point - len, zeros);
+    }
+    else if (0 < point && point <= 21) {
+        fprintf(fp, "%.*s.%s", point, digits, digits + point);
+    }
+    else if (-6 < point && point <= 0) {
+        fprintf(fp, "0.%.*s%s", -point, zeros, digits);
+    }
+    else {
+        fprintf(fp, "%c%s%se%+03d", digits[0], len > 1 ? "." : "", digits + 1, point - 1);
+    }
+}

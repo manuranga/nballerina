@@ -48,7 +48,7 @@ static inline void hashUpdatePartial(HashState *hp, uint64_t data, UNUSED int nB
 }
 
 static inline uint64_t hashRotateLeft(uint64_t bits, int rotate) {
-    return (bits << rotate) | (bits >> (64 - rotate));
+    return (bits << rotate) | (bits >> ((64 - rotate) & 63));
 }
 
 static inline uint64_t hashFinish(HashState *hp) {

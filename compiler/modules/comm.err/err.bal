@@ -19,8 +19,8 @@ public function semantic(d:Message m, d:Location loc, string? defnName = (), err
     return error Semantic("semantic error", cause, message=d:messageToString(m), location=loc, defnName=defnName);
 }
 
-public function unimplemented(d:Message m, d:Location loc, string? defnName = (), error? cause = ()) returns Unimplemented {
-    return error Unimplemented("unimplemented error", cause, message=d:messageToString(m), location=loc, defnName=defnName);
+public function unimplemented(d:UnimplementedId id, d:Message m, d:Location loc, string? defnName = (), error? cause = ()) returns Unimplemented {
+    return error Unimplemented("unimplemented error", cause, id=id, message=d:messageToString(m), location=loc, defnName=defnName);
 }
 
 public function internal(d:Message m, d:Location loc, string? defnName = (), error? cause = ()) returns Internal {

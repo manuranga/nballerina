@@ -39,10 +39,10 @@ public function arrayType(Type ty, int elementCount) returns ArrayType {
 }
 
 // Corresponds to llvm::StructType
-public type StructType readonly & record {
+public type StructType readonly & record {|
     Type[] elementTypes;
     string? name = ();
-};
+|};
 
 public function structType(Type[] elementTypes) returns StructType {
     return { elementTypes: elementTypes.cloneReadOnly() };
@@ -68,7 +68,7 @@ public function functionType(RetType returnType, Type[] paramTypes) returns Func
 // Corresponds to LLVMLinkage enum
 public type Linkage "internal"|"external";
 
-public type FunctionEnumAttribute "nocallback"|"nofree"|"nosync"|"readnone"|"noreturn"|"cold"|"nounwind"|"readnone"|"speculatable"|"willreturn";
+public type FunctionEnumAttribute "nocallback"|"nofree"|"nosync"|"noreturn"|"cold"|"nounwind"|"speculatable"|"willreturn";
 public type ParamEnumAttribute "signext"|"zeroext"|"nest"|"readonly";
 public type ReturnEnumAttribute "signext"|"zeroext"|"noalias";
 public type MemoryAttribure "none";

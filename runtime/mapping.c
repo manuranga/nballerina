@@ -264,8 +264,8 @@ bool _bal_record_subtype_contains(UniformSubtypePtr stp, TaggedPtr p) {
     uint32_t nFields = mdp->nFields;
     RecordSubtypePtr rstp = (RecordSubtypePtr)stp;
     // RecordSubtype is a closed record type
-    // A subtype must be a closed record types with the same number of fields.
-    if (rstp->nFields != nFields) {
+    // A subtype must be a closed record type with the same number of fields.
+    if (rstp->nFields != nFields || !memberTypeIsSubtypeSimple(mdp->restType, 0)) {
         return false;
     }
     for (uint32_t i = 0; i < nFields; i++) {

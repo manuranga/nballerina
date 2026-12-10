@@ -268,18 +268,18 @@ function parseFunctionTypeDesc(Tokenizer tok, FunctionParam[]? namedParams = ())
     return { startPos, endPos, params, ret };
 }
 
-function finishParam(Tokenizer tok, TypeDesc td, Position startPos, boolean allowUnnamed, boolean isRest) returns FunctionTypeParam|FunctionParam|err:Syntax {
+function finishParam(Tokenizer tok, TypeDesc typeDesc, Position startPos, boolean allowUnnamed, boolean isRest) returns FunctionTypeParam|FunctionParam|err:Syntax {
     Token? t = tok.current();
     if !allowUnnamed || t is [IDENTIFIER, string] {
-        return finishFunctionParam(tok, td, startPos, isRest);
+        return finishFunctionParam(tok, typeDesc, startPos, isRest);
     }
-    return { startPos, endPos: tok.previousEndPos(), name: (), namePos: (), td, isRest };
+    return { startPos, endPos: tok.previousEndPos(), name: (), namePos: (), td: typeDesc, isRest };
 }
 
-function finishFunctionParam(Tokenizer tok, TypeDesc td, Position startPos, boolean isRest) returns FunctionParam|err:Syntax {
+function finishFunctionParam(Tokenizer tok, TypeDesc typeDesc, Position startPos, boolean isRest) returns FunctionParam|err:Syntax {
     Position namePos = tok.currentStartPos();
     string name = check tok.expectIdentifier();
-    return { startPos, endPos: tok.currentEndPos(), name, namePos, td, isRest };
+    return { startPos, endPos: tok.currentEndPos(), name, namePos, td: typeDesc, isRest };
 }
 
 // current token is []
@@ -365,8 +365,7 @@ function parseMethodMemberDesc(Tokenizer tok, Position startPos) returns MethodM
         [IDENTIFIER, var identifier] => {
             name = identifier;
         }
-        // SUBSET when we have join and start as keywords they need to be added here as well
-        "map" => {
+        "map"|"start" => {
             // JBUG cast
             name = <string>t;
         }

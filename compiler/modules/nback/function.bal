@@ -67,9 +67,8 @@ function buildCapture(llvm:Builder builder, Scaffold scaffold, bir:CaptureInsn i
     // JBUG: npe when trying to get operands in destructuring
     var { functionIndex, result } = insn;
     bir:CapturableRegister[] operands = insn.operands;
-    bir:DeclRegister[] capturedRegisters = from var operand in operands
-                                             select operand is bir:CapturedRegister ? underlyingRegister(operand):
-                                                                                      operand;
+    CapturedValueRegister[] capturedRegisters = from var operand in operands
+                                                  select operand is bir:CapturedRegister ? underlyingRegister(operand) : operand;
     int nOperands = operands.length();
     if nOperands > int:UNSIGNED32_MAX_VALUE {
         // We are using a struct for captured values (since each value has different type) and we can't

@@ -60,7 +60,7 @@ define internal void @_B_bin(ptr addrspace(1) %0) !dbg !7 {
   %8 = alloca i8
   %9 = load ptr, ptr @_bal_stack_guard
   %10 = icmp ult ptr %8, %9
-  br i1 %10, label %62, label %11
+  br i1 %10, label %63, label %11
 11:
   store ptr addrspace(1) %0, ptr %x
   %12 = load ptr addrspace(1), ptr %x
@@ -133,14 +133,16 @@ define internal void @_B_bin(ptr addrspace(1) %0) !dbg !7 {
   %59 = load ptr addrspace(1), ptr %6
   call void @_Bb02ioprintln(ptr addrspace(1) %59), !dbg !26
   store ptr addrspace(1) null, ptr %7
-  br label %60
+  br label %62
 60:
   %61 = load ptr addrspace(1), ptr %x
   store ptr addrspace(1) %61, ptr %x.4
-  ret void
+  br label %62
 62:
-  %63 = call ptr addrspace(1) @_bal_panic_construct(i64 5892), !dbg !19
-  call void @_bal_panic(ptr addrspace(1) %63), !dbg !20
+  ret void
+63:
+  %64 = call ptr addrspace(1) @_bal_panic_construct(i64 5892), !dbg !19
+  call void @_bal_panic(ptr addrspace(1) %64), !dbg !20
   unreachable
 }
 !llvm.module.flags = !{!0}

@@ -188,8 +188,13 @@ function parseFunctionDefinition(Tokenizer tok, ModulePart part, Visibility vis,
     FunctionParam [] params = [];
     FunctionTypeDesc typeDesc = check parseFunctionTypeDesc(tok, params);
     StmtBlock body = check parseStmtBlock(tok);
+    Position? semicolonPos = ();
+    if tok.current() == ";" {
+        semicolonPos = tok.currentStartPos();
+        check tok.advance();
+    }
     Position endPos = tok.previousEndPos();
-    FunctionDefn defn = { startPos, endPos, params, typeDesc, name, vis, namePos, body, part };
+    FunctionDefn defn = { startPos, endPos, params, typeDesc, name, vis, namePos, body, part, semicolonPos };
     return defn;
 }
 

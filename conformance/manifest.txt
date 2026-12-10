@@ -9,7 +9,7 @@ lang/expressions/additive-expr/additive_expr.balt 0d632e06 in
 lang/expressions/additive-expr/additive_expr.balt 9adfd781 out syntax: unexpected xml
 lang/expressions/additive-expr/additive_expr.balt ec3d1eee out syntax: unexpected xml
 lang/expressions/additive-expr/decimal_addition.balt f5ed4df1 out syntax: unexpected +
-lang/expressions/additive-expr/decimal_addition.balt addd5774 out test: expects jBallerina's decimal results, but adding -0.0d gives the IEEE ideal exponent
+lang/expressions/additive-expr/decimal_addition.balt addd5774 in
 lang/expressions/additive-expr/decimal_addition.balt 65787c8a out syntax: unexpected +
 lang/expressions/additive-expr/decimal_addition.balt 5b3c3fe1 out syntax: unexpected +
 lang/expressions/additive-expr/decimal_addition.balt a9b90ae3 in
@@ -43,7 +43,7 @@ lang/expressions/additive-expr/decimal_addition.balt 33bd4e2e in
 lang/expressions/additive-expr/decimal_addition.balt 57e5e868 in
 lang/expressions/additive-expr/decimal_addition.balt 25d80eb8 in
 lang/expressions/additive-expr/decimal_subtraction.balt b7df8be3 out syntax: unexpected +
-lang/expressions/additive-expr/decimal_subtraction.balt 4e08b2c0 out test: expects jBallerina's decimal results, but adding -0.0d gives the IEEE ideal exponent
+lang/expressions/additive-expr/decimal_subtraction.balt 4e08b2c0 in
 lang/expressions/additive-expr/decimal_subtraction.balt 8bde4184 out syntax: unexpected +
 lang/expressions/additive-expr/decimal_subtraction.balt 00727758 out syntax: unexpected +
 lang/expressions/additive-expr/decimal_subtraction.balt 4c1d5b91 in

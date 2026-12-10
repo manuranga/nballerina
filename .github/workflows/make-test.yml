@@ -71,11 +71,16 @@ jobs:
         run: |
           echo "useing clang=`which clang` llvm-as=`which llvm-as` bal=`which bal`"
           make -j2 test ${CFLAGS:+CFLAGS="$CFLAGS"}
+      - name: Check test/ll is up to date
+        run: |
+          make -C test update
+          git add -A test/ll
+          git diff --cached --exit-code --stat test/ll || { echo "::error::test/ll differs from the compiler's output; run make -C test update"; exit 1; }
       - name: Archive test ouput
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7
         with:
-          name: test output
+          name: test output ${{ matrix.os }}
           path: |
             test/out
 

@@ -145,3 +145,7 @@ The following restrictions apply to imported modules:
 ## Deviations
 
 * Stack overflow is undefined behaviour, rather than resulting in a panic
+
+## Implemented spec changes since 2021R1
+
+* [#150](https://github.com/ballerina-platform/ballerina-spec/issues/150#issuecomment-876052364) - operands are evaluated left to right

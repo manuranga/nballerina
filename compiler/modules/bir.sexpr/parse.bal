@@ -85,15 +85,8 @@ class VirtualModule {
         bir:FunctionCode code;
         bir:Function func = self.functions[i];
         if func is bir:AnonFunction {
-            map<bir:Register> parentRegs = {};
             bir:FunctionCode parent = check self.generateFunctionCode(func.parent.index);
-            foreach bir:Register reg in parent.registers {
-                if reg !is bir:CapturableRegister {
-                    continue;
-                }
-                parentRegs[string `r.${reg.name}`] = reg;
-            }
-            code = toFunctionCode(self.pc, self.functionCodes[i], parentRegs);
+            code = toFunctionCode(self.pc, self.functionCodes[i], capturedOperands(parent, i));
         }
         else {
             code = toFunctionCode(self.pc, self.functionCodes[i], ());
@@ -288,13 +281,25 @@ function toFunctionSignature(t:Env env, t:AtomTable atoms, Signature sexpr) retu
              restParamType: restParamType != t:NEVER ? restParamType : () };
 }
 
-function toFunctionCode(ParseContext pc, FunctionCode code, map<bir:Register>? parentRegMap) returns bir:FunctionCode {
+// Returns the operands of the CaptureInsn in `parent` for the function at `functionIndex`
+function capturedOperands(bir:FunctionCode parent, int functionIndex) returns bir:CapturableRegister[] {
+    foreach var block in parent.blocks {
+        foreach var insn in block.insns {
+            if insn is bir:CaptureInsn && insn.functionIndex == functionIndex {
+                return [...insn.operands];
+            }
+        }
+    }
+    return [];
+}
+
+function toFunctionCode(ParseContext pc, FunctionCode code, bir:CapturableRegister[]? capturedOperands) returns bir:FunctionCode {
     var { blocks, registers } = code;
     map<bir:Register> regMap = {};
     bir:Register[] regList = [];
     int regIndex = 0;
     foreach var regSexpr in registers {
-        var [name, reg] = toRegister(pc, regMap, parentRegMap, regIndex, regSexpr);
+        var [name, reg] = toRegister(pc, regMap, capturedOperands, regIndex, regSexpr);
         regList.push(reg);
         regMap[name] = reg;
         regIndex += 1;
@@ -341,7 +346,8 @@ function toAttributes(FuncParseContext pc, BlockPanic attrib) returns bir:Label?
     }
 }
 
-function toRegister(ParseContext pc, map<bir:Register> prevRegs, map<bir:Register>? parentRegs, int number, Register regSexpr) returns [string, bir:Register] {
+// Each CapturedRegister takes the next of `capturedOperands`, in order.
+function toRegister(ParseContext pc, map<bir:Register> prevRegs, bir:CapturableRegister[]? capturedOperands, int number, Register regSexpr) returns [string, bir:Register] {
     bir:RegisterScope scope = { scope: (), startPos: 0, endPos: 0 };
     bir:Position pos = 0;
     match regSexpr {
@@ -362,18 +368,14 @@ function toRegister(ParseContext pc, map<bir:Register> prevRegs, map<bir:Registe
             return [name, <bir:NarrowRegister>{ pos, underlying, number, semType: toSemType(pc, semType) }];
         }
         [var nameSexpr, bir:CAPTURED_REGISTER_KIND, var semType] => {
-            if parentRegs == () {
+            if capturedOperands == () {
                 panic error("capture register must appear inside a nested function");
             }
-            bir:Register? captured = parentRegs[nameSexpr];
+            if capturedOperands.length() == 0 {
+                panic error("parent function doesn't capture a register for each capture register");
+            }
             string name = toMaybeName(nameSexpr) ?: "_";
-            if captured == () {
-                panic error("parent function doesn't have the corresponding register to capture");
-            }
-            if captured !is bir:CapturableRegister {
-                panic error("unexpected captured register kind");
-            }
-            return [nameSexpr, <bir:CapturedRegister>{ pos, captured, number, semType: toSemType(pc, semType), name, scope }];
+            return [nameSexpr, <bir:CapturedRegister>{ pos, captured: capturedOperands.shift(), number, semType: toSemType(pc, semType), name, scope }];
         }
         [var nameSexpr, var kind, var semTypeSexpr] => {
             string? name = toMaybeName(nameSexpr);

@@ -68,6 +68,7 @@ class StmtContext {
     final bir:FunctionCode code;
     final t:SemType returnType;
     final s:FunctionDefn moduleLevelDefn;
+    final Position[] assignedVarDecls;
     table<CapturedRegisterMemo> key(outerRegister) outerCapturedRegisters = table[];
     LoopContext? loopContext = ();
     bir:RegionIndex[] openRegions = [];
@@ -84,6 +85,7 @@ class StmtContext {
         self.code = {};
         self.returnType = returnType;
         self.moduleLevelDefn = moduleLevelDefn;
+        self.assignedVarDecls = assignedVarDecls(func.body);
         self.scopeStack.push({ scope: (), startPos: func.startPos, endPos: func.endPos });
     }
 
@@ -113,9 +115,19 @@ class StmtContext {
         if memo != () {
             return memo.innerRegister;
         }
-        bir:CapturedRegister register = bir:createCapturedRegister(self.code, t, underlying, underlying.name, self.getCurrentScope(), pos);
+        // A captured NarrowRegister narrows a variable, which has a name
+        string name = <string>bir:unnarrow(underlying).name;
+        bir:CapturedRegister register = bir:createCapturedRegister(self.code, t, underlying, name, self.getCurrentScope(), pos);
         self.outerCapturedRegisters.add({ outerRegister: underlying, innerRegister: register });
         return register;
+    }
+
+    // Capturing a variable that may be assigned is an assignment to it, so the closure does not see its narrowed type.
+    // A variable that is never assigned keeps its value, so the closure captures it as narrowed.
+    function getBindingCaptureRegister(Binding binding, Position? pos = ()) returns bir:CapturedRegister {
+        bir:Register unnarrowed = unnarrowBinding(binding).reg;
+        bir:CapturableRegister reg = unnarrowed is bir:VarRegister ? unnarrowed : binding.reg;
+        return self.getCaptureRegister(reg.semType, reg, pos);
     }
 
     function currentState() returns StmtContextState {
@@ -141,7 +153,7 @@ class StmtContext {
         self.innerCapturedRegisters = self.innerCapturedRegisters.slice(0, innerCapturedRegisterCount);
     }
 
-    function markAsCaptured(bir:DeclRegister register) {
+    function markAsCaptured(bir:VarRegister register) {
         uniquePush(self.innerCapturedRegisters, register.number);
     }
 
@@ -153,7 +165,7 @@ class StmtContext {
         self.newCaptureInsn = true;
     }
 
-    function isCaptured(bir:DeclRegister register) returns boolean {
+    function isCaptured(bir:VarRegister register) returns boolean {
         return self.innerCapturedRegisters.indexOf(register.number) != ();
     }
 
@@ -211,8 +223,8 @@ class StmtContext {
         return err:semantic(msg, loc=self.location(pos), cause=cause, defnName=self.moduleLevelDefn.name);
     }
 
-    function unimplementedErr(d:Message msg, Position|Range pos, error? cause = ()) returns err:Unimplemented {
-        return err:unimplemented(msg, loc=self.location(pos), cause=cause, defnName=self.moduleLevelDefn.name);
+    function unimplementedErr(d:UnimplementedId id, d:Message msg, Position|Range pos, error? cause = ()) returns err:Unimplemented {
+        return err:unimplemented(id, msg, loc=self.location(pos), cause=cause, defnName=self.moduleLevelDefn.name);
     }
 
     private function location(Position|Range pos) returns d:Location {
@@ -379,7 +391,8 @@ function codeGenScope(StmtContext cx, bir:BasicBlock bb, BindingChain? initialBi
 function addBindings(BindingChain? bindingLimit, BindingChain? bodyBindings, int startRegister) returns BindingChain? {
     BindingChain? newBindings = bindingLimit;
     foreach var b in bindingsUpTo(bindingLimit, bodyBindings).reverse() {
-        if b is OccurrenceBinding && b.unnarrowed.reg.number < startRegister {
+        // A CapturedRegister is in scope throughout its function
+        if b is OccurrenceBinding && (b.unnarrowed.reg is bir:CapturedRegister || b.unnarrowed.reg.number < startRegister) {
             newBindings = { prev: newBindings, head: b };
         }
     }
@@ -417,7 +430,8 @@ function codeGenStmt(StmtContext cx, bir:BasicBlock? curBlock, BindingChain? bin
     StmtEffect result;
     int directRefVarRegisterCount = cx.directRefVarRegisters.length();
     if curBlock == () {
-        return cx.semanticErr("unreachable code", s:range(stmt));
+        check codeGenUnreachableStmt(cx, bindings, stmt);
+        result = { block: () };
     }
     else if stmt is ScopedStmt {
         result = check codeGenScopedStmt(cx, curBlock, bindings, stmt);
@@ -442,6 +456,10 @@ function codeGenStmt(StmtContext cx, bir:BasicBlock? curBlock, BindingChain? bin
     }
     else if stmt is s:CompoundAssignStmt {
         result = check codeGenCompoundAssignStmt(cx, curBlock, bindings, stmt);
+    }
+    else if stmt is s:CheckingStmt {
+        var { checkingKeyword, operand, kwPos } = stmt.checkingExpr;
+        result = check codeGenCheckingStmt(cx, curBlock, bindings, checkingKeyword, operand, kwPos);
     }
     else {
         result = check codeGenCallStmt(cx, curBlock, bindings, stmt);
@@ -548,18 +566,16 @@ function codeGenWhileStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChai
     int startRegister = cx.nextRegisterNumber();
     var { trueMerger, falseMerger } = check codeGenExprForCond(ec, loopHead, stmt.condition);
     if trueMerger is () && falseMerger is TypeMerger {
-        if stmt.body.length() == 0 {
-            return codeGenTypeMergeFromMerger(ec, falseMerger, stmt.body.startPos);
-        }
-        else {
-            return cx.semanticErr("unreachable code", stmt.body.stmts[0].startPos);
-        }
+        check codeGenUnreachableScope(cx, initialBindings, stmt.body);
+        var effect = codeGenTypeMergeFromMerger(ec, falseMerger, stmt.body.startPos);
+        cx.closeRegion(effect.block.label);
+        return effect;
     }
     else if trueMerger is TypeMerger && falseMerger is () {
         return finishCodeGenWhileStmt(cx, initialBindings, stmt, loopHead, trueMerger, startRegister);
     }
     else if trueMerger is TypeMerger && falseMerger is TypeMerger {
-        var { block: exit, binding: _ } = codeGenTypeMergeFromMerger(ec, falseMerger, stmt.body.endPos); // binding is ignored, see: #ballerina-spec/1019
+        var [exit, _] = codeGenJoin(ec, falseMerger, stmt.body.endPos); // bindings are ignored, see: #ballerina-spec/1019
         return finishCodeGenWhileStmt(cx, initialBindings, stmt, loopHead, trueMerger, startRegister, exit);
     }
     panic err:impossible();
@@ -624,7 +640,6 @@ type EqualMatchTest record {|
     int clauseIndex;
     Position pos;
     bir:SingleValueConstOperand operand;
-    readonly t:SingleValue value;
 |};
 
 type BasicTypeMatchTest record {|
@@ -639,64 +654,45 @@ function codeGenMatchStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChai
     var { result: matched, block: testBlock, binding } = check codeGenExpr(ec, startBlock, (), stmt.expr);
     t:Context tc = cx.syms.tc;
     t:SemType matchedType = operandSemType(tc, matched);
-    // defaultCodeIndex is either () or the index of the last clause;
-    // the latter case means that the match is exhaustive
+    // defaultClauseIndex is either () or the index of the first clause by which the match is exhaustive;
+    // clauses after it are unreachable
     int? defaultClauseIndex = ();
-    boolean hadWildcardPattern = false;
-    table<EqualMatchTest> key(value) equalMatchTests = table [];
     MatchTest[] matchTests = [];
     t:SemType[] clauseLooksLike = [];
     t:SemType[] clauseUnmatchedLooksLike = [];
     t:SemType[] clausePatternUnions = [];
     // union of all clause patterns preceding this one
     t:SemType precedingPatternsUnion = t:NEVER;
-    bir:BasicBlock[] clauseBlocks = [];
+    // () for a clause whose statements are unreachable
+    bir:BasicBlock?[] clauseBlocks = [];
 
     foreach int i in 0 ..< stmt.clauses.length() {
         var clause = stmt.clauses[i];
-        clauseBlocks[i] = cx.createBasicBlock("clause." + i.toString());
         t:SemType clausePatternUnion = t:NEVER;
         foreach var pattern in clause.patterns {
             t:SemType patternType;
+            MatchTest mt;
             if pattern is s:SimpleConstExpr {
                 t:SingleValue value = check resolveConstMatchPattern(cx, initialBindings, pattern, matchedType);
-                if equalMatchTests.hasKey(value) {
-                    return cx.semanticErr("duplicate const match pattern", pos=s:range(pattern));
-                }
-             
-                if !t:containsConst(matchedType, value) {
-                    return cx.semanticErr("match pattern cannot match value of expression", pos=s:range(pattern));
-                }
                 patternType = t:singleton(tc, value);
-                bir:SingleValueConstOperand operand = { value, semType: patternType };
-                EqualMatchTest mt = { value, operand, clauseIndex: i, pos: clause.opPos };
-                equalMatchTests.add(mt);
-                matchTests.push(mt);
+                mt = { operand: { value, semType: patternType }, clauseIndex: i, pos: clause.opPos };
             }
             else {
-                // `1|_ => {}` is pointless, but I'm not making it an error
-                // because a later pattern that overlaps an earlier one is not in general an error
-                if hadWildcardPattern {
-                    return cx.semanticErr("duplicate wildcard match pattern", pattern.startPos);
-                }
-                hadWildcardPattern = true;
-                BasicTypeMatchTest mt = { bitSet: t:ANY, clauseIndex: i, pos: clause.opPos };
-                matchTests.push(mt);
                 patternType = t:ANY;
-                if t:isSubtypeSimple(matchedType, t:ERROR) {
-                    return cx.semanticErr("wildcard match pattern cannot match error", pattern.startPos);
-                }
+                mt = { bitSet: t:ANY, clauseIndex: i, pos: clause.opPos };
+            }
+            t:SemType unmatched = t:diff(matchedType, t:union(precedingPatternsUnion, clausePatternUnion));
+            if !t:isEmpty(tc, t:intersect(unmatched, patternType)) {
+                matchTests.push(mt);
             }
             clausePatternUnion = t:union(clausePatternUnion, patternType);
         }
         clauseLooksLike[i] = t:diff(clausePatternUnion, precedingPatternsUnion);
+        clauseBlocks[i] = t:isEmpty(tc, t:intersect(matchedType, clauseLooksLike[i])) ? () : cx.createBasicBlock("clause." + i.toString());
         precedingPatternsUnion = t:union(precedingPatternsUnion, clausePatternUnion);
         clauseUnmatchedLooksLike[i] = t:diff(matchedType , precedingPatternsUnion);
         clausePatternUnions[i] = clausePatternUnion;
-        if t:isSubtype(cx.syms.tc, matchedType, precedingPatternsUnion) {
-            if i != stmt.clauses.length() - 1 {
-                return cx.semanticErr("match clause unmatchable because of previous wildcard match pattern", pos=s:range(stmt.clauses[i + 1]));
-            }
+        if clauseBlocks[i] != () && t:isSubtype(cx.syms.tc, matchedType, precedingPatternsUnion) {
             defaultClauseIndex = i;
         }
     }
@@ -709,16 +705,20 @@ function codeGenMatchStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChai
         foreach var i in 0 ..< stmt.clauses.length() {
             var pos = stmt.clauses[i].opPos;
             if i == defaultClauseIndex {
-                // Safe to cast when i != 0, previous iteration created a narrowed reg.
-                clauseBindings[i] = i == 0 ? initialBindings : narrow(initialBindings, binding, <bir:NarrowRegister>unmatchedReg, pos);
+                // Safe to cast when a previous clause created a narrowed reg.
+                clauseBindings[i] = unmatchedReg === matched ? initialBindings : narrow(initialBindings, binding, <bir:NarrowRegister>unmatchedReg, pos);
                 break;
+            }
+            bir:BasicBlock? clauseBlock = clauseBlocks[i];
+            if clauseBlock == () {
+                continue;
             }
             bir:NarrowRegister ifTrueRegister = cx.createNarrowRegister(clauseLooksLike[i], binding.reg, pos);
             bir:NarrowRegister ifFalseRegister = cx.createNarrowRegister(clauseUnmatchedLooksLike[i], binding.reg, pos);
             bir:BasicBlock nextBlock;
             nextBlock = cx.createBasicBlock("gard." + i.toString());
             bir:TypeCondBranchInsn branch = {
-                ifTrue: clauseBlocks[i].label,
+                ifTrue: clauseBlock.label,
                 ifFalse: nextBlock.label,
                 ifTrueRegister,
                 ifFalseRegister,
@@ -755,7 +755,7 @@ function codeGenMatchStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChai
             }
             bir:BasicBlock nextBlock = cx.createBasicBlock("pattern." + patternIndex.toString());
             patternIndex += 1;
-            bir:CondBranchInsn condBranch = { operand: testResult, ifTrue: clauseBlocks[clauseIndex].label, ifFalse: nextBlock.label, pos: mt.pos } ;
+            bir:CondBranchInsn condBranch = { operand: testResult, ifTrue: (<bir:BasicBlock>clauseBlocks[clauseIndex]).label, ifFalse: nextBlock.label, pos: mt.pos } ;
             testBlock.insns.push(condBranch);
             testBlock = nextBlock;
         }
@@ -764,7 +764,11 @@ function codeGenMatchStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChai
     BindingChain? bindings =  ();
     foreach int clauseIndex in 0 ..< stmt.clauses.length() {
         s:MatchClause clause = stmt.clauses[clauseIndex];
-        bir:BasicBlock stmtBlock = clauseBlocks[clauseIndex];
+        bir:BasicBlock? stmtBlock = clauseBlocks[clauseIndex];
+        if stmtBlock == () {
+            check codeGenUnreachableScope(cx, initialBindings, clause.block);
+            continue;
+        }
         var { block: stmtBlockEnd, bindings: blockBindings } = check codeGenScope(cx, stmtBlock, clauseBindings[clauseIndex] ?: initialBindings, clause.block);
         if stmtBlockEnd == () {
             continue;
@@ -778,7 +782,7 @@ function codeGenMatchStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChai
         }
     }
     if defaultClauseIndex != () {
-        bir:BranchInsn branch = { dest: clauseBlocks[defaultClauseIndex].label, pos: stmt.clauses[defaultClauseIndex].startPos };
+        bir:BranchInsn branch = { dest: (<bir:BasicBlock>clauseBlocks[defaultClauseIndex]).label, pos: stmt.clauses[defaultClauseIndex].startPos };
         testBlock.insns.push(branch);
         if contBlock == () {
             // all the clauses have a return or similar
@@ -797,7 +801,7 @@ function codeGenMatchStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChai
 
 function resolveConstMatchPattern(StmtContext cx, BindingChain? bindings, s:SimpleConstExpr expr, t:SemType? expectedType) returns t:SingleValue|ResolveTypeError {
     if expr !is s:VarRefExpr || expr.prefix != () || !envDefines(cx, expr.name, bindings) {
-        var [_, value] = check resolveConstExprForType(cx.syms, cx.moduleLevelDefn, expr, expectedType, "pattern will not be matched");
+        var [_, value] = check resolveConstExpr(cx.syms, cx.moduleLevelDefn, expr, expectedType);
         return value;
     }
     return cx.semanticErr(`match pattern is not constant`, s:range(expr));
@@ -821,16 +825,13 @@ function codeGenIfElseStmt(StmtContext cx, bir:BasicBlock startBlock, BindingCha
         // this will happen when type of condition is singleton true or singleton false
         var [constCond, merger] = typeMergerPairSingleton(condEffect);
         [Scope?, Scope?] [taken, notTaken] = constCond ? [ifTrue, ifFalse] : [ifFalse, ifTrue];
-        s:Stmt? errStmt = scopeFirstStmt(notTaken);
-        if errStmt != () {
-            return cx.semanticErr("unreachable code", s:range(errStmt));
-        }
+        check codeGenUnreachableScope(cx, initialBindings, notTaken);
         if taken != () {
             return codeGenScopeWithTypeMerger(cx, merger, initialBindings, taken);
         }
         else {
             // `if false` without `else` block.
-            return { block: merger.dest };
+            return { block: codeGenTypeMergeFromMerger(ec, merger, stmt.ifTrue.endPos).block };
         }
     }
     else {
@@ -838,14 +839,10 @@ function codeGenIfElseStmt(StmtContext cx, bir:BasicBlock startBlock, BindingCha
         var { block: ifContBlock, bindings: ifBindings } = check codeGenScopeWithTypeMerger(cx, trueMerger, initialBindings, ifTrue);
         if ifFalse == () {
             // Just an if branch
-            TypeMerger contMerger = falseMerger;
-            if ifBindings != () && ifContBlock != () { // ifContBlock != () is redundant
-                bir:BranchInsn branch = { dest: falseMerger.dest.label, pos: stmt.condition.startPos };
-                ifContBlock.insns.push(branch);
-                contMerger = { dest: falseMerger.dest, origins: { bindings: ifBindings, label: ifContBlock.label, prev: falseMerger.origins } };
-            }
-            cx.closeRegion(contMerger.dest.label);
-            return codeGenTypeMergeFromMerger(ec, contMerger, ifTrue.endPos);
+            TypeMerger contMerger = ifContBlock == () ? falseMerger : [...falseMerger, { block: ifContBlock, bindings: ifBindings }];
+            var effect = codeGenTypeMergeFromMerger(ec, contMerger, ifTrue.endPos);
+            cx.closeRegion(effect.block.label);
+            return effect;
         }
         else {
             // An if and an else
@@ -875,20 +872,30 @@ function codeGenIfElseStmt(StmtContext cx, bir:BasicBlock startBlock, BindingCha
 
 // code gen a scope that might start with a TypeMergeInsn, ie might have multiple branches coming in.
 function codeGenScopeWithTypeMerger(StmtContext cx, TypeMerger merger, BindingChain? initialBindings, Scope scope) returns CodeGenError|StmtEffect {
-    var { bindings } = codeGenTypeMergeFromMerger(cx.exprContext(initialBindings), merger, scope.startPos);
-    return codeGenScope(cx, merger.dest, bindings, scope);
+    var { block, bindings } = codeGenTypeMergeFromMerger(cx.exprContext(initialBindings), merger, scope.startPos);
+    return codeGenScope(cx, block, bindings, scope);
 }
 
-function scopeFirstStmt(Scope? s) returns s:Stmt? {
-    if s is s:IfElseStmt {
-        return scopeFirstStmt(s.ifTrue) ?: scopeFirstStmt(s.ifFalse);
+function codeGenUnreachableScope(StmtContext cx, BindingChain? bindings, Scope? scope) returns CodeGenError? {
+    if scope is s:IfElseStmt {
+        check codeGenUnreachableScope(cx, bindings, scope.ifTrue);
+        check codeGenUnreachableScope(cx, bindings, scope.ifFalse);
     }
-    else if s is s:StmtBlock {
-        if s.stmts.length() > 0 {
-            return s.stmts[0];
+    else if scope is s:StmtBlock {
+        foreach var stmt in scope.stmts {
+            check codeGenUnreachableStmt(cx, bindings, stmt);
         }
     }
-    return ();
+}
+
+// Only a panic-stmt may be unreachable; its code is generated only to type-check it, then discarded.
+function codeGenUnreachableStmt(StmtContext cx, BindingChain? bindings, s:Stmt stmt) returns CodeGenError? {
+    if stmt !is s:PanicStmt {
+        return cx.semanticErr("unreachable code", s:range(stmt));
+    }
+    StmtContextState state = cx.currentState();
+    _ = check codeGenPanicStmt(cx, cx.createBasicBlock(), bindings, stmt);
+    cx.restoreState(state);
 }
 
 function codeGenReturnStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain? initialBindings, s:ReturnStmt stmt) returns CodeGenError|StmtEffect {
@@ -921,7 +928,7 @@ function codeGenPanicStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChai
 }
 
 function codeGenVarDeclStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain? initialBindings, s:VarDeclStmt stmt) returns CodeGenError|StmtEffect {
-    var { name, namePos, initExpr, td, isFinal } = stmt;
+    var { name, namePos, initExpr, td } = stmt;
     if name is s:WILDCARD {
         return codeGenWildcardDeclStmt(cx, startBlock, initialBindings, initExpr, td, stmt.opPos);
     }
@@ -930,6 +937,8 @@ function codeGenVarDeclStmt(StmtContext cx, bir:BasicBlock startBlock, BindingCh
             return cx.semanticErr(`duplicate declaration of ${name}`, namePos);
         }
         t:SemType semType = check cx.resolveTypeDesc(td);
+        // A variable that is never assigned could have been final
+        boolean isFinal = stmt.isFinal || cx.assignedVarDecls.indexOf(namePos) == ();
         bir:VarRegister|bir:FinalRegister result = isFinal ? cx.createFinalRegister(semType, namePos, name) : cx.createVarRegister(semType, namePos, name);
         bir:BasicBlock nextBlock = check codeGenAssign(cx, initialBindings, startBlock, result, initExpr, semType, stmt.opPos);
         return { block: nextBlock, bindings: { head: { name, reg: result, isFinal }, prev: initialBindings } };
@@ -1003,13 +1012,7 @@ function codeGenLExpr(StmtContext cx, bir:BasicBlock startBlock, BindingChain? i
     bir:BasicBlock block;
     if container is s:VarRefExpr {
         var { binding, inOuterFunction } = check lookupVarRefBinding(cx, container.name, initialBindings, container.startPos);
-        bir:Register underlying = binding.reg;
-        if inOuterFunction {
-            reg = cx.getCaptureRegister(underlying.semType, <bir:CapturableRegister>underlying);
-        }
-        else {
-            reg = underlying;
-        }
+        reg = inOuterFunction ? cx.getBindingCaptureRegister(binding) : binding.reg;
         block = startBlock;
     }
     else  {
@@ -1043,6 +1046,10 @@ function codeGenAssignToMember(StmtContext cx, bir:BasicBlock startBlock, Bindin
         indexType = t:INT;      
     }
     else {
+        if lValue is s:FieldAccessLExpr && t:isSubtypeSimple(reg.semType, t:OBJECT) {
+            // SUBSET no object values
+            return cx.unimplementedErr("object-field-access", "field access on object is not implemented", lValue.opPos);
+        }
         return cx.semanticErr("member access can only be applied to mapping or list", pos=lValue.opPos);
     }
     bir:Operand operand;
@@ -1103,6 +1110,10 @@ function codeGenCompoundAssignStmt(StmtContext cx, bir:BasicBlock startBlock, Bi
             }
             else if t:isSubtypeSimple(container.semType, t:MAPPING) {
                 return codeGenCompoundAssignToMappingMember(cx, nextBlock, initialBindings, lValue, container, expr, op, pos);
+            }
+            else if lValue is s:FieldAccessLExpr && t:isSubtypeSimple(container.semType, t:OBJECT) {
+                // SUBSET no object values
+                return cx.unimplementedErr("object-field-access", "field access on object is not implemented", pos);
             }
         }
         return cx.semanticErr("can only apply member access in lvalue to list or mapping", pos=pos);
@@ -1184,11 +1195,8 @@ function codeGenCallStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain
     if expr is s:FunctionCallExpr {
         { result, block: nextBlock } = check codeGenFunctionCallExpr(ec, startBlock, expr);
     }
-    else if expr is s:MethodCallExpr {
-        { result, block: nextBlock } = check codeGenMethodCallExpr(ec, startBlock, expr);
-    }
     else {
-        return codeGenCheckingStmt(cx, startBlock, initialBindings, expr.checkingKeyword, expr.operand, expr.kwPos);
+        { result, block: nextBlock } = check codeGenMethodCallExpr(ec, startBlock, expr);
     }
     if !t:isSubtype(cx.syms.tc, result.semType, t:NIL) {
         return cx.semanticErr("return type of function or method in call statement must be nil", stmt.startPos);
@@ -1253,7 +1261,7 @@ function lookupVarRefBinding(StmtContext cx, string name, BindingChain? bindings
     }
 }
 
-function lookupLocalVarRef(ClosureContext cx, ModuleSymbols mod, string name, BindingChain? bindings, Position pos) returns t:SingleValue|BindingLookupResult|bir:FunctionRef|CodeGenError {
+function lookupLocalVarRef(ClosureContext cx, ModuleSymbols mod, string name, BindingChain? bindings, Position pos) returns t:SingleValue|BindingLookupResult|bir:FunctionRef|s:TypeDefn|CodeGenError {
     BindingLookupResult? binding = envLookup(cx, name, bindings);
     if binding == () {
         s:ModuleLevelDefn? defn = mod.defns[name];
@@ -1267,16 +1275,13 @@ function lookupLocalVarRef(ClosureContext cx, ModuleSymbols mod, string name, Bi
             var signature = defn.signature;
             if signature is () {
                 // Signature will not be () if we are in a function
-                return cx.semanticErr("variable reference in a const cannot refer to a function", pos);
+                return cx.semanticErr("reference to a function where a constant is required", pos);
             }
             int index = <int>functionDefnIndex(mod, defn);
             return { index, signature, erasedSignature: signature };
         }
         else {
-            s:TypeDefn _ = defn;
-            // SUBSET typedesc
-            // XXX should be unimplementedErr
-            return cx.semanticErr(`values of type descriptor type not yet implemented`, pos);
+            return defn;
         }
     }
     else {
@@ -1362,4 +1367,140 @@ function uniquePush(int[] buffer, int val) {
         return;
     }
     buffer.push(val);
+}
+
+// Positions of the names of the local variables declared in `body` that are assigned, including in closures
+function assignedVarDecls(s:StmtBlock body) returns Position[] {
+    VarAssignments va = {};
+    addBlockAssignments(va, body);
+    return va.assigned;
+}
+
+type VarAssignments record {|
+    // Name positions of the variable declarations in scope
+    map<Position> decls = {};
+    Position[] assigned = [];
+|};
+
+function addBlockAssignments(VarAssignments va, s:StmtBlock block) {
+    foreach var stmt in block.stmts {
+        addStmtAssignments(va, stmt);
+    }
+    foreach var stmt in block.stmts {
+        if stmt is s:VarDeclStmt {
+            _ = va.decls.removeIfHasKey(stmt.name ?: "");
+        }
+    }
+}
+
+function addStmtAssignments(VarAssignments va, s:Stmt stmt) {
+    if stmt is s:VarDeclStmt {
+        addExprAssignments(va, stmt.initExpr);
+        string? name = stmt.name;
+        if name != () {
+            va.decls[name] = stmt.namePos;
+        }
+    }
+    else if stmt is s:AssignStmt|s:CompoundAssignStmt {
+        s:LExpr? lValue = stmt.lValue;
+        if lValue is s:VarRefExpr {
+            Position? pos = va.decls[lValue.name];
+            if pos != () {
+                va.assigned.push(pos);
+            }
+        }
+        else if lValue != () {
+            addExprAssignments(va, lValue);
+        }
+        addExprAssignments(va, stmt.expr);
+    }
+    else if stmt is s:IfElseStmt {
+        addExprAssignments(va, stmt.condition);
+        addBlockAssignments(va, stmt.ifTrue);
+        s:StmtBlock|s:IfElseStmt? ifFalse = stmt.ifFalse;
+        if ifFalse is s:StmtBlock {
+            addBlockAssignments(va, ifFalse);
+        }
+        else if ifFalse != () {
+            addStmtAssignments(va, ifFalse);
+        }
+    }
+    else if stmt is s:MatchStmt {
+        addExprAssignments(va, stmt.expr);
+        foreach var clause in stmt.clauses {
+            addBlockAssignments(va, clause.block);
+        }
+    }
+    else if stmt is s:WhileStmt {
+        addExprAssignments(va, stmt.condition);
+        addBlockAssignments(va, stmt.body);
+    }
+    else if stmt is s:ForeachStmt {
+        addExprAssignments(va, stmt.range.lower);
+        addExprAssignments(va, stmt.range.upper);
+        addBlockAssignments(va, stmt.body);
+    }
+    else if stmt is s:ReturnStmt {
+        s:Expr? returnExpr = stmt.returnExpr;
+        if returnExpr != () {
+            addExprAssignments(va, returnExpr);
+        }
+    }
+    else if stmt is s:PanicStmt {
+        addExprAssignments(va, stmt.panicExpr);
+    }
+    else if stmt is s:CallStmt {
+        addExprAssignments(va, stmt.callExpr);
+    }
+    else if stmt is s:CheckingStmt {
+        addExprAssignments(va, stmt.checkingExpr);
+    }
+}
+
+function addExprAssignments(VarAssignments va, s:Expr expr) {
+    if expr is s:ExplicitAnonymousFunctionExpr {
+        addBlockAssignments(va, expr.func.body);
+    }
+    else {
+        foreach var operand in subExprs(expr) {
+            addExprAssignments(va, operand);
+        }
+    }
+}
+
+function subExprs(s:Expr expr) returns s:Expr[] {
+    if expr is s:BinaryExpr {
+        return [expr.left, expr.right];
+    }
+    else if expr is s:GroupingExpr {
+        return [expr.expr];
+    }
+    else if expr is s:UnaryExpr|s:CheckingExpr|s:TypeCastExpr {
+        return [expr.operand];
+    }
+    else if expr is s:TypeTestExpr {
+        return [expr.left];
+    }
+    else if expr is s:FunctionCallExpr {
+        return expr.args;
+    }
+    else if expr is s:MethodCallExpr {
+        return [expr.target, ...expr.args];
+    }
+    else if expr is s:ListConstructorExpr {
+        return expr.members;
+    }
+    else if expr is s:MappingConstructorExpr {
+        return from var f in expr.fields select f.value;
+    }
+    else if expr is s:ErrorConstructorExpr {
+        return [expr.message];
+    }
+    else if expr is s:MemberAccessExpr {
+        return [expr.container, expr.index];
+    }
+    else if expr is s:FieldAccessExpr {
+        return [expr.container];
+    }
+    return [];
 }

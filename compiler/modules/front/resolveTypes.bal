@@ -103,12 +103,6 @@ function resolveSubsetTypeDesc(ModuleSymbols mod, s:ModuleLevelDefn defn, s:Type
     return ty;
 }
 
-function isSubsetUnionType(t:SemType ty) returns boolean {
-    return (ty is t:BasicTypeBitSet
-            && ((t:isSubtypeSimple(ty, <t:BasicTypeBitSet>(t:ERROR|t:FLOAT|t:STRING|t:INT|t:BOOLEAN|t:NIL)) && ty != t:NEVER)
-                || (ty == t:ANY || ty == t:VAL)));
-}
-
 function resolveTypeDefn(ModuleSymbols mod, s:TypeDefn defn, int depth) returns t:SemType|ResolveTypeError {
     t:SemType? t = defn.semType;
     if t == () {
@@ -136,32 +130,37 @@ function resolveTypeDefn(ModuleSymbols mod, s:TypeDefn defn, int depth) returns 
 }
 
 function resolveTypeDesc(ModuleSymbols mod, s:ModuleLevelDefn modDefn, int depth, s:TypeDesc typeDesc) returns t:SemType|ResolveTypeError {
+    t:SemType ty = check resolveTypeSubsetTypeDesc(mod, modDefn, depth, typeDesc);
+    if !mod.allowAllTypes {
+        check validSubsetTypeDesc(modDefn, typeDesc, ty);
+    }
+    return ty;
+}
+
+// SUBSET compilation accepts only the type descriptors in the grammar of the subset
+function validSubsetTypeDesc(s:ModuleLevelDefn modDefn, s:TypeDesc typeDesc, t:SemType ty) returns err:Unimplemented? {
     if typeDesc is s:BuiltinTypeDesc {
-        match typeDesc.builtinTypeName {
-            // These are easy
-            "any" => { return t:ANY; }
-            "anydata" => { return t:createAnydata(mod.tc); }
-            "boolean" => { return t:BOOLEAN; }
-            "byte" => { return t:BYTE; }
-            "error" => { return t:ERROR; }
-            "float" => { return t:FLOAT; }
-            "decimal" => { return t:DECIMAL; }
-            "int" => { return t:INT; }
-            "null" => { return t:NIL; }
-            "string" => { return t:STRING; }
-            "function" => { return t:FUNCTION; }
+        if typeDesc.builtinTypeName !is s:SubsetBuiltinTypeName|"null" {
+            return err:unimplemented("builtin-type", `type ${typeDesc.builtinTypeName} is not implemented`, s:locationInDefn(modDefn, typeDesc.startPos));
         }
-        if !mod.allowAllTypes {
-            return err:unimplemented(`type ${typeDesc.builtinTypeName} is not implemented`, s:locationInDefn(modDefn, typeDesc.startPos));
+    }
+    else if typeDesc is s:MappingTypeDesc {
+        foreach var { ro, opt, startPos, endPos } in typeDesc.fields ?: [] {
+            if ro || opt {
+                return err:unimplemented(opt ? "optional-field" : "readonly-field", (opt ? "optional" : "readonly") + " record field is not implemented", s:locationInDefn(modDefn, { startPos, endPos }));
+            }
         }
-        match typeDesc.builtinTypeName {
-            "handle" => { return t:HANDLE; }
-            "json" => { return t:createJson(mod.tc); }
-            "never" => { return t:NEVER; }
-            "readonly" => { return t:VAL_READONLY; }
-            "typedesc" => { return t:TYPEDESC; }
-            "xml" => { return t:XML; }
-        }
+    }
+    else if typeDesc is s:ErrorTypeDesc|s:XmlSequenceTypeDesc|s:TableTypeDesc
+            || (typeDesc is s:UnaryTypeDesc && typeDesc.op == "!")
+            || (typeDesc is s:TypeDescRef && typeDesc.prefix != () && t:isSubtypeSimple(ty, t:XML)) {
+        return err:unimplemented("type-desc", "unimplemented type descriptor", s:locationInDefn(modDefn, s:range(typeDesc)));
+    }
+}
+
+function resolveTypeSubsetTypeDesc(ModuleSymbols mod, s:ModuleLevelDefn modDefn, int depth, s:TypeDesc typeDesc) returns t:SemType|ResolveTypeError {
+    if typeDesc is s:BuiltinTypeDesc {
+        return resolveBuiltinTypeDesc(mod.tc, typeDesc);
     }
     final t:Env env = mod.tc.env;
     if typeDesc is s:BinaryTypeDesc {
@@ -305,9 +304,7 @@ function resolveTypeDesc(ModuleSymbols mod, s:ModuleLevelDefn modDefn, int depth
         else {
             ExportedDefn? defn = (check lookupPrefix(mod, modDefn, prefix, typeDesc.startPos)).defns[typeDesc.typeName];
             if defn is t:SemType {
-                if mod.allowAllTypes || !t:isSubtypeSimple(defn, t:XML) {
-                    return defn;
-                }
+                return defn;
             }
             else if defn is s:ResolvedConst {
                 return defn[0];
@@ -359,9 +356,6 @@ function resolveTypeDesc(ModuleSymbols mod, s:ModuleLevelDefn modDefn, int depth
             return defn.getSemType(env);
         }
     }
-    if !mod.allowAllTypes {
-        return err:unimplemented("unimplemented type descriptor", s:locationInDefn(modDefn, s:range(typeDesc)));
-    }
     if typeDesc is s:ErrorTypeDesc {
         return t:errorDetail(check resolveTypeDesc(mod, modDefn, depth, typeDesc.detail));
     }
@@ -401,18 +395,25 @@ function nonEmptyType(ModuleSymbols mod, s:ModuleLevelDefn modDefn, s:TypeDesc t
     return semType;
 }
 
-function resolveBuiltinTypeDesc(t:Context tc, s:SubsetBuiltinTypeDesc typeDesc) returns t:SemType {
+function resolveBuiltinTypeDesc(t:Context tc, s:BuiltinTypeDesc typeDesc) returns t:SemType {
     match typeDesc.builtinTypeName {
         "any" => { return t:ANY; }
         "anydata" => { return t:createAnydata(tc); }
         "boolean" => { return t:BOOLEAN; }
         "byte" => { return t:BYTE; }
-        "int" => { return t:INT; }
-        "float" => { return t:FLOAT; }
         "decimal" => { return t:DECIMAL; }
-        "string" => { return t:STRING; }
         "error" => { return t:ERROR; }
+        "float" => { return t:FLOAT; }
         "function" => { return t:FUNCTION; }
+        "handle" => { return t:HANDLE; }
+        "int" => { return t:INT; }
+        "json" => { return t:createJson(tc); }
+        "never" => { return t:NEVER; }
+        "null" => { return t:NIL; }
+        "readonly" => { return t:VAL_READONLY; }
+        "string" => { return t:STRING; }
+        "typedesc" => { return t:TYPEDESC; }
+        "xml" => { return t:XML; }
     }
-    panic err:impossible("unreachable in resolveInlineBuiltinTypeDesc");
+    panic err:impossible("unreachable in resolveBuiltinTypeDesc");
 }

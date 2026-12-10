@@ -112,7 +112,8 @@ function syntaxNodeFromFunctionDefn(FunctionDefn defn) returns SubSyntaxNode {
                                  { token: "function" },
                                  { name: defn.name, pos: defn.namePos },
                                  syntaxNodeFromFunctionTypeDesc(defn.typeDesc, functionSignature = true),
-                                 syntaxNodeFromStmtBlock(defn.body));
+                                 syntaxNodeFromStmtBlock(defn.body),
+                                 defn.semicolonPos != () ? { token: ";", pos: defn.semicolonPos } : ());
 }
 
 function syntaxNodeFromFunctionTypeParam(FunctionTypeParam param) returns SubSyntaxNode {
@@ -160,6 +161,9 @@ function syntaxNodeFromStmt(Stmt stmt) returns NonTerminalSyntaxNode {
     }
     else if stmt is BreakContinueStmt {
         return syntaxNodeFromBreakContinueStmt(stmt);
+    }
+    else if stmt is CheckingStmt {
+        return syntaxNodeFromCheckingStmt(stmt);
     }
     else {
         return syntaxNodeFromCallStmt(stmt);
@@ -264,6 +268,11 @@ function syntaxNodeFromBreakContinueStmt(BreakContinueStmt stmt) returns NonTerm
 function syntaxNodeFromCallStmt(CallStmt stmt) returns NonTerminalSyntaxNode {
     return finishWithSemiColon(stmt,
                                syntaxNodeFromExpr(stmt.callExpr));
+}
+
+function syntaxNodeFromCheckingStmt(CheckingStmt stmt) returns NonTerminalSyntaxNode {
+    return finishWithSemiColon(stmt,
+                               syntaxNodeFromCheckingExpr(stmt.checkingExpr));
 }
 
 function syntaxNodeFromExpr(Expr expr) returns SubSyntaxNode {

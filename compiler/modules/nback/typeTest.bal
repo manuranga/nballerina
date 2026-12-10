@@ -156,7 +156,8 @@ function buildNarrowRepr(llvm:Builder builder, Scaffold scaffold, Repr sourceRep
     if sourceBaseRepr == BASE_REPR_TAGGED {
         return buildUntagged(builder, scaffold, <llvm:PointerValue>value, targetRepr);
     }
-    return scaffold.unimplementedErr("unimplemented narrowing conversion required");
+    // Believed unreachable from the subset: an untagged representation holds one basic type, so never narrows to another
+    return scaffold.unimplementedErr("narrowing-conversion", "unimplemented narrowing conversion required");
 }
 
 function buildExactify(llvm:Builder builder, Scaffold scaffold, llvm:PointerValue tagged, t:SemType targetType) returns llvm:PointerValue {

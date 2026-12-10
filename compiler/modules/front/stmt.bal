@@ -299,8 +299,8 @@ class StmtContext {
         return codeGenExprForBoolean(self.exprContext(bindings), block, expr);
     }
 
-    function resolveTypeDesc(s:TypeDesc td) returns t:SemType|ResolveTypeError {
-        return resolveSubsetTypeDesc(self.syms, self.moduleLevelDefn, td);
+    function resolveTypeDesc(s:TypeDesc typeDesc) returns t:SemType|ResolveTypeError {
+        return resolveSubsetTypeDesc(self.syms, self.moduleLevelDefn, typeDesc);
     }
 
 }
@@ -936,8 +936,8 @@ function codeGenVarDeclStmt(StmtContext cx, bir:BasicBlock startBlock, BindingCh
     }
 }
 
-function codeGenWildcardDeclStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain? initialBindings, s:Expr expr, s:TypeDesc td, Position pos) returns CodeGenError|StmtEffect {
-    t:SemType semType = check cx.resolveTypeDesc(td);
+function codeGenWildcardDeclStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChain? initialBindings, s:Expr expr, s:TypeDesc typeDesc, Position pos) returns CodeGenError|StmtEffect {
+    t:SemType semType = check cx.resolveTypeDesc(typeDesc);
     if !t:isSubtype(cx.syms.tc, semType, t:ANY) {
         return cx.semanticErr("type descriptor of wildcard should be a subtype of any", pos);
     }

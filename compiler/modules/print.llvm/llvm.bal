@@ -1149,7 +1149,7 @@ public class Builder {
         Type ty = ptr.ty.pointsTo;
         string|Unnamed reg = bb.func.genReg(name);
         addInsnWithAlign(bb, [reg, "=", "load", typeToString(ty, self.context), ",", typeToString(ptr.ty, self.context), ptr.operand], align, self.dbLocation);
-        return new Value(ty, reg);
+        return new DataValue(ty, reg);
     }
 
     // Corresponds to LLVMBuildStore
@@ -1173,7 +1173,7 @@ public class Builder {
         string|Unnamed reg = bb.func.genReg(name);
         IntType|FloatType ty = sameNumberType(lhs, rhs);
         addInsnWithDbLocation(bb, [reg, "=", op, "nsw", ty, lhs.operand, ",", rhs.operand], self.dbLocation);
-        return new Value(ty, reg);
+        return new DataValue(ty, reg);
     }
     // Corresponds to LLVMBuild{Add,Mul,Sub}
     public function iArithmeticWrap(IntArithmeticOp op, Value lhs, Value rhs, string? name=()) returns Value {
@@ -1196,7 +1196,7 @@ public class Builder {
         string|Unnamed reg = bb.func.genReg(name);
         IntType|FloatType ty = sameNumberType(lhs, rhs);
         addInsnWithDbLocation(bb, [reg, "=", op, ty, lhs.operand, ",", rhs.operand], self.dbLocation);
-        return new Value(ty, reg);
+        return new DataValue(ty, reg);
     }
 
     // Corresponds to LLVMBuildICmp
@@ -1251,7 +1251,7 @@ public class Builder {
         string|Unnamed reg = bb.func.genReg(name);
         addInsnWithDbLocation(bb, [reg, "=", "ptrtoint", typeToString(ptr.ty, self.context), ptr.operand, "to",
                                    typeToString(destTy, self.context)], self.dbLocation);
-        return new Value(destTy, reg);
+        return new DataValue(destTy, reg);
     }
 
     // Corresponds to LLVMBuildZExt
@@ -1260,7 +1260,7 @@ public class Builder {
         string|Unnamed reg = bb.func.genReg(name);
         addInsnWithDbLocation(bb, [reg, "=", "zext", typeToString(val.ty, self.context), val.operand, "to",
                               typeToString(destTy, self.context)], self.dbLocation);
-        return new Value(destTy, reg);
+        return new DataValue(destTy, reg);
     }
 
     // Corresponds to LLVMBuildSExt
@@ -1269,7 +1269,7 @@ public class Builder {
         string|Unnamed reg = bb.func.genReg(name);
         addInsnWithDbLocation(bb, [reg, "=", "sext", typeToString(val.ty, self.context), val.operand, "to",
                                    typeToString(destTy, self.context)], self.dbLocation);
-        return new Value(destTy, reg);
+        return new DataValue(destTy, reg);
     }
 
     // Corresponds to LLVMBuildTrunc
@@ -1283,7 +1283,7 @@ public class Builder {
             string|Unnamed reg = bb.func.genReg(name);
             addInsnWithDbLocation(bb, [reg, "=", "trunc", typeToString(val.ty, self.context), val.operand, "to",
                                        typeToString(destinationType, self.context)], self.dbLocation);
-            return new Value(destinationType, reg);
+            return new DataValue(destinationType, reg);
         }
         else {
             panic err:illegalArgument("value must be an integer type");
@@ -1297,7 +1297,7 @@ public class Builder {
             BasicBlock bb = self.bb();
             string|Unnamed reg = bb.func.genReg(name);
             addInsnWithDbLocation(bb, [reg, "=", "fneg", typeToString(val.ty, self.context), val.operand], self.dbLocation);
-            return new Value(val.ty, reg);
+            return new DataValue(val.ty, reg);
         }
         else {
             panic err:illegalArgument("value must be an real type");
@@ -1312,7 +1312,7 @@ public class Builder {
             string|Unnamed reg = bb.func.genReg(name);
             addInsnWithDbLocation(bb, [reg, "=", "sitofp", typeToString(val.ty, self.context), val.operand,
                                        "to", typeToString(destTy, self.context)], self.dbLocation);
-            return new Value(destTy, reg);
+            return new DataValue(destTy, reg);
         }
         else {
             panic err:illegalArgument("value must be int type");
@@ -1354,7 +1354,7 @@ public class Builder {
             (string|Unnamed)[] words = [reg];
             words.push(...insnWords);
             addInsnWithDbLocation(bb, words, self.dbLocation);
-            return new Value(retType, reg);
+            return new DataValue(retType, reg);
         } else {
             addInsnWithDbLocation(bb, insnWords, self.dbLocation);
             return ();
@@ -1390,7 +1390,7 @@ public class Builder {
             addInsnWithDbLocation(bb, [reg, "=", "extractvalue", typeToString(value.ty, self.context),
                                        value.operand, ",", index.toString()], self.dbLocation);
             Type elementType = getTypeAtIndex(<StructType>value.ty, index, self.context);
-            return new Value(elementType, reg);
+            return new DataValue(elementType, reg);
         }
         else {
             panic err:illegalArgument("extract value from non aggregate data type");

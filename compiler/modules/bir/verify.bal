@@ -230,7 +230,7 @@ function verifyRegFlow(VerifyCodeContext cx, Label current, RegFlow viaFlow, Pos
             var { operand } => {
                 check verifyOperandInitialized(cx, operand, regs, insn.pos);
             }
-            var { operands } | var { args: operands } => {
+            var { operands } => {
                 // JBUG #35557 compilation fails without redundant cast
                 foreach Operand op in <Operand[]>operands {
                     check verifyOperandInitialized(cx, op, regs, insn.pos);
@@ -510,7 +510,7 @@ function verifyCallIndirect(VerifyContext vc, CallIndirectInsn insn) returns err
     }
 }
 
-function verifyFunctionCallArgs(VerifyContext vc, SemType[] paramTypes, CallInsnBase insn) returns err:Internal? {
+function verifyFunctionCallArgs(VerifyContext vc, SemType[] paramTypes, CallDirectInsn|CallIndirectInsn insn) returns err:Internal? {
     Operand[] suppliedArgs = insn.operands.slice(1);
     int nSuppliedArgs = suppliedArgs.length();
     int nExpectedArgs = paramTypes.length();

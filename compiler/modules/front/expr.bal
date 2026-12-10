@@ -145,8 +145,8 @@ class ExprContext {
         return self.file.qNameRange(startPos);
     }
 
-    function resolveTypeDesc(s:TypeDesc td) returns t:SemType|ResolveTypeError {
-        return resolveSubsetTypeDesc(self.mod, self.defn, td);
+    function resolveTypeDesc(s:TypeDesc typeDesc) returns t:SemType|ResolveTypeError {
+        return resolveSubsetTypeDesc(self.mod, self.defn, typeDesc);
     }
 
     function createTmpRegister(bir:SemType t, Position? pos = ()) returns bir:TmpRegister {
@@ -1402,8 +1402,8 @@ function createMerger(ExprContext cx, bir:Label originLabel, TypeMerger? merger)
     return createMergerWithBindings(cx, cx.bindings, originLabel, merger);
 }
 
-function codeGenTypeTest(ExprContext cx, bir:BasicBlock bb, t:SemType? expected, s:TypeDesc td, s:Expr left, boolean negated, Position pos) returns CodeGenError|ExprEffect {
-    t:SemType semType = check cx.resolveTypeDesc(td);
+function codeGenTypeTest(ExprContext cx, bir:BasicBlock bb, t:SemType? expected, s:TypeDesc typeDesc, s:Expr left, boolean negated, Position pos) returns CodeGenError|ExprEffect {
+    t:SemType semType = check cx.resolveTypeDesc(typeDesc);
     var { result, block: nextBlock } = check codeGenExpr(cx, bb, expected, left);
     return finishCodeGenTypeTest(cx, semType, result, nextBlock, negated, pos);
 }

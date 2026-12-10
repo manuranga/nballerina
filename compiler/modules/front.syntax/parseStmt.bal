@@ -265,7 +265,7 @@ function parseVarDeclStmt(Tokenizer tok, Position startPos, boolean isFinal = fa
     return finishVarDeclStmt(tok, td, startPos, isFinal);
 }
 
-function finishVarDeclStmt(Tokenizer tok, TypeDesc td, Position startPos, boolean isFinal = false) returns VarDeclStmt|err:Syntax {
+function finishVarDeclStmt(Tokenizer tok, TypeDesc typeDesc, Position startPos, boolean isFinal = false) returns VarDeclStmt|err:Syntax {
     Token? cur = tok.current();
     Position namePos = tok.currentStartPos();
     string|WILDCARD name;
@@ -280,7 +280,7 @@ function finishVarDeclStmt(Tokenizer tok, TypeDesc td, Position startPos, boolea
     Position opPos = check tok.expectStart("=");
     Expr initExpr = check parseExpr(tok);
     Position endPos = check tok.expectEnd(";");
-    return { startPos, endPos, opPos, td, name, namePos, initExpr, isFinal };
+    return { startPos, endPos, opPos, td: typeDesc, name, namePos, initExpr, isFinal };
 }
 
 function parseReturnStmt(Tokenizer tok, Position startPos) returns ReturnStmt|err:Syntax {

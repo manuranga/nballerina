@@ -345,8 +345,8 @@ public enum InsnName {
     INSN_PANIC
 }
 
-# All instructions are a subtype of this.
-public type InsnBase record {
+# The fields common to all instructions.
+public type InsnBase record {|
     # The name of the instruction.
     # The name says what kind of instruction it is.
     # Whether an instruction is a terminator or a PPI is determined
@@ -354,7 +354,7 @@ public type InsnBase record {
     InsnName name;
     # Position based on the AST node that generated the instruction
     Position pos;
-};
+|};
 
 public type ResultInsnBase record {|
     *InsnBase;
@@ -660,7 +660,7 @@ public type FunctionOperand FunctionConstOperand|Register;
 # A t:FunctionSignature represents the parameter types after the list has been
 # constructed for the rest parameter.
 # SUBSET We do not yet support functions with a return type of never
-public type CallInsnBase record {
+public type CallInsnBase record {|
     *ResultInsnBase;
     # The name of call instruction.
     INSN_CALL_DIRECT|INSN_CALL_INDIRECT name;
@@ -668,7 +668,7 @@ public type CallInsnBase record {
     # The first member of the list is the function to be called;
     # the remaining members are the arguments.
     [FunctionOperand, Operand...] operands;
-};
+|};
 
 # Call a function, when the function value is constant.
 # This means that the function to be called is known at compile-time.

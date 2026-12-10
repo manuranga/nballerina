@@ -524,6 +524,9 @@ function toInsn(FuncParseContext pc, Insn insnSexpr, Position? posSexpr) returns
     BirInsnBase? insn = ();
     if insnSexpr is ResultInsn {
         match insnSexpr {
+            var [_, result] => {
+                insn = { name, op, pos, result: lookupRegister(pc, result) };
+            }
             var [_, result, operand] => {
                 insn = { name, op, pos, result: lookupRegister(pc, result), operand: toOperand(pc, operand) };
             }

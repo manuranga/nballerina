@@ -431,6 +431,7 @@ public type TypeDefn record {|
     int cycleDepth = -1;
 |};
 
+// JBUG a parameter named td makes jBallerina 2201.13 and later crash on a later mapping constructor in the caller, so parameters are named typeDesc
 public type TypeDesc BuiltinTypeDesc|BinaryTypeDesc|ConstructorTypeDesc|TypeDescRef|SingletonTypeDesc|UnaryTypeDesc;
 
 public type ConstructorTypeDesc TupleTypeDesc|ArrayTypeDesc|MappingTypeDesc|FunctionTypeDesc|ErrorTypeDesc|XmlSequenceTypeDesc|TableTypeDesc|ObjectTypeDesc;

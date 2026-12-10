@@ -503,6 +503,7 @@
 
     { "comment" : "module parts" },
     ["V", "mod", "type T 1;\nfunction f() {\n}"],
+    ["E", "mod", "public function main() {\n    int a = 1", ""],
     ["V", "mod", "type ER error<map<readonly>>;"],
     ["E", "mod", "import;", ""],
     ["V", "mod", "import x;"],

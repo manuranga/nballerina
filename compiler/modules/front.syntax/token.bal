@@ -27,7 +27,10 @@ type VariableLengthToken readonly & ([IDENTIFIER, string] |
 type SingleCharDelim ";" | "+" | "-" | "*" |"(" | ")" | "[" | "]" | "{" | "}" | "<" | ">" | "?" | "&" | "^" | "|" | "!" | ":" | "," | "/" | "%" | "=" | "." | "~";
 type MultiCharDelim "{|" | "|}" | "..." | "..<" | "==" | "!=" | ">=" | "<=" | "===" | "!==" | "<<" | ">>" | ">>>" | "=>" | "&&" | "||" | CompoundAssignDelim;
 type CompoundAssignDelim "+=" | "-=" | "/=" | "*=" | "&=" | "|=" | "^=" | "<<=" | ">>=" | ">>>=";
-type Keyword
+// The reserved keywords of the spec
+type Keyword ParsedKeyword|ReservedOnlyKeyword;
+
+type ParsedKeyword
     "_"
     | "any"
     | "anydata"
@@ -65,6 +68,7 @@ type Keyword
     | "record"
     | "return"
     | "returns"
+    | "start"
     | "string"
     | "table"
     | "true"
@@ -72,6 +76,52 @@ type Keyword
     | "typedesc"
     | "while"
     | "xml"
+    ;
+
+// Reserved keywords that the parser does not use
+// JBUG #42040 one union of all the keywords makes the module's `<clinit>` method too large
+type ReservedOnlyKeyword
+    "annotation"
+    | "ascending"
+    | "class"
+    | "client"
+    | "commit"
+    | "configurable"
+    | "descending"
+    | "distinct"
+    | "do"
+    | "enum"
+    | "equals"
+    | "external"
+    | "fail"
+    | "field"
+    | "flush"
+    | "fork"
+    | "from"
+    | "future"
+    | "isolated"
+    | "let"
+    | "listener"
+    | "lock"
+    | "new"
+    | "on"
+    | "parameter"
+    | "private"
+    | "remote"
+    | "resource"
+    | "retry"
+    | "rollback"
+    | "service"
+    | "source"
+    | "stream"
+    | "transaction"
+    | "transactional"
+    | "trap"
+    | "typeof"
+    | "var"
+    | "wait"
+    | "worker"
+    | "xmlns"
     ;
 
 type StringIterator object {
@@ -156,16 +206,16 @@ class Tokenizer {
                     return;
                 }
                 FRAG_STRING_CHARS => {
-                    str += self.getFragment();
+                    str += self.nextFragment();
                 }
                 FRAG_STRING_CHAR_ESCAPE => {
-                    str += self.getFragment()[1];
+                    str += self.nextFragment()[1];
                 }
                 FRAG_STRING_CONTROL_ESCAPE => {
-                    str += ESCAPES.get(self.getFragment()[1]);
+                    str += ESCAPES.get(self.nextFragment()[1]);
                 }
                 FRAG_STRING_NUMERIC_ESCAPE => {
-                    string fragment = self.getFragment();
+                    string fragment = self.nextFragment();
                     string|error ch = unicodeEscapeValue(fragment);
                     if ch is error {
                         self.tokenStartCodePointIndex = self.codePointIndex - fragment.length();
@@ -195,11 +245,12 @@ class Tokenizer {
                     return;
                 }
                 FRAG_INVALID => {
-                    // XXX position not right within string
+                    self.tokenStartCodePointIndex = self.codePointIndex;
+                    _ = self.nextFragment();
                     return self.err("invalid token");
                 }
                 FRAG_WHITESPACE => {
-                    _ = self.getFragment();
+                    _ = self.nextFragment();
                     self.tokenStartCodePointIndex = self.codePointIndex;
                 }
                 FRAG_COMMENT => {
@@ -208,29 +259,29 @@ class Tokenizer {
                     // so we don't need to update all the counters
                 }
                 FRAG_DECIMAL_NUMBER => {
-                    self.curTok = [DECIMAL_NUMBER, self.getFragment()];
+                    self.curTok = [DECIMAL_NUMBER, self.nextFragment()];
                     return;
                 }
                 FRAG_IDENTIFIER => {
-                    self.curTok = [IDENTIFIER, self.getFragment()];
+                    self.curTok = [IDENTIFIER, self.nextFragment()];
                     return;
                 }
                 FRAG_HEX_NUMBER => {
                     // skip the 0x
-                    self.curTok = [HEX_INT_LITERAL, self.getFragment().substring(2)];
+                    self.curTok = [HEX_INT_LITERAL, self.nextFragment().substring(2)];
                     return;
                 }
                 FRAG_DECIMAL_FP_NUMBER_F => {
-                    string number = self.getFragment();
+                    string number = self.nextFragment();
                     self.curTok = [DECIMAL_FP_NUMBER, number.substring(0, number.length() - 1), "f"];
                     return;
                 }
                 FRAG_DECIMAL_FP_NUMBER => {
-                    self.curTok = [DECIMAL_FP_NUMBER, self.getFragment(), ()];
+                    self.curTok = [DECIMAL_FP_NUMBER, self.nextFragment(), ()];
                     return;
                 }
                 FRAG_DECIMAL_FP_NUMBER_D => {
-                    string number = self.getFragment();
+                    string number = self.nextFragment();
                     self.curTok = [DECIMAL_FP_NUMBER, number.substring(0, number.length() - 1), "d"];
                     return;
                 }
@@ -381,7 +432,7 @@ class Tokenizer {
         return createPosition(self.prevTokenEndLineIndex, self.prevTokenEndCodePointIndex);
     }
 
-    private function getFragment() returns string {
+    private function nextFragment() returns string {
         string fragment = self.fragments[self.fragmentIndex];
         self.codePointIndex += fragment.length();
         self.fragmentIndex += 1;
@@ -450,7 +501,13 @@ class Tokenizer {
 
     function err(d:Message msg) returns err:Syntax {
         // XXX pass in endPos if we need to in order to be able to recreate the right endPos
-        return err:syntax(msg, loc=d:location(self.file, self.currentRange()));
+        Range range = self.currentRange();
+        if range.startPos == range.endPos {
+            // At the end of input, so use the last code point of the previous token
+            Position endPos = self.previousEndPos();
+            range = { startPos: endPos - 1, endPos };
+        }
+        return err:syntax(msg, loc=d:location(self.file, range));
     }
 
     function save() returns TokenizerState {

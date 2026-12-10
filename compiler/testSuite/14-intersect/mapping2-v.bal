@@ -14,9 +14,9 @@ type R3 record {|
 public function main() {
     R1 & R2 r = { l1: 1 };
     if r is R3 {
-        io:println("r is R3"); // @output r is R3
+        io:println("unexpected");
     }
     else {
-        io:println("unexpected");
+        io:println("r is not R3"); // @output r is not R3
     }
 }

@@ -51,7 +51,7 @@ void testTaggedToInt() {
     }
     // int on heap
     int64_t** addrs = malloc(sizeof(int64_t*) * NTESTS); 
-    for(int64_t i=0; i <= NTESTS; i ++) {
+    for(int64_t i=0; i < NTESTS; i ++) {
         int64_t* val = malloc(sizeof(int64_t));
 	int expectedValue = rand();
         *val = expectedValue;

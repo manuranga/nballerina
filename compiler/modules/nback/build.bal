@@ -22,8 +22,6 @@ const TAG_FUNCTION = t:BT_FUNCTION << TAG_SHIFT;
 
 const TAG_LIST     = t:BT_LIST << TAG_SHIFT;
 
-const TAG_BASIC_TYPE_MASK = 0xf << TAG_SHIFT;
-
 const FLAG_IMMEDIATE = 0x20 << TAG_SHIFT;
 const FLAG_EXACT = 0x4;
 

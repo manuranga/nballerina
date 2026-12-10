@@ -107,7 +107,7 @@ final RuntimeFunction taggedClearExactAnyFunction = {
         returnType: LLVM_TAGGED_PTR,
         paramTypes: [LLVM_TAGGED_PTR]
     },
-    attrs: ["readnone"]
+    attrs: [["memory", "none"]]
 };
 
 final RuntimeFunction taggedClearExactPtrFunction = {
@@ -116,7 +116,7 @@ final RuntimeFunction taggedClearExactPtrFunction = {
         returnType: LLVM_TAGGED_PTR,
         paramTypes: [LLVM_TAGGED_PTR]
     },
-    attrs: ["readnone"]
+    attrs: [["memory", "none"]]
 };
 
 final bir:ModuleId runtimeModule = {

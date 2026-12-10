@@ -11,7 +11,7 @@ final RuntimeFunction floatToIntFunction = {
         returnType: LLVM_INT_WITH_OVERFLOW,
         paramTypes: ["double"]
     },
-    attrs: ["nounwind", "readnone", "speculatable", "willreturn"]
+    attrs: ["nounwind", "speculatable", "willreturn", ["memory", "none"]]
 };
 
 final RuntimeFunction decimalNegFunction = {

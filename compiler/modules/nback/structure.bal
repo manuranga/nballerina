@@ -108,7 +108,7 @@ final RuntimeFunction taggedMemberClearExactAnyFunction = {
         returnType: LLVM_TAGGED_PTR,
         paramTypes: [LLVM_TAGGED_PTR, LLVM_TAGGED_PTR]
     },
-    attrs: ["readnone"]
+    attrs: [["memory", "none"]]
 };
 
 final RuntimeFunction taggedMemberClearExactPtrFunction = {
@@ -117,7 +117,7 @@ final RuntimeFunction taggedMemberClearExactPtrFunction = {
         returnType: LLVM_TAGGED_PTR,
         paramTypes: [LLVM_TAGGED_PTR, LLVM_TAGGED_PTR]
     },
-    attrs: ["readnone"]
+    attrs: [["memory", "none"]]
 };
 
 const LLVM_INDEX = "i32";

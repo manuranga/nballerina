@@ -327,7 +327,7 @@ public class Module {
         if name is IntegerArithmeticIntrinsicName {
             return self.addIntrinsic(name,
                                      { returnType: structType(["i64", "i1"]), paramTypes: ["i64", "i64"] },
-                                     ["nocallback", "nofree", "nosync", "nounwind", "readnone", "speculatable", "willreturn"]);
+                                     ["nocallback", "nofree", "nosync", "nounwind", "speculatable", "willreturn", ["memory", "none"]]);
         }
         else if name == "expect.i1" {
             return self.addIntrinsic(name,
@@ -337,7 +337,7 @@ public class Module {
         else {
             return self.addIntrinsic(name,
                                      { returnType: pointerType("i8", 1), paramTypes: [pointerType("i8", 1), "i64"] },
-                                     ["nocallback", "nofree", "nosync", "nounwind", "readnone", "speculatable", "willreturn"]);
+                                     ["nocallback", "nofree", "nosync", "nounwind", "speculatable", "willreturn", ["memory", "none"]]);
         }
     }
 
@@ -345,7 +345,7 @@ public class Module {
         boolean fnExisting = self.globals[name] != ();
         if !fnExisting {
             _ = self.addIntrinsic(name, { returnType: "void", paramTypes: ["metadata", "metadata", "metadata"]},
-                                  ["nocallback","nofree", "nosync", "nounwind", "readnone", "speculatable", "willreturn"]);
+                                  ["nocallback","nofree", "nosync", "nounwind", "speculatable", "willreturn", ["memory", "none"]]);
         }
     }
 

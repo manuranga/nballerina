@@ -13,8 +13,8 @@ function foo(any v) {
         _ => { 
             io:println("any");
         }
-        _ => {  // @error
-            io:println("any");
+        _ => {
+            io:println("any"); // @error
         }   
     }
 }

@@ -7,8 +7,8 @@ public function main() {
 
 function foo(any v) {
     match v {
-        1|2|1 => { // @error
-            io:println("hit");
+        1|2|1 => {
+            io:println("hit"); // @output hit
         }
     }
 }

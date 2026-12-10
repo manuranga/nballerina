@@ -14,10 +14,10 @@ public function main() {
     io:println(<float>99.99999999999999999999999999999999d); // @output 100.0
     io:println(<float>1e2d); // @output 100.0
     io:println(<float>1.9e2d); // @output 190.0
-    io:println(<float>9.999999999999999999999999999999999e100d); // @output 1e101
-    io:println(<float>9999999999999999999999999999999999e100d); // @output 1e134
-    io:println(<float>1e308d); // @output 1e308
-    io:println(<float>1.79769313486231571e+308d); // @output 1.7976931348623157e308
+    io:println(<float>9.999999999999999999999999999999999e100d); // @output 1e+101
+    io:println(<float>9999999999999999999999999999999999e100d); // @output 1e+134
+    io:println(<float>1e308d); // @output 1e+308
+    io:println(<float>1.79769313486231571e+308d); // @output 1.7976931348623157e+308
     io:println(<float>0d); // @output 0.0
     io:println(<float>1e-322d); // @output 1e-322
     io:println(<float>1e-323d); // @output 1e-323

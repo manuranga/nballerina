@@ -640,7 +640,6 @@ type EqualMatchTest record {|
     int clauseIndex;
     Position pos;
     bir:SingleValueConstOperand operand;
-    readonly t:SingleValue value;
 |};
 
 type BasicTypeMatchTest record {|
@@ -658,60 +657,42 @@ function codeGenMatchStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChai
     // defaultClauseIndex is either () or the index of the first clause by which the match is exhaustive;
     // clauses after it are unreachable
     int? defaultClauseIndex = ();
-    boolean hadWildcardPattern = false;
-    table<EqualMatchTest> key(value) equalMatchTests = table [];
     MatchTest[] matchTests = [];
     t:SemType[] clauseLooksLike = [];
     t:SemType[] clauseUnmatchedLooksLike = [];
     t:SemType[] clausePatternUnions = [];
     // union of all clause patterns preceding this one
     t:SemType precedingPatternsUnion = t:NEVER;
-    bir:BasicBlock[] clauseBlocks = [];
+    // () for a clause whose statements are unreachable
+    bir:BasicBlock?[] clauseBlocks = [];
 
     foreach int i in 0 ..< stmt.clauses.length() {
         var clause = stmt.clauses[i];
-        if defaultClauseIndex == () {
-            clauseBlocks[i] = cx.createBasicBlock("clause." + i.toString());
-        }
         t:SemType clausePatternUnion = t:NEVER;
         foreach var pattern in clause.patterns {
             t:SemType patternType;
+            MatchTest mt;
             if pattern is s:SimpleConstExpr {
                 t:SingleValue value = check resolveConstMatchPattern(cx, initialBindings, pattern, matchedType);
-                if equalMatchTests.hasKey(value) {
-                    return cx.semanticErr("duplicate const match pattern", pos=s:range(pattern));
-                }
-             
-                if !t:containsConst(matchedType, value) {
-                    return cx.semanticErr("match pattern cannot match value of expression", pos=s:range(pattern));
-                }
                 patternType = t:singleton(tc, value);
-                bir:SingleValueConstOperand operand = { value, semType: patternType };
-                EqualMatchTest mt = { value, operand, clauseIndex: i, pos: clause.opPos };
-                equalMatchTests.add(mt);
-                matchTests.push(mt);
+                mt = { operand: { value, semType: patternType }, clauseIndex: i, pos: clause.opPos };
             }
             else {
-                // `1|_ => {}` is pointless, but I'm not making it an error
-                // because a later pattern that overlaps an earlier one is not in general an error
-                if hadWildcardPattern {
-                    return cx.semanticErr("duplicate wildcard match pattern", pattern.startPos);
-                }
-                hadWildcardPattern = true;
-                BasicTypeMatchTest mt = { bitSet: t:ANY, clauseIndex: i, pos: clause.opPos };
-                matchTests.push(mt);
                 patternType = t:ANY;
-                if t:isSubtypeSimple(matchedType, t:ERROR) {
-                    return cx.semanticErr("wildcard match pattern cannot match error", pattern.startPos);
-                }
+                mt = { bitSet: t:ANY, clauseIndex: i, pos: clause.opPos };
+            }
+            t:SemType unmatched = t:diff(matchedType, t:union(precedingPatternsUnion, clausePatternUnion));
+            if !t:isEmpty(tc, t:intersect(unmatched, patternType)) {
+                matchTests.push(mt);
             }
             clausePatternUnion = t:union(clausePatternUnion, patternType);
         }
         clauseLooksLike[i] = t:diff(clausePatternUnion, precedingPatternsUnion);
+        clauseBlocks[i] = t:isEmpty(tc, t:intersect(matchedType, clauseLooksLike[i])) ? () : cx.createBasicBlock("clause." + i.toString());
         precedingPatternsUnion = t:union(precedingPatternsUnion, clausePatternUnion);
         clauseUnmatchedLooksLike[i] = t:diff(matchedType , precedingPatternsUnion);
         clausePatternUnions[i] = clausePatternUnion;
-        if defaultClauseIndex == () && t:isSubtype(cx.syms.tc, matchedType, precedingPatternsUnion) {
+        if clauseBlocks[i] != () && t:isSubtype(cx.syms.tc, matchedType, precedingPatternsUnion) {
             defaultClauseIndex = i;
         }
     }
@@ -724,16 +705,20 @@ function codeGenMatchStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChai
         foreach var i in 0 ..< stmt.clauses.length() {
             var pos = stmt.clauses[i].opPos;
             if i == defaultClauseIndex {
-                // Safe to cast when i != 0, previous iteration created a narrowed reg.
-                clauseBindings[i] = i == 0 ? initialBindings : narrow(initialBindings, binding, <bir:NarrowRegister>unmatchedReg, pos);
+                // Safe to cast when a previous clause created a narrowed reg.
+                clauseBindings[i] = unmatchedReg === matched ? initialBindings : narrow(initialBindings, binding, <bir:NarrowRegister>unmatchedReg, pos);
                 break;
+            }
+            bir:BasicBlock? clauseBlock = clauseBlocks[i];
+            if clauseBlock == () {
+                continue;
             }
             bir:NarrowRegister ifTrueRegister = cx.createNarrowRegister(clauseLooksLike[i], binding.reg, pos);
             bir:NarrowRegister ifFalseRegister = cx.createNarrowRegister(clauseUnmatchedLooksLike[i], binding.reg, pos);
             bir:BasicBlock nextBlock;
             nextBlock = cx.createBasicBlock("gard." + i.toString());
             bir:TypeCondBranchInsn branch = {
-                ifTrue: clauseBlocks[i].label,
+                ifTrue: clauseBlock.label,
                 ifFalse: nextBlock.label,
                 ifTrueRegister,
                 ifFalseRegister,
@@ -770,7 +755,7 @@ function codeGenMatchStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChai
             }
             bir:BasicBlock nextBlock = cx.createBasicBlock("pattern." + patternIndex.toString());
             patternIndex += 1;
-            bir:CondBranchInsn condBranch = { operand: testResult, ifTrue: clauseBlocks[clauseIndex].label, ifFalse: nextBlock.label, pos: mt.pos } ;
+            bir:CondBranchInsn condBranch = { operand: testResult, ifTrue: (<bir:BasicBlock>clauseBlocks[clauseIndex]).label, ifFalse: nextBlock.label, pos: mt.pos } ;
             testBlock.insns.push(condBranch);
             testBlock = nextBlock;
         }
@@ -779,11 +764,11 @@ function codeGenMatchStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChai
     BindingChain? bindings =  ();
     foreach int clauseIndex in 0 ..< stmt.clauses.length() {
         s:MatchClause clause = stmt.clauses[clauseIndex];
-        if defaultClauseIndex != () && clauseIndex > defaultClauseIndex {
+        bir:BasicBlock? stmtBlock = clauseBlocks[clauseIndex];
+        if stmtBlock == () {
             check codeGenUnreachableScope(cx, initialBindings, clause.block);
             continue;
         }
-        bir:BasicBlock stmtBlock = clauseBlocks[clauseIndex];
         var { block: stmtBlockEnd, bindings: blockBindings } = check codeGenScope(cx, stmtBlock, clauseBindings[clauseIndex] ?: initialBindings, clause.block);
         if stmtBlockEnd == () {
             continue;
@@ -797,7 +782,7 @@ function codeGenMatchStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChai
         }
     }
     if defaultClauseIndex != () {
-        bir:BranchInsn branch = { dest: clauseBlocks[defaultClauseIndex].label, pos: stmt.clauses[defaultClauseIndex].startPos };
+        bir:BranchInsn branch = { dest: (<bir:BasicBlock>clauseBlocks[defaultClauseIndex]).label, pos: stmt.clauses[defaultClauseIndex].startPos };
         testBlock.insns.push(branch);
         if contBlock == () {
             // all the clauses have a return or similar
@@ -816,7 +801,7 @@ function codeGenMatchStmt(StmtContext cx, bir:BasicBlock startBlock, BindingChai
 
 function resolveConstMatchPattern(StmtContext cx, BindingChain? bindings, s:SimpleConstExpr expr, t:SemType? expectedType) returns t:SingleValue|ResolveTypeError {
     if expr !is s:VarRefExpr || expr.prefix != () || !envDefines(cx, expr.name, bindings) {
-        var [_, value] = check resolveConstExprForType(cx.syms, cx.moduleLevelDefn, expr, expectedType, "pattern will not be matched");
+        var [_, value] = check resolveConstExpr(cx.syms, cx.moduleLevelDefn, expr, expectedType);
         return value;
     }
     return cx.semanticErr(`match pattern is not constant`, s:range(expr));

@@ -410,6 +410,7 @@ Two kinds of `import` are supported.
 
 * [#150](https://github.com/ballerina-platform/ballerina-spec/issues/150#issuecomment-876052364) - operands are evaluated left to right
 * [#995](https://github.com/ballerina-platform/ballerina-spec/issues/995) - a decimal result that would be subnormal is zero, not a panic
+* [#1014](https://github.com/ballerina-platform/ballerina-spec/issues/1014#issuecomment-1299552136) - a list or mapping type whose member type is a union is not a subtype of the union of the types with each alternative as the member type: `[int|string]` is not a subtype of `[int]|[string]`, nor is `record {| int|string a; |}` a subtype of `record {| int a; |}|record {| string a; |}`; and on the falsity of `x is T`, `x` is narrowed to its type minus `T`, not to the read-only difference
 * [#1024](https://github.com/ballerina-platform/ballerina-spec/issues/1024#issuecomment-1016003543) - decimal values must not use hexadecimal literals
 * [#1152](https://github.com/ballerina-platform/ballerina-spec/issues/1152) - a list or record type that contains only infinite shapes is a compile-time error
 * [#1168](https://github.com/ballerina-platform/ballerina-spec/issues/1168#issuecomment-1251000500) - a constant expression whose evaluation would panic is a compile-time error

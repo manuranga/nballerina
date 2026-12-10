@@ -17,9 +17,11 @@ public function main() {
     io:println("dqadd087 ", add(999d, 1d)); // @output dqadd087 1000
     io:println("dqadd095 ", add(-56267E-2d, 0d)); // @output dqadd095 -562.67
     io:println("dqadd103 ", add(-5E-1d, 0d)); // @output dqadd103 -0.5
-    io:println("dqadd111 ", add(-5E100d, 0d)); // @output dqadd111 -5.000000000000000000000000000000000E+100
+    // X3.274's answer, not decTest's: adding a zero doesn't pad the other operand.
+    io:println("dqadd111 ", add(-5E100d, 0d)); // @output dqadd111 -5E+100
     io:println("dqadd122 ", add(0d, -56267E-0d)); // @output dqadd122 -56267
-    io:println("dqadd130 ", add(0d, -5E1d)); // @output dqadd130 -50
+    // Not decTest's answer: nBallerina doesn't apply X3.274's integer rewrite (#172).
+    io:println("dqadd130 ", add(0d, -5E1d)); // @output dqadd130 -5E+1
     io:println("dqadd153 ", add(3E0d, .3d)); // @output dqadd153 3.3
     io:println("dqadd161 ", add(1E+12d, -1d)); // @output dqadd161 999999999999
     io:println("dqadd200 ", add(1231234567890123456784560123456789d, 0d)); // @output dqadd200 1231234567890123456784560123456789

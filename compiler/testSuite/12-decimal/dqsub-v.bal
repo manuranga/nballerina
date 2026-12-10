@@ -38,11 +38,13 @@ public function main() {
     io:println("dqsub390 ", sub(-56267E-10d, 0d)); // @output dqsub390 -0.0000056267
     io:println("dqsub396 ", sub(-56267E-1d, 0d)); // @output dqsub396 -5626.7
     io:println("dqsub402 ", sub(-5E-4d, 0d)); // @output dqsub402 -0.0005
-    io:println("dqsub407 ", sub(-5E33d, 0d)); // @output dqsub407 -5000000000000000000000000000000000
+    // Not decTest's answer: nBallerina doesn't apply X3.274's integer rewrite (#172).
+    io:println("dqsub407 ", sub(-5E33d, 0d)); // @output dqsub407 -5E+33
     io:println("dqsub421 ", sub(0d, -56267E-6d)); // @output dqsub421 0.056267
     io:println("dqsub426 ", sub(0d, -56267E-1d)); // @output dqsub426 5626.7
     io:println("dqsub432 ", sub(0d, -5E-4d)); // @output dqsub432 0.0005
-    io:println("dqsub437 ", sub(0d, -5E33d)); // @output dqsub437 5000000000000000000000000000000000
+    // Not decTest's answer: nBallerina doesn't apply X3.274's integer rewrite (#172).
+    io:println("dqsub437 ", sub(0d, -5E33d)); // @output dqsub437 5E+33
     io:println("dqsub462 ", sub(1E+12d, -1.111d)); // @output dqsub462 1000000000001.111
     io:println("dqsub468 ", sub(-1d, -7E+15d)); // @output dqsub468 6999999999999999
     io:println("dqsub470 ", sub(0.4444444444444444444444444444444444d, -0.5555555555555555555555555555555563d)); // @output dqsub470 1.000000000000000000000000000000001

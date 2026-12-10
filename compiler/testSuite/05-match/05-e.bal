@@ -10,8 +10,8 @@ function foo(int v) {
         1 => { 
             io:println("one");
         }
-        true => { // @error
-            io:println("true");
+        true => {
+            io:println("true"); // @error
 
         }
     }

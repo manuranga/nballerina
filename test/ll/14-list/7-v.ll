@@ -15,8 +15,8 @@
 declare ptr addrspace(1) @_bal_panic_construct(i64) cold
 declare void @_bal_panic(ptr addrspace(1)) noreturn cold
 declare ptr addrspace(1) @_bal_list_construct_8(ptr, i64)
-declare i1 @_bal_type_contains(ptr, ptr addrspace(1)) readonly
-declare ptr addrspace(1) @_bal_structure_exactify(ptr addrspace(1), ptr) readonly
+declare i1 @_bal_type_contains(ptr readonly, ptr addrspace(1) readonly)
+declare ptr addrspace(1) @_bal_structure_exactify(ptr addrspace(1) readonly, ptr readonly)
 declare void @_Bb02ioprintln(ptr addrspace(1))
 define void @_B04rootmain() !dbg !5 {
   %1 = alloca ptr addrspace(1)
@@ -139,7 +139,7 @@ define internal void @_B_foo(ptr addrspace(1) %0) !dbg !7 {
   %10 = alloca i8
   %11 = load ptr, ptr @_bal_stack_guard
   %12 = icmp ult ptr %10, %11
-  br i1 %12, label %72, label %13
+  br i1 %12, label %74, label %13
 13:
   store ptr addrspace(1) %0, ptr %a
   %14 = load ptr addrspace(1), ptr %a
@@ -163,80 +163,84 @@ define internal void @_B_foo(ptr addrspace(1) %0) !dbg !7 {
   %27 = load ptr addrspace(1), ptr %2
   call void @_Bb02ioprintln(ptr addrspace(1) %27), !dbg !28
   store ptr addrspace(1) null, ptr %3
-  br label %28
+  br label %30
 28:
   %29 = load ptr addrspace(1), ptr %a
   store ptr addrspace(1) %29, ptr %a.2
-  %30 = load ptr addrspace(1), ptr %a
-  %31 = call i1 @_bal_type_contains(ptr @_Bt04root4, ptr addrspace(1) %30), !dbg !29
-  br i1 %31, label %32, label %44
-32:
-  %33 = load ptr addrspace(1), ptr %a
-  %34 = call ptr addrspace(1) @_bal_structure_exactify(ptr addrspace(1) %33, ptr @_Be04root5), !dbg !30
-  store ptr addrspace(1) %34, ptr %a.3
-  %35 = call ptr addrspace(1) @_bal_list_construct_8(ptr @_Bi04root0, i64 1), !dbg !31
-  %36 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %35, i64 0, i32 3
-  %37 = load ptr addrspace(1), ptr addrspace(1) %36, align 8
-  %38 = bitcast ptr addrspace(1) %37 to ptr addrspace(1)
-  %39 = getelementptr inbounds [0 x ptr addrspace(1)], ptr addrspace(1) %38, i64 0, i64 0
-  store ptr addrspace(1) getelementptr(i8, ptr addrspace(1) addrspacecast(ptr bitcast(ptr @.str0 to ptr) to ptr addrspace(1)), i64 360287970189639680), ptr addrspace(1) %39
-  %40 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %35, i64 0, i32 1
-  store i64 1, ptr addrspace(1) %40
-  %41 = bitcast ptr addrspace(1) %35 to ptr addrspace(1)
-  %42 = getelementptr i8, ptr addrspace(1) %41, i64 864691128455135236
-  store ptr addrspace(1) %42, ptr %4
-  %43 = load ptr addrspace(1), ptr %4
-  call void @_Bb02ioprintln(ptr addrspace(1) %43), !dbg !32
+  br label %30
+30:
+  %31 = load ptr addrspace(1), ptr %a
+  %32 = call i1 @_bal_type_contains(ptr @_Bt04root4, ptr addrspace(1) %31), !dbg !29
+  br i1 %32, label %33, label %45
+33:
+  %34 = load ptr addrspace(1), ptr %a
+  %35 = call ptr addrspace(1) @_bal_structure_exactify(ptr addrspace(1) %34, ptr @_Be04root5), !dbg !30
+  store ptr addrspace(1) %35, ptr %a.3
+  %36 = call ptr addrspace(1) @_bal_list_construct_8(ptr @_Bi04root0, i64 1), !dbg !31
+  %37 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %36, i64 0, i32 3
+  %38 = load ptr addrspace(1), ptr addrspace(1) %37, align 8
+  %39 = bitcast ptr addrspace(1) %38 to ptr addrspace(1)
+  %40 = getelementptr inbounds [0 x ptr addrspace(1)], ptr addrspace(1) %39, i64 0, i64 0
+  store ptr addrspace(1) getelementptr(i8, ptr addrspace(1) addrspacecast(ptr bitcast(ptr @.str0 to ptr) to ptr addrspace(1)), i64 360287970189639680), ptr addrspace(1) %40
+  %41 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %36, i64 0, i32 1
+  store i64 1, ptr addrspace(1) %41
+  %42 = bitcast ptr addrspace(1) %36 to ptr addrspace(1)
+  %43 = getelementptr i8, ptr addrspace(1) %42, i64 864691128455135236
+  store ptr addrspace(1) %43, ptr %4
+  %44 = load ptr addrspace(1), ptr %4
+  call void @_Bb02ioprintln(ptr addrspace(1) %44), !dbg !32
   store ptr addrspace(1) null, ptr %5
-  br label %44
-44:
-  %45 = load ptr addrspace(1), ptr %a
-  store ptr addrspace(1) %45, ptr %a.4
+  br label %47
+45:
   %46 = load ptr addrspace(1), ptr %a
-  %47 = call i1 @_bal_type_contains(ptr @_Bt04root1, ptr addrspace(1) %46), !dbg !33
-  br i1 %47, label %48, label %60
-48:
-  %49 = load ptr addrspace(1), ptr %a
-  %50 = call ptr addrspace(1) @_bal_structure_exactify(ptr addrspace(1) %49, ptr @_Be04root6), !dbg !36
-  store ptr addrspace(1) %50, ptr %a.5
-  %51 = call ptr addrspace(1) @_bal_list_construct_8(ptr @_Bi04root0, i64 1), !dbg !37
-  %52 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %51, i64 0, i32 3
-  %53 = load ptr addrspace(1), ptr addrspace(1) %52, align 8
-  %54 = bitcast ptr addrspace(1) %53 to ptr addrspace(1)
-  %55 = getelementptr inbounds [0 x ptr addrspace(1)], ptr addrspace(1) %54, i64 0, i64 0
-  store ptr addrspace(1) getelementptr(i8, ptr addrspace(1) addrspacecast(ptr bitcast(ptr @.str0 to ptr) to ptr addrspace(1)), i64 360287970189639680), ptr addrspace(1) %55
-  %56 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %51, i64 0, i32 1
-  store i64 1, ptr addrspace(1) %56
-  %57 = bitcast ptr addrspace(1) %51 to ptr addrspace(1)
-  %58 = getelementptr i8, ptr addrspace(1) %57, i64 864691128455135236
-  store ptr addrspace(1) %58, ptr %6
-  %59 = load ptr addrspace(1), ptr %6
-  call void @_Bb02ioprintln(ptr addrspace(1) %59), !dbg !38
+  store ptr addrspace(1) %46, ptr %a.4
+  br label %47
+47:
+  %48 = load ptr addrspace(1), ptr %a
+  %49 = call i1 @_bal_type_contains(ptr @_Bt04root1, ptr addrspace(1) %48), !dbg !33
+  br i1 %49, label %50, label %62
+50:
+  %51 = load ptr addrspace(1), ptr %a
+  %52 = call ptr addrspace(1) @_bal_structure_exactify(ptr addrspace(1) %51, ptr @_Be04root6), !dbg !36
+  store ptr addrspace(1) %52, ptr %a.5
+  %53 = call ptr addrspace(1) @_bal_list_construct_8(ptr @_Bi04root0, i64 1), !dbg !37
+  %54 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %53, i64 0, i32 3
+  %55 = load ptr addrspace(1), ptr addrspace(1) %54, align 8
+  %56 = bitcast ptr addrspace(1) %55 to ptr addrspace(1)
+  %57 = getelementptr inbounds [0 x ptr addrspace(1)], ptr addrspace(1) %56, i64 0, i64 0
+  store ptr addrspace(1) getelementptr(i8, ptr addrspace(1) addrspacecast(ptr bitcast(ptr @.str0 to ptr) to ptr addrspace(1)), i64 360287970189639680), ptr addrspace(1) %57
+  %58 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %53, i64 0, i32 1
+  store i64 1, ptr addrspace(1) %58
+  %59 = bitcast ptr addrspace(1) %53 to ptr addrspace(1)
+  %60 = getelementptr i8, ptr addrspace(1) %59, i64 864691128455135236
+  store ptr addrspace(1) %60, ptr %6
+  %61 = load ptr addrspace(1), ptr %6
+  call void @_Bb02ioprintln(ptr addrspace(1) %61), !dbg !38
   store ptr addrspace(1) null, ptr %7
-  br label %71
-60:
-  %61 = load ptr addrspace(1), ptr %a
-  store ptr addrspace(1) %61, ptr %a.6
-  %62 = call ptr addrspace(1) @_bal_list_construct_8(ptr @_Bi04root0, i64 1), !dbg !34
-  %63 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %62, i64 0, i32 3
-  %64 = load ptr addrspace(1), ptr addrspace(1) %63, align 8
-  %65 = bitcast ptr addrspace(1) %64 to ptr addrspace(1)
-  %66 = getelementptr inbounds [0 x ptr addrspace(1)], ptr addrspace(1) %65, i64 0, i64 0
-  store ptr addrspace(1) getelementptr(i8, ptr addrspace(1) addrspacecast(ptr bitcast(ptr @.str1 to ptr) to ptr addrspace(1)), i64 360287970189639680), ptr addrspace(1) %66
-  %67 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %62, i64 0, i32 1
-  store i64 1, ptr addrspace(1) %67
-  %68 = bitcast ptr addrspace(1) %62 to ptr addrspace(1)
-  %69 = getelementptr i8, ptr addrspace(1) %68, i64 864691128455135236
-  store ptr addrspace(1) %69, ptr %8
-  %70 = load ptr addrspace(1), ptr %8
-  call void @_Bb02ioprintln(ptr addrspace(1) %70), !dbg !35
+  br label %73
+62:
+  %63 = load ptr addrspace(1), ptr %a
+  store ptr addrspace(1) %63, ptr %a.6
+  %64 = call ptr addrspace(1) @_bal_list_construct_8(ptr @_Bi04root0, i64 1), !dbg !34
+  %65 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %64, i64 0, i32 3
+  %66 = load ptr addrspace(1), ptr addrspace(1) %65, align 8
+  %67 = bitcast ptr addrspace(1) %66 to ptr addrspace(1)
+  %68 = getelementptr inbounds [0 x ptr addrspace(1)], ptr addrspace(1) %67, i64 0, i64 0
+  store ptr addrspace(1) getelementptr(i8, ptr addrspace(1) addrspacecast(ptr bitcast(ptr @.str1 to ptr) to ptr addrspace(1)), i64 360287970189639680), ptr addrspace(1) %68
+  %69 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %64, i64 0, i32 1
+  store i64 1, ptr addrspace(1) %69
+  %70 = bitcast ptr addrspace(1) %64 to ptr addrspace(1)
+  %71 = getelementptr i8, ptr addrspace(1) %70, i64 864691128455135236
+  store ptr addrspace(1) %71, ptr %8
+  %72 = load ptr addrspace(1), ptr %8
+  call void @_Bb02ioprintln(ptr addrspace(1) %72), !dbg !35
   store ptr addrspace(1) null, ptr %9
-  br label %71
-71:
+  br label %73
+73:
   ret void
-72:
-  %73 = call ptr addrspace(1) @_bal_panic_construct(i64 2820), !dbg !23
-  call void @_bal_panic(ptr addrspace(1) %73), !dbg !24
+74:
+  %75 = call ptr addrspace(1) @_bal_panic_construct(i64 2820), !dbg !23
+  call void @_bal_panic(ptr addrspace(1) %75), !dbg !24
   unreachable
 }
 define internal void @_B_foo1(ptr addrspace(1) %0) !dbg !9 {
@@ -256,7 +260,7 @@ define internal void @_B_foo1(ptr addrspace(1) %0) !dbg !9 {
   %10 = alloca i8
   %11 = load ptr, ptr @_bal_stack_guard
   %12 = icmp ult ptr %10, %11
-  br i1 %12, label %57, label %13
+  br i1 %12, label %59, label %13
 13:
   store ptr addrspace(1) %0, ptr %a
   %14 = load ptr addrspace(1), ptr %a
@@ -280,57 +284,61 @@ define internal void @_B_foo1(ptr addrspace(1) %0) !dbg !9 {
   %27 = load ptr addrspace(1), ptr %2
   call void @_Bb02ioprintln(ptr addrspace(1) %27), !dbg !44
   store ptr addrspace(1) null, ptr %3
-  br label %28
+  br label %30
 28:
   %29 = load ptr addrspace(1), ptr %a
-  store ptr addrspace(1) %29, ptr %a.3
-  %30 = load ptr addrspace(1), ptr %a.3
-  %31 = call i1 @_bal_type_contains(ptr @_Bt04root4, ptr addrspace(1) %30), !dbg !45
-  br i1 %31, label %32, label %44
-32:
-  %33 = load ptr addrspace(1), ptr %a.3
-  %34 = call ptr addrspace(1) @_bal_structure_exactify(ptr addrspace(1) %33, ptr @_Be04root5), !dbg !48
-  store ptr addrspace(1) %34, ptr %4
-  %35 = call ptr addrspace(1) @_bal_list_construct_8(ptr @_Bi04root0, i64 1), !dbg !49
-  %36 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %35, i64 0, i32 3
-  %37 = load ptr addrspace(1), ptr addrspace(1) %36, align 8
-  %38 = bitcast ptr addrspace(1) %37 to ptr addrspace(1)
-  %39 = getelementptr inbounds [0 x ptr addrspace(1)], ptr addrspace(1) %38, i64 0, i64 0
-  store ptr addrspace(1) getelementptr(i8, ptr addrspace(1) addrspacecast(ptr bitcast(ptr @.str0 to ptr) to ptr addrspace(1)), i64 360287970189639680), ptr addrspace(1) %39
-  %40 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %35, i64 0, i32 1
-  store i64 1, ptr addrspace(1) %40
-  %41 = bitcast ptr addrspace(1) %35 to ptr addrspace(1)
-  %42 = getelementptr i8, ptr addrspace(1) %41, i64 864691128455135236
-  store ptr addrspace(1) %42, ptr %6
-  %43 = load ptr addrspace(1), ptr %6
-  call void @_Bb02ioprintln(ptr addrspace(1) %43), !dbg !50
+  store ptr addrspace(1) %29, ptr %a.2
+  br label %30
+30:
+  %31 = load ptr addrspace(1), ptr %a
+  store ptr addrspace(1) %31, ptr %a.3
+  %32 = load ptr addrspace(1), ptr %a.3
+  %33 = call i1 @_bal_type_contains(ptr @_Bt04root4, ptr addrspace(1) %32), !dbg !45
+  br i1 %33, label %34, label %46
+34:
+  %35 = load ptr addrspace(1), ptr %a.3
+  %36 = call ptr addrspace(1) @_bal_structure_exactify(ptr addrspace(1) %35, ptr @_Be04root5), !dbg !48
+  store ptr addrspace(1) %36, ptr %4
+  %37 = call ptr addrspace(1) @_bal_list_construct_8(ptr @_Bi04root0, i64 1), !dbg !49
+  %38 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %37, i64 0, i32 3
+  %39 = load ptr addrspace(1), ptr addrspace(1) %38, align 8
+  %40 = bitcast ptr addrspace(1) %39 to ptr addrspace(1)
+  %41 = getelementptr inbounds [0 x ptr addrspace(1)], ptr addrspace(1) %40, i64 0, i64 0
+  store ptr addrspace(1) getelementptr(i8, ptr addrspace(1) addrspacecast(ptr bitcast(ptr @.str0 to ptr) to ptr addrspace(1)), i64 360287970189639680), ptr addrspace(1) %41
+  %42 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %37, i64 0, i32 1
+  store i64 1, ptr addrspace(1) %42
+  %43 = bitcast ptr addrspace(1) %37 to ptr addrspace(1)
+  %44 = getelementptr i8, ptr addrspace(1) %43, i64 864691128455135236
+  store ptr addrspace(1) %44, ptr %6
+  %45 = load ptr addrspace(1), ptr %6
+  call void @_Bb02ioprintln(ptr addrspace(1) %45), !dbg !50
   store ptr addrspace(1) null, ptr %7
-  br label %55
-44:
-  %45 = load ptr addrspace(1), ptr %a.3
-  store ptr addrspace(1) %45, ptr %5
-  %46 = call ptr addrspace(1) @_bal_list_construct_8(ptr @_Bi04root0, i64 1), !dbg !46
-  %47 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %46, i64 0, i32 3
-  %48 = load ptr addrspace(1), ptr addrspace(1) %47, align 8
-  %49 = bitcast ptr addrspace(1) %48 to ptr addrspace(1)
-  %50 = getelementptr inbounds [0 x ptr addrspace(1)], ptr addrspace(1) %49, i64 0, i64 0
-  store ptr addrspace(1) getelementptr(i8, ptr addrspace(1) addrspacecast(ptr bitcast(ptr @.str2 to ptr) to ptr addrspace(1)), i64 360287970189639680), ptr addrspace(1) %50
-  %51 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %46, i64 0, i32 1
-  store i64 1, ptr addrspace(1) %51
-  %52 = bitcast ptr addrspace(1) %46 to ptr addrspace(1)
-  %53 = getelementptr i8, ptr addrspace(1) %52, i64 864691128455135236
-  store ptr addrspace(1) %53, ptr %8
-  %54 = load ptr addrspace(1), ptr %8
-  call void @_Bb02ioprintln(ptr addrspace(1) %54), !dbg !47
+  br label %57
+46:
+  %47 = load ptr addrspace(1), ptr %a.3
+  store ptr addrspace(1) %47, ptr %5
+  %48 = call ptr addrspace(1) @_bal_list_construct_8(ptr @_Bi04root0, i64 1), !dbg !46
+  %49 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %48, i64 0, i32 3
+  %50 = load ptr addrspace(1), ptr addrspace(1) %49, align 8
+  %51 = bitcast ptr addrspace(1) %50 to ptr addrspace(1)
+  %52 = getelementptr inbounds [0 x ptr addrspace(1)], ptr addrspace(1) %51, i64 0, i64 0
+  store ptr addrspace(1) getelementptr(i8, ptr addrspace(1) addrspacecast(ptr bitcast(ptr @.str2 to ptr) to ptr addrspace(1)), i64 360287970189639680), ptr addrspace(1) %52
+  %53 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %48, i64 0, i32 1
+  store i64 1, ptr addrspace(1) %53
+  %54 = bitcast ptr addrspace(1) %48 to ptr addrspace(1)
+  %55 = getelementptr i8, ptr addrspace(1) %54, i64 864691128455135236
+  store ptr addrspace(1) %55, ptr %8
+  %56 = load ptr addrspace(1), ptr %8
+  call void @_Bb02ioprintln(ptr addrspace(1) %56), !dbg !47
   store ptr addrspace(1) null, ptr %9
-  br label %55
-55:
-  %56 = load ptr addrspace(1), ptr %a
-  store ptr addrspace(1) %56, ptr %a.4
-  ret void
+  br label %57
 57:
-  %58 = call ptr addrspace(1) @_bal_panic_construct(i64 6660), !dbg !39
-  call void @_bal_panic(ptr addrspace(1) %58), !dbg !40
+  %58 = load ptr addrspace(1), ptr %a
+  store ptr addrspace(1) %58, ptr %a.4
+  ret void
+59:
+  %60 = call ptr addrspace(1) @_bal_panic_construct(i64 6660), !dbg !39
+  call void @_bal_panic(ptr addrspace(1) %60), !dbg !40
   unreachable
 }
 define internal void @_B_foo2(ptr addrspace(1) %0) !dbg !11 {
@@ -391,11 +399,11 @@ define internal void @_B_foo2(ptr addrspace(1) %0) !dbg !11 {
 !23 = !DILocation(line: 0, column: 0, scope: !7)
 !24 = !DILocation(line: 11, column: 9, scope: !7)
 !25 = !DILocation(line: 12, column: 9, scope: !7)
-!26 = !DILocation(line: 12, column: 9, scope: !7)
+!26 = !DILocation(line: 14, column: 5, scope: !7)
 !27 = !DILocation(line: 13, column: 19, scope: !7)
 !28 = !DILocation(line: 13, column: 8, scope: !7)
 !29 = !DILocation(line: 15, column: 9, scope: !7)
-!30 = !DILocation(line: 15, column: 9, scope: !7)
+!30 = !DILocation(line: 17, column: 5, scope: !7)
 !31 = !DILocation(line: 16, column: 19, scope: !7)
 !32 = !DILocation(line: 16, column: 8, scope: !7)
 !33 = !DILocation(line: 18, column: 9, scope: !7)
@@ -407,7 +415,7 @@ define internal void @_B_foo2(ptr addrspace(1) %0) !dbg !11 {
 !39 = !DILocation(line: 0, column: 0, scope: !9)
 !40 = !DILocation(line: 26, column: 9, scope: !9)
 !41 = !DILocation(line: 27, column: 9, scope: !9)
-!42 = !DILocation(line: 27, column: 9, scope: !9)
+!42 = !DILocation(line: 29, column: 5, scope: !9)
 !43 = !DILocation(line: 28, column: 19, scope: !9)
 !44 = !DILocation(line: 28, column: 8, scope: !9)
 !45 = !DILocation(line: 30, column: 9, scope: !9)

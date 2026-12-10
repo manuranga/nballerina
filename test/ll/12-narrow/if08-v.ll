@@ -2,10 +2,10 @@
 @_Bi04root0 = external constant {i32}
 declare ptr addrspace(1) @_bal_panic_construct(i64) cold
 declare void @_bal_panic(ptr addrspace(1)) noreturn cold
-declare double @_bal_tagged_to_float(ptr addrspace(1)) readonly
+declare double @_bal_tagged_to_float(ptr addrspace(1) readonly)
 declare ptr addrspace(1) @_bal_list_construct_8(ptr, i64)
 declare void @_Bb02ioprintln(ptr addrspace(1))
-declare i64 @_bal_tagged_to_int(ptr addrspace(1)) readonly
+declare i64 @_bal_tagged_to_int(ptr addrspace(1) readonly)
 define void @_B04rootmain() !dbg !5 {
   %x = alloca ptr addrspace(1)
   %x.1 = alloca ptr addrspace(1)

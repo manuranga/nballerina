@@ -3,10 +3,10 @@
 @_Bi04root1 = external constant {i32}
 declare ptr addrspace(1) @_bal_panic_construct(i64) cold
 declare void @_bal_panic(ptr addrspace(1)) noreturn cold
-declare i1 @_bal_type_contains_int(ptr, i64) readonly
+declare i1 @_bal_type_contains_int(ptr readonly, i64)
 declare ptr addrspace(1) @_bal_list_construct_8(ptr, i64)
 declare void @_Bb02ioprintln(ptr addrspace(1))
-declare {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64, i64) nocallback nofree nosync nounwind readnone speculatable willreturn
+declare {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64, i64) nocallback nofree nosync nounwind speculatable willreturn memory(none)
 define void @_B04rootmain() !dbg !5 {
   %1 = alloca i64
   %2 = alloca i1

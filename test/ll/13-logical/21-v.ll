@@ -5,8 +5,8 @@ declare void @_bal_panic(ptr addrspace(1)) noreturn cold
 declare ptr addrspace(1) @_bal_list_construct_8(ptr, i64)
 declare void @_Bb02ioprintln(ptr addrspace(1))
 declare ptr addrspace(1) @_bal_string_concat(ptr addrspace(1), ptr addrspace(1))
-declare i64 @_bal_tagged_to_int(ptr addrspace(1)) readonly
-declare {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64, i64) nocallback nofree nosync nounwind readnone speculatable willreturn
+declare i64 @_bal_tagged_to_int(ptr addrspace(1) readonly)
+declare {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64, i64) nocallback nofree nosync nounwind speculatable willreturn memory(none)
 declare ptr addrspace(1) @_bal_int_to_tagged(i64)
 define void @_B04rootmain() !dbg !5 {
   %1 = alloca ptr addrspace(1)
@@ -75,7 +75,7 @@ define internal ptr addrspace(1) @_B_f(ptr addrspace(1) %0) !dbg !7 {
   %5 = alloca i8
   %6 = load ptr, ptr @_bal_stack_guard
   %7 = icmp ult ptr %5, %6
-  br i1 %7, label %30, label %8
+  br i1 %7, label %29, label %8
 8:
   store ptr addrspace(1) %0, ptr %x
   %9 = load ptr addrspace(1), ptr %x
@@ -83,47 +83,45 @@ define internal ptr addrspace(1) @_B_f(ptr addrspace(1) %0) !dbg !7 {
   %11 = ptrtoint ptr %10 to i64
   %12 = and i64 %11, 2233785415175766016
   %13 = icmp eq i64 %12, 144115188075855872
-  br i1 %13, label %14, label %17
+  br i1 %13, label %14, label %21
 14:
   %15 = load ptr addrspace(1), ptr %x
   %16 = call i64 @_bal_tagged_to_int(ptr addrspace(1) %15), !dbg !20
   store i64 %16, ptr %x.1
-  br label %23
-17:
-  %18 = load ptr addrspace(1), ptr %x
-  store ptr addrspace(1) %18, ptr %x.2
-  %19 = load ptr addrspace(1), ptr %x.2
-  store ptr addrspace(1) %19, ptr %_.1
-  %20 = load ptr addrspace(1), ptr %x.2
-  %21 = call ptr addrspace(1) @_bal_string_concat(ptr addrspace(1) %20, ptr addrspace(1) getelementptr(i8, ptr addrspace(1) null, i64 2738017515403704096)), !dbg !19
-  store ptr addrspace(1) %21, ptr %3
-  %22 = load ptr addrspace(1), ptr %3
-  ret ptr addrspace(1) %22
-23:
-  %24 = load i64, ptr %x.1
-  store i64 %24, ptr %_
-  %25 = load i64, ptr %x.1
-  %26 = call {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64 %25, i64 1)
-  %27 = extractvalue {i64, i1} %26, 1
-  br i1 %27, label %36, label %32
-28:
-  %29 = load ptr addrspace(1), ptr %4
-  call void @_bal_panic(ptr addrspace(1) %29), !dbg !22
+  %17 = load i64, ptr %x.1
+  store i64 %17, ptr %_
+  %18 = load i64, ptr %x.1
+  %19 = call {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64 %18, i64 1)
+  %20 = extractvalue {i64, i1} %19, 1
+  br i1 %20, label %35, label %31
+21:
+  %22 = load ptr addrspace(1), ptr %x
+  store ptr addrspace(1) %22, ptr %x.2
+  %23 = load ptr addrspace(1), ptr %x.2
+  store ptr addrspace(1) %23, ptr %_.1
+  %24 = load ptr addrspace(1), ptr %x.2
+  %25 = call ptr addrspace(1) @_bal_string_concat(ptr addrspace(1) %24, ptr addrspace(1) getelementptr(i8, ptr addrspace(1) null, i64 2738017515403704096)), !dbg !19
+  store ptr addrspace(1) %25, ptr %3
+  %26 = load ptr addrspace(1), ptr %3
+  ret ptr addrspace(1) %26
+27:
+  %28 = load ptr addrspace(1), ptr %4
+  call void @_bal_panic(ptr addrspace(1) %28), !dbg !22
   unreachable
-30:
-  %31 = call ptr addrspace(1) @_bal_panic_construct(i64 1796), !dbg !17
-  call void @_bal_panic(ptr addrspace(1) %31), !dbg !18
+29:
+  %30 = call ptr addrspace(1) @_bal_panic_construct(i64 1796), !dbg !17
+  call void @_bal_panic(ptr addrspace(1) %30), !dbg !18
   unreachable
-32:
-  %33 = extractvalue {i64, i1} %26, 0
-  store i64 %33, ptr %2
-  %34 = load i64, ptr %2
-  %35 = call ptr addrspace(1) @_bal_int_to_tagged(i64 %34), !dbg !21
-  ret ptr addrspace(1) %35
-36:
-  %37 = call ptr addrspace(1) @_bal_panic_construct(i64 2561), !dbg !17
-  store ptr addrspace(1) %37, ptr %4
-  br label %28
+31:
+  %32 = extractvalue {i64, i1} %19, 0
+  store i64 %32, ptr %2
+  %33 = load i64, ptr %2
+  %34 = call ptr addrspace(1) @_bal_int_to_tagged(i64 %33), !dbg !21
+  ret ptr addrspace(1) %34
+35:
+  %36 = call ptr addrspace(1) @_bal_panic_construct(i64 2561), !dbg !17
+  store ptr addrspace(1) %36, ptr %4
+  br label %27
 }
 !llvm.module.flags = !{!0}
 !llvm.dbg.cu = !{!2}

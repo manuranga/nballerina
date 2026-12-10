@@ -1,7 +1,7 @@
 @_bal_stack_guard = external global ptr
 declare ptr addrspace(1) @_bal_panic_construct(i64) cold
 declare void @_bal_panic(ptr addrspace(1)) noreturn cold
-declare {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64, i64) nocallback nofree nosync nounwind readnone speculatable willreturn
+declare {i64, i1} @llvm.sadd.with.overflow.i64.i64(i64, i64) nocallback nofree nosync nounwind speculatable willreturn memory(none)
 define i64 @_B0m4root9functionssum(i64 %0, i64 %1) !dbg !5 {
   %a = alloca i64
   %b = alloca i64

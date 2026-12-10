@@ -3,7 +3,7 @@
 @_Bi04root1 = external constant {i32}
 declare ptr addrspace(1) @_bal_panic_construct(i64) cold
 declare void @_bal_panic(ptr addrspace(1)) noreturn cold
-declare i1 @_bal_type_contains_float(ptr, double) readonly
+declare i1 @_bal_type_contains_float(ptr readonly, double)
 declare ptr addrspace(1) @_bal_list_construct_8(ptr, i64)
 declare ptr addrspace(1) @_bal_float_to_tagged(double)
 declare void @_Bb02ioprintln(ptr addrspace(1))
@@ -37,7 +37,7 @@ define internal void @_B_foo(double %0) !dbg !7 {
   %7 = alloca i8
   %8 = load ptr, ptr @_bal_stack_guard
   %9 = icmp ult ptr %7, %8
-  br i1 %9, label %40, label %10
+  br i1 %9, label %41, label %10
 10:
   store double %0, ptr %x
   %11 = load double, ptr %x
@@ -80,14 +80,16 @@ define internal void @_B_foo(double %0) !dbg !7 {
   %37 = load ptr addrspace(1), ptr %5
   call void @_Bb02ioprintln(ptr addrspace(1) %37), !dbg !21
   store ptr addrspace(1) null, ptr %6
-  br label %38
+  br label %40
 38:
   %39 = load double, ptr %x
   store double %39, ptr %x.2
-  ret void
+  br label %40
 40:
-  %41 = call ptr addrspace(1) @_bal_panic_construct(i64 3332), !dbg !13
-  call void @_bal_panic(ptr addrspace(1) %41), !dbg !14
+  ret void
+41:
+  %42 = call ptr addrspace(1) @_bal_panic_construct(i64 3332), !dbg !13
+  call void @_bal_panic(ptr addrspace(1) %42), !dbg !14
   unreachable
 }
 !llvm.module.flags = !{!0}

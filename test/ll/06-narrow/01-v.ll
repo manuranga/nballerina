@@ -6,8 +6,8 @@ declare void @_bal_panic(ptr addrspace(1)) noreturn cold
 declare ptr addrspace(1) @_bal_float_to_tagged(double)
 declare ptr addrspace(1) @_bal_list_construct_8(ptr, i64)
 declare void @_Bb02ioprintln(ptr addrspace(1))
-declare i1 @_bal_type_contains(ptr, ptr addrspace(1)) readonly
-declare double @_bal_tagged_to_float(ptr addrspace(1)) readonly
+declare i1 @_bal_type_contains(ptr readonly, ptr addrspace(1) readonly)
+declare double @_bal_tagged_to_float(ptr addrspace(1) readonly)
 define void @_B04rootmain() !dbg !5 {
   %1 = alloca double
   %2 = alloca ptr addrspace(1)

@@ -9,9 +9,9 @@
 declare ptr addrspace(1) @_bal_panic_construct(i64) cold
 declare void @_bal_panic(ptr addrspace(1)) noreturn cold
 declare ptr addrspace(1) @_bal_list_construct_8(ptr, i64)
-declare i1 @_bal_type_contains(ptr, ptr addrspace(1)) readonly
+declare i1 @_bal_type_contains(ptr readonly, ptr addrspace(1) readonly)
 declare void @_Bb02ioprintln(ptr addrspace(1))
-declare ptr addrspace(1) @_bal_structure_exactify(ptr addrspace(1), ptr) readonly
+declare ptr addrspace(1) @_bal_structure_exactify(ptr addrspace(1) readonly, ptr readonly)
 define void @_B04rootmain() !dbg !5 {
   %arr = alloca ptr addrspace(1)
   %1 = alloca ptr addrspace(1)
@@ -27,7 +27,7 @@ define void @_B04rootmain() !dbg !5 {
   %8 = alloca i8
   %9 = load ptr, ptr @_bal_stack_guard
   %10 = icmp ult ptr %8, %9
-  br i1 %10, label %59, label %11
+  br i1 %10, label %60, label %11
 11:
   %12 = call ptr addrspace(1) @_bal_list_construct_8(ptr @_Bi04root0, i64 3), !dbg !9
   %13 = getelementptr inbounds {ptr, i64, i64, ptr addrspace(1)}, ptr addrspace(1) %12, i64 0, i32 3
@@ -70,7 +70,7 @@ define void @_B04rootmain() !dbg !5 {
   %39 = load ptr addrspace(1), ptr %2
   call void @_Bb02ioprintln(ptr addrspace(1) %39), !dbg !16
   store ptr addrspace(1) null, ptr %3
-  br label %57
+  br label %58
 40:
   %41 = load ptr addrspace(1), ptr %arr
   store ptr addrspace(1) %41, ptr %arr.2
@@ -94,18 +94,20 @@ define void @_B04rootmain() !dbg !5 {
   %54 = load ptr addrspace(1), ptr %6
   call void @_Bb02ioprintln(ptr addrspace(1) %54), !dbg !13
   store ptr addrspace(1) null, ptr %7
-  br label %55
+  br label %57
 55:
   %56 = load ptr addrspace(1), ptr %arr.2
   store ptr addrspace(1) %56, ptr %5
   br label %57
 57:
-  %58 = load ptr addrspace(1), ptr %arr
-  store ptr addrspace(1) %58, ptr %arr.3
+  br label %58
+58:
+  %59 = load ptr addrspace(1), ptr %arr
+  store ptr addrspace(1) %59, ptr %arr.3
   ret void
-59:
-  %60 = call ptr addrspace(1) @_bal_panic_construct(i64 772), !dbg !7
-  call void @_bal_panic(ptr addrspace(1) %60), !dbg !8
+60:
+  %61 = call ptr addrspace(1) @_bal_panic_construct(i64 772), !dbg !7
+  call void @_bal_panic(ptr addrspace(1) %61), !dbg !8
   unreachable
 }
 !llvm.module.flags = !{!0}
